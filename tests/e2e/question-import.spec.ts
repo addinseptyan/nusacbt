@@ -1,6 +1,7 @@
 import path from "node:path";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { buildQuestionDocx } from "../../src/lib/question-docx-export.mjs";
 import { loginAsAdmin } from "./helpers";
 import { cleanupTopics, createTopic, selectComboboxOption, sessionDigest, suffix, testDatabase } from "./question-helpers";
 
@@ -70,9 +71,12 @@ test("pratinjau Word fiktif, simpan atomik dan pengulangan operasi tidak menggan
     await expect(list).toContainText("السُّؤَالُ");
     await expect(list.locator("table")).toHaveCount(1);
     await expect(list.locator("math mfrac")).toHaveCount(2);
-    await page.getByRole("button", { name: "Berikutnya" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(4);
     await expect(list.getByAltText("Gambar soal 4")).toBeVisible();
-    await expect(page.getByText("Halaman 2 dari 2")).toBeVisible();
+    await expect(page.getByText("Semua 4 soal siap diperiksa")).toBeVisible();
+    await expect(page.getByText("Menampilkan semua 4 soal.")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Berikutnya" })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Sebelumnya" })).toHaveCount(0);
     expect((await client.query("SELECT id FROM question_bank WHERE topic_id=$1", [topics[0]])).rowCount).toBe(0);
     await captureNextForm(page);
     const requestPromise = page.waitForRequest(isSave);
@@ -249,4 +253,62 @@ test("sesi yang dicabut setelah pratinjau tidak dapat menyimpan", async ({ page 
     await expect.poll(async () => (await client.query("SELECT id FROM question_bank WHERE topic_id=$1", [topics[0]])).rowCount).toBe(0);
     expect((await client.query("SELECT operation_id FROM question_import_batches WHERE topic_id=$1", [topics[0]])).rowCount).toBe(0);
   } finally { await cleanupTopics(client, topics); await client.end(); }
+});
+
+test("pratinjau langsung halaman memuat soal bertahap dengan lazy loading tanpa pagination dan menyimpan semua", async ({ page }) => {
+  test.setTimeout(60_000);
+  const tag = suffix();
+  const name = `Lazy Impor ${tag}`;
+  const client = testDatabase();
+  await client.connect();
+  const topics: string[] = [];
+  try {
+    topics.push(await createTopic(client, name));
+    const bulkQuestions = Array.from({ length: 18 }, (_, index) => ({
+      promptText: `Pertanyaan uji lazy loading nomor ${index + 1} (${tag})`,
+      options: [
+        { text: `Opsi A soal ${index + 1}` },
+        { text: `Opsi B soal ${index + 1}` },
+        { text: `Opsi C soal ${index + 1}` },
+        { text: `Opsi D soal ${index + 1}` },
+        { text: `Opsi E soal ${index + 1}` },
+      ],
+      correctOption: "B" as const,
+    }));
+    const docxBuffer = await buildQuestionDocx(bulkQuestions, { title: "Uji Lazy Loading 18 Soal" });
+
+    await loginAsAdmin(page);
+    await page.goto(destination);
+    await selectComboboxOption(page, "Topik / mata pelajaran", name);
+    await page.getByLabel("File Word").setInputFiles({
+      name: "lazy-18.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: docxBuffer,
+    });
+    await page.getByRole("button", { name: "Periksa pratinjau" }).click();
+    await expect(page.getByRole("heading", { name: "Pratinjau soal" })).toBeVisible();
+
+    const list = page.getByRole("list", { name: "Pratinjau impor soal" });
+    await expect(list.getByRole("listitem")).toHaveCount(8);
+    await expect(page.getByText("Menampilkan 8 dari 18 soal").first()).toBeVisible();
+    await expect(page.getByRole("button", { name: "Berikutnya" })).toHaveCount(0);
+
+    // Gulir ke soal terakhir untuk memicu IntersectionObserver memuat batch berikutnya (8 -> 16)
+    await list.getByRole("listitem").last().scrollIntoViewIfNeeded();
+    await expect(list.getByRole("listitem")).toHaveCount(16);
+    await expect(page.getByText("Menampilkan 16 dari 18 soal").first()).toBeVisible();
+
+    // Klik tombol fallback untuk memuat seluruh sisa soal hingga 18
+    await page.getByRole("button", { name: "Muat semua soal (18)" }).click();
+    await expect(list.getByRole("listitem")).toHaveCount(18);
+    await expect(page.getByText("Semua 18 soal siap diperiksa")).toBeVisible();
+    await expect(page.getByText("Menampilkan semua 18 soal.")).toBeVisible();
+
+    await confirmSave(page);
+    await expect(page.getByRole("status").filter({ hasText: "18 soal berhasil ditambahkan" })).toBeVisible();
+    expect((await client.query("SELECT id FROM question_bank WHERE topic_id=$1", [topics[0]])).rowCount).toBe(18);
+  } finally {
+    await cleanupTopics(client, topics);
+    await client.end();
+  }
 });

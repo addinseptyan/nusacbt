@@ -38,7 +38,13 @@ export default async function QuestionsPage({
   try {
     const pool = getPostgresPool();
     const [topicResult, questionResult] = await Promise.all([
-      pool.query<QuestionTopicOption>("SELECT id::text AS id, name, tags FROM question_topics ORDER BY lower(name), tags_signature, name, id"),
+      pool.query<QuestionTopicOption>(
+        `SELECT t.id::text AS id, t.name, COALESCE(t.tags, ARRAY[]::text[]) AS tags, count(q.id)::int AS "questionCount"
+         FROM question_topics t
+         LEFT JOIN question_bank q ON q.topic_id = t.id
+         GROUP BY t.id
+         ORDER BY lower(t.name), t.tags_signature, t.name, t.id`,
+      ),
       pool.query<QuestionRow>(
         `SELECT q.id::text AS id, q.xmin::text AS revision, q.topic_id::text AS "topicId", t.name AS "topicName", t.tags AS "topicTags",
          q.prompt_text AS prompt, q.prompt_rich AS "promptRich", q.prompt_image IS NOT NULL AS "hasPromptImage",

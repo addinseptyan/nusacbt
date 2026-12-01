@@ -52,8 +52,18 @@ export function ExportWordManager({
   });
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const totalTopicQuestions = useMemo(
+    () => topics.reduce((sum, t) => sum + (t.questionCount ?? 0), 0),
+    [topics],
+  );
   const topicOptions = useMemo<ComboboxOption[]>(
-    () => topics.map((t) => ({ value: t.id, label: t.name, tags: t.tags ?? [] })),
+    () =>
+      topics.map((t) => ({
+        value: t.id,
+        label: t.name,
+        tags: t.tags ?? [],
+        badge: `${t.questionCount ?? 0} soal`,
+      })),
     [topics],
   );
 
@@ -133,7 +143,7 @@ export function ExportWordManager({
 
   return (
     <div className="space-y-5">
-      <Card className="gap-0 rounded-[20px] p-5 sm:p-6">
+      <Card className="gap-0 overflow-visible rounded-[20px] p-5 sm:p-6">
         <h2 className="font-bold">Filter bank soal</h2>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
           Saring soal menurut topik atau kata kunci, lalu pilih hingga {MAX_EXPORT_PER_FILE} soal per berkas <code>.docx</code>.
@@ -149,9 +159,9 @@ export function ExportWordManager({
               options={topicOptions}
               value={filterTopicId}
               onChange={setFilterTopicId}
-              placeholder="Semua topik"
+              placeholder={`Semua topik (${totalTopicQuestions} soal)`}
               searchPlaceholder="Cari nama mata pelajaran atau tag..."
-              emptyOptionLabel="Semua topik"
+              emptyOptionLabel={`Semua topik (${totalTopicQuestions} soal)`}
               allowClear
             />
           </div>

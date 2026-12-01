@@ -43,7 +43,13 @@ export default async function ExportWordPage({ searchParams }: { searchParams: P
     const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
 
     const [topicResult, questionResult] = await Promise.all([
-      pool.query<QuestionTopicOption>("SELECT id::text AS id, name, tags FROM question_topics ORDER BY lower(name), tags_signature, name, id"),
+      pool.query<QuestionTopicOption>(
+        `SELECT t.id::text AS id, t.name, COALESCE(t.tags, ARRAY[]::text[]) AS tags, count(q.id)::int AS "questionCount"
+         FROM question_topics t
+         LEFT JOIN question_bank q ON q.topic_id = t.id
+         GROUP BY t.id
+         ORDER BY lower(t.name), t.tags_signature, t.name, t.id`,
+      ),
       pool.query<{
         id: string;
         topicId: string;

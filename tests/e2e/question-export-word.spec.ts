@@ -35,6 +35,14 @@ test("ekspor soal Word menyertakan rumus, tabel, Arab, gambar, dan dapat diimpor
     // 2. Buka halaman Export Soal Word terfilter pada topicA dan unduh .docx
     await page.goto(`/data-modul/export-soal?topik=${topics[0]}`);
     await expect(page.getByRole("heading", { name: "Export Soal Word" })).toBeVisible();
+    const exportCombo = page.getByLabel("Topik / Mata Pelajaran");
+    await expect(exportCombo).toContainText("4 soal");
+    await exportCombo.click();
+    const exportListbox = page.locator(`[id="${await exportCombo.getAttribute("aria-controls")}"]`);
+    await expect(exportListbox.getByRole("option").filter({ hasText: /Semua topik \(\d+ soal\)/ })).toBeVisible();
+    await expect(exportListbox.getByRole("option").filter({ hasText: topicA })).toContainText("4 soal");
+    await expect(exportListbox.getByRole("option").filter({ hasText: topicB })).toContainText("0 soal");
+    await exportCombo.click();
     await expect(page.getByText("Terpilih 4 dari maksimal 100 soal per file.")).toBeVisible();
 
     const downloadPromise = page.waitForEvent("download");
