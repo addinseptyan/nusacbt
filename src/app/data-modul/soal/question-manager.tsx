@@ -277,9 +277,26 @@ export function QuestionManager({
   const [deleting, setDeleting] = useState<Question | null>(null);
   const [cascadeTarget, setCascadeTarget] = useState<Question | null>(null);
 
+  const topicCounts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const q of questions) {
+      counts.set(q.topicId, (counts.get(q.topicId) ?? 0) + 1);
+    }
+    return counts;
+  }, [questions]);
+
   const topicOptions = useMemo<ComboboxOption[]>(
-    () => topics.map((t) => ({ value: t.id, label: t.name, tags: t.tags ?? [] })),
-    [topics],
+    () =>
+      topics.map((t) => {
+        const count = t.questionCount ?? topicCounts.get(t.id) ?? 0;
+        return {
+          value: t.id,
+          label: t.name,
+          tags: t.tags ?? [],
+          badge: `${count} soal`,
+        };
+      }),
+    [topics, topicCounts],
   );
 
   const scopedQuestions = useMemo(
@@ -328,7 +345,7 @@ export function QuestionManager({
         <Info className="size-4 text-[#727fc8] dark:text-indigo-300" /><AlertTitle className="text-[12px] font-bold">Bank soal</AlertTitle><AlertDescription className="mt-0.5 text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">Satu mata pelajaran, lima pilihan A–E, dan satu jawaban benar. Gunakan <Link href="/data-modul/import-soal" className="font-semibold underline">Import Soal Word</Link> atau <Link href="/data-modul/export-soal" className="font-semibold underline">Export Soal Word</Link> untuk pengelolaan massal.</AlertDescription>
       </Alert>
       {topics.length === 0 && <Alert className="mb-6 max-w-4xl rounded-2xl"><Info className="size-4" /><AlertTitle>Siapkan kategori terlebih dahulu</AlertTitle><AlertDescription>Buka <Link href="/data-modul/topik">Mata Pelajaran</Link> untuk menambah mata pelajaran sebelum membuat soal.</AlertDescription></Alert>}
-      <Card className="max-w-5xl gap-0 overflow-hidden rounded-[18px] bg-card py-0 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
+      <Card className="max-w-5xl gap-0 overflow-visible overflow-x-clip rounded-[18px] bg-card py-0 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:px-6">
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2.5"><h2 className="text-[15px] font-bold">Daftar soal</h2><Badge variant="secondary" className="rounded-full text-[10px]">{headerTotalBadge}</Badge></div><p className="mt-1 text-[12px] text-muted-foreground">Kelola soal pilihan ganda untuk rancangan dan pelaksanaan tes.</p></div>
           <Button onClick={() => openEditor(null)} disabled={topics.length === 0} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah soal</Button>
@@ -343,9 +360,9 @@ export function QuestionManager({
                 options={topicOptions}
                 value={topicId}
                 onChange={(val) => { setTopicId(val); setPage(0); }}
-                placeholder="Semua mata pelajaran"
+                placeholder={`Semua mata pelajaran (${questions.length} soal)`}
                 searchPlaceholder="Cari nama mata pelajaran atau tag (multi kata)..."
-                emptyOptionLabel="Semua mata pelajaran"
+                emptyOptionLabel={`Semua mata pelajaran (${questions.length} soal)`}
                 allowClear
               />
             </div>

@@ -69,6 +69,16 @@ test("admin membuat, mencari, melihat, mengubah, memfilter, dan menghapus soal m
     await page.getByLabel("Cari soal").fill(`JAWABAN KHUSUS ${tag.toUpperCase()}`);
     await expect(questionRow(page, id)).toBeVisible();
     await expect(page.getByText("1 soal ditemukan")).toBeVisible();
+
+    // Verifikasi jumlah soal pada combobox Filter mata pelajaran
+    const filterCombo = page.getByLabel("Filter mata pelajaran");
+    await expect(filterCombo).toContainText(/Semua mata pelajaran \(\d+ soal\)/);
+    await filterCombo.click();
+    const filterListbox = page.locator(`[id="${await filterCombo.getAttribute("aria-controls")}"]`);
+    await expect(filterListbox.getByRole("option").filter({ hasText: firstTopic })).toContainText("1 soal");
+    await expect(filterListbox.getByRole("option").filter({ hasText: secondTopic })).toContainText("0 soal");
+    await filterCombo.click();
+
     await selectComboboxOption(page, "Filter mata pelajaran", secondTopic);
     await expect(questionRow(page, id)).toHaveCount(0);
     await expect(page.getByText("Soal tidak ditemukan")).toBeVisible();
@@ -84,6 +94,13 @@ test("admin membuat, mencari, melihat, mengubah, memfilter, dan menghapus soal m
     await detail.getByRole("button", { name: "Tutup" }).click();
 
     form = await editor(page, id);
+    const editorTopicCombo = form.getByLabel("Topik / mata pelajaran");
+    await expect(editorTopicCombo).toContainText("1 soal");
+    await editorTopicCombo.click();
+    const editorListbox = page.locator(`[id="${await editorTopicCombo.getAttribute("aria-controls")}"]`);
+    await expect(editorListbox.getByRole("option").filter({ hasText: firstTopic })).toContainText("1 soal");
+    await expect(editorListbox.getByRole("option").filter({ hasText: secondTopic })).toContainText("0 soal");
+    await editorTopicCombo.click();
     await selectComboboxOption(form, "Topik / mata pelajaran", secondTopic);
     await form.getByRole("textbox", { name: "Isi soal", exact: true }).fill(changed);
     await form.getByLabel("Jawaban B benar").check();

@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -20,10 +20,27 @@ import type { QuestionImportPart, QuestionImportPreview } from "@/lib/question-i
 import type { QuestionTopicOption } from "@/lib/question-types";
 
 const MAX_SIZE = 6 * 1024 * 1024;
-const PAGE_SIZE = 3;
+const INITIAL_PREVIEW_COUNT = 8;
+const LAZY_PREVIEW_BATCH = 8;
 
 function Part({ part, label }: { part: QuestionImportPart; label: string }) {
-  return <div className="min-w-0 text-sm"><QuestionRichDisplay document={part.rich} fallback={part.text} />{part.imageUrl && <Image unoptimized src={part.imageUrl} width={360} height={220} alt={label} className="mt-2 h-auto max-h-44 w-auto max-w-full rounded-lg border border-border object-contain" />}</div>;
+  return (
+    <div className="min-w-0 text-sm">
+      <QuestionRichDisplay document={part.rich} fallback={part.text} />
+      {part.imageUrl && (
+        <Image
+          unoptimized
+          loading="lazy"
+          decoding="async"
+          src={part.imageUrl}
+          width={360}
+          height={220}
+          alt={label}
+          className="mt-2 h-auto max-h-44 w-auto max-w-full rounded-lg border border-border object-contain"
+        />
+      )}
+    </div>
+  );
 }
 
 export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOption[] }) {
@@ -35,10 +52,16 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"preview" | "save" | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const [page, setPage] = useState(0);
+  const [renderedCount, setRenderedCount] = useState(INITIAL_PREVIEW_COUNT);
   const fileRef = useRef<HTMLInputElement>(null);
-  const pages = preview ? Math.ceil(preview.questions.length / PAGE_SIZE) : 0;
-  const visible = preview?.questions.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE) ?? [];
+  const previewSectionRef = useRef<HTMLElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+
+  const totalQuestions = preview?.questions.length ?? 0;
+  const clampedCount = Math.min(renderedCount, totalQuestions);
+  const visible = preview ? preview.questions.slice(0, clampedCount) : [];
+  const hasMore = clampedCount < totalQuestions;
+
   const topicOptions = useMemo<ComboboxOption[]>(
     () =>
       topics.map((t) => ({
@@ -50,7 +73,35 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
     [topics],
   );
 
-  function clearResult() { setPreview(null); setCompleted(null); setError(""); setPage(0); }
+  useEffect(() => {
+    if (!preview) return;
+    if (clampedCount >= preview.questions.length) return;
+    const target = sentinelRef.current;
+    if (!target) return;
+
+    if (typeof IntersectionObserver === "undefined") {
+      const id = window.requestAnimationFrame(() => setRenderedCount(preview.questions.length));
+      return () => window.cancelAnimationFrame(id);
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setRenderedCount((current) => Math.min(preview.questions.length, current + LAZY_PREVIEW_BATCH));
+        }
+      },
+      { rootMargin: "450px 0px" },
+    );
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, [preview, clampedCount]);
+
+  function clearResult() {
+    setPreview(null);
+    setCompleted(null);
+    setError("");
+    setRenderedCount(INITIAL_PREVIEW_COUNT);
+  }
   function makeForm() {
     const data = new FormData();
     data.set("topicId", topicId);
@@ -69,6 +120,10 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
       const result = await previewQuestionWord(makeForm());
       if (!result.ok) return setError(result.error);
       setPreview(result.preview);
+      setRenderedCount(Math.min(INITIAL_PREVIEW_COUNT, result.preview.questions.length));
+      window.requestAnimationFrame(() => {
+        previewSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
     } catch { setError("Pratinjau belum dapat dibuat. Periksa sesi dan koneksi, lalu coba lagi."); }
     finally { setBusy(null); }
   }
@@ -98,7 +153,7 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
     {error && <Alert variant="destructive" role="alert" className="rounded-2xl"><CircleAlert className="size-4" /><AlertTitle>Perlu diperiksa</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
     {completed && <Alert role="status" className="rounded-2xl border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100"><CheckCircle2 className="size-4" /><AlertTitle>Impor selesai</AlertTitle><AlertDescription>{completed.alreadySaved ? "Pratinjau ini sebelumnya sudah tersimpan; tidak ada soal ganda yang ditambahkan." : `${completed.count} soal berhasil ditambahkan.`} <Link href="/data-modul/soal" className="font-semibold underline">Lihat Bank Soal</Link>.</AlertDescription></Alert>}
     <div className="grid min-w-0 gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(270px,0.7fr)]">
-      <Card className="min-w-0 gap-0 rounded-[18px] p-5 ring-1 ring-border sm:p-6">
+      <Card className="min-w-0 gap-0 overflow-visible rounded-[18px] p-5 ring-1 ring-border sm:p-6">
         <div className="flex items-center gap-2.5"><span className="flex size-9 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><UploadCloud className="size-4" /></span><div><h2 className="text-[15px] font-bold">Pilih file dan kategori</h2><p className="mt-0.5 text-[11px] text-muted-foreground">Belum ada perubahan sampai impor disimpan.</p></div></div>
         <form onSubmit={handlePreview} className="mt-5 space-y-4">
           <div className="space-y-2">
@@ -125,14 +180,21 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
         <Button asChild variant="outline" className="mt-4 h-10 w-full rounded-xl font-semibold"><a href="/templates/template-soal-nusacbt.docx" download><ArrowDownToLine className="size-4" /> Unduh template Word</a></Button>
       </Card>
     </div>
-    {preview && <Card className="min-w-0 gap-0 overflow-hidden rounded-[18px] ring-1 ring-border">
-      <div className="border-b border-border p-5 sm:px-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-[15px] font-bold">Pratinjau soal</h2><p className="mt-1 break-words text-[12px] leading-5 text-muted-foreground">Kategori <strong>{preview.topicName}</strong> · {preview.questions.length} soal · belum disimpan</p></div><Badge variant="secondary" className="rounded-full text-[10px]">Siap diperiksa</Badge></div><p className="mt-3 text-[11px] leading-5 text-muted-foreground">Periksa setiap soal, pilihan, tabel, gambar, dan rumus. Tata letak dan pemformatan kompleks Word dapat berbeda. Gambar ditampilkan setelah isi teks, bukan di posisi aslinya.</p></div>
+    {preview && <section ref={previewSectionRef} id="pratinjau-soal" aria-labelledby="pratinjau-soal-heading" className="min-w-0 overflow-x-clip rounded-[18px] bg-card text-card-foreground ring-1 ring-border shadow-xs">
+      <div className="border-b border-border p-5 sm:px-6"><div className="flex flex-wrap items-start justify-between gap-3"><div><h2 id="pratinjau-soal-heading" className="text-[15px] font-bold">Pratinjau soal</h2><p className="mt-1 break-words text-[12px] leading-5 text-muted-foreground">Kategori <strong>{preview.topicName}</strong> · {totalQuestions} soal · belum disimpan</p></div><Badge variant="secondary" className="rounded-full text-[10px] tabular-nums">{hasMore ? `Menampilkan ${clampedCount} dari ${totalQuestions} soal` : `Semua ${totalQuestions} soal siap diperiksa`}</Badge></div><p className="mt-3 text-[11px] leading-5 text-muted-foreground">Periksa setiap soal, pilihan, tabel, gambar, dan rumus. Tata letak dan pemformatan kompleks Word dapat berbeda. Gambar ditampilkan setelah isi teks, bukan di posisi aslinya.</p></div>
       <ol aria-label="Pratinjau impor soal" className="divide-y divide-border">
-        {visible.map((question) => <li key={question.number} className="min-w-0 space-y-3 p-5 sm:px-6"><h3 className="text-sm font-bold">Soal {question.number}</h3><Part part={question.prompt} label={`Gambar soal ${question.number}`} /><div className="grid gap-2">{question.options.map((option, index) => { const letter = "ABCDE"[index]; return <div key={letter} className="rounded-xl border border-border p-3"><div className="mb-1 flex items-center gap-2 text-xs font-bold">{letter}. {letter === question.correctOption && <Badge className="rounded-full">Jawaban benar</Badge>}</div><Part part={option} label={`Gambar pilihan ${letter} soal ${question.number}`} /></div>; })}</div></li>)}
+        {visible.map((question) => <li key={question.number} className="min-w-0 space-y-3 p-5 sm:px-6" style={{ contentVisibility: "auto", containIntrinsicSize: "auto 260px" }}><h3 className="text-sm font-bold">Soal {question.number}</h3><Part part={question.prompt} label={`Gambar soal ${question.number}`} /><div className="grid gap-2">{question.options.map((option, index) => { const letter = "ABCDE"[index]; return <div key={letter} className="rounded-xl border border-border p-3"><div className="mb-1 flex items-center gap-2 text-xs font-bold">{letter}. {letter === question.correctOption && <Badge className="rounded-full">Jawaban benar</Badge>}</div><Part part={option} label={`Gambar pilihan ${letter} soal ${question.number}`} /></div>; })}</div></li>)}
       </ol>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 text-xs text-muted-foreground sm:px-6"><span>Halaman {page + 1} dari {pages}</span><div className="flex gap-2"><Button size="sm" variant="outline" disabled={Boolean(busy) || page === 0} onClick={() => setPage((x) => x - 1)}>Sebelumnya</Button><Button size="sm" variant="outline" disabled={Boolean(busy) || page + 1 >= pages} onClick={() => setPage((x) => x + 1)}>Berikutnya</Button></div></div>
-      <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border bg-muted/20 px-5 py-4 sm:px-6"><p className="max-w-xl text-[11px] leading-5 text-muted-foreground">Semua soal disimpan sekaligus. Jika hasil belum pasti, jangan muat ulang atau ganti file/kategori; coba simpan lagi pratinjau yang sama. Pratinjau baru dapat membuat duplikat.</p><Button type="button" disabled={Boolean(busy)} onClick={() => setConfirmOpen(true)} className="h-10 rounded-xl font-semibold">Simpan hasil impor</Button></div>
-    </Card>}
+      <div ref={sentinelRef} role="status" aria-live="polite" className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-3.5 text-xs text-muted-foreground sm:px-6">
+        <span>{hasMore ? `Menampilkan ${clampedCount} dari ${totalQuestions} soal — gulir ke bawah untuk memuat soal berikutnya.` : `Menampilkan semua ${totalQuestions} soal.`}</span>
+        {hasMore && (
+          <Button type="button" size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => setRenderedCount(totalQuestions)}>
+            Muat semua soal ({totalQuestions})
+          </Button>
+        )}
+      </div>
+      <div className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 rounded-b-[18px] border-t border-border bg-card/95 px-5 py-4 backdrop-blur supports-[backdrop-filter]:bg-card/85 sm:px-6"><p className="max-w-xl text-[11px] leading-5 text-muted-foreground">Semua soal disimpan sekaligus. Jika hasil belum pasti, jangan muat ulang atau ganti file/kategori; coba simpan lagi pratinjau yang sama. Pratinjau baru dapat membuat duplikat.</p><Button type="button" disabled={Boolean(busy)} onClick={() => setConfirmOpen(true)} className="h-10 rounded-xl font-semibold">Simpan hasil impor</Button></div>
+    </section>}
     <Dialog open={confirmOpen} onOpenChange={(open) => { if (!busy) setConfirmOpen(open); }}><DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-md" showCloseButton={!busy} onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }} onInteractOutside={(event) => { if (busy) event.preventDefault(); }}><DialogHeader><DialogTitle className="text-lg font-bold">Simpan hasil impor?</DialogTitle><DialogDescription>Tambahkan {preview?.questions.length ?? 0} soal ke kategori <strong className="text-foreground">{preview?.topicName}</strong>. Soal lama tidak ditimpa.</DialogDescription></DialogHeader><p className="text-xs leading-5 text-muted-foreground">Pastikan Anda sudah memeriksa soal dan kuncinya. Impor ulang dengan pratinjau baru dapat membuat soal ganda.</p><DialogFooter><Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => setConfirmOpen(false)}>Batal</Button><Button type="button" disabled={Boolean(busy)} onClick={handleSave}>{busy === "save" && <Spinner aria-hidden="true" />}{busy === "save" ? "Menyimpan..." : "Ya, simpan impor"}</Button></DialogFooter></DialogContent></Dialog>
   </div>;
 }
