@@ -1,5 +1,4 @@
 import { posix } from "node:path";
-import { crc32 } from "node:zlib";
 import { fromBufferPromise } from "yauzl";
 
 import { normalizeQuestionImage, QUESTION_IMAGE_MAX_BYTES } from "./question-image.mjs";
@@ -7,6 +6,7 @@ import { convertOmml, OMML_NS } from "./question-math.mjs";
 import { richToPlain, sanitizeRichDocument } from "./question-rich.mjs";
 import { validateQuestionContent, validateQuestionDraft } from "./question-validation.mjs";
 import { parseQuestionXml, xmlAttr, xmlChild, xmlChildren, xmlText } from "./question-xml.mjs";
+import { resolveExpectedZipCrc32, verifyZipEntryCrc32 } from "./zip-crc.mjs";
 
 export const MAX_DOCX_BYTES = 6 * 1024 * 1024;
 export const MAX_DOCX_QUESTIONS = 100;
@@ -64,7 +64,8 @@ async function readArchive(input) {
       }
       if (size !== entry.uncompressedSize) fail("Isi dokumen tidak lengkap atau rusak.");
       const data = Buffer.concat(chunks, size);
-      if ((crc32(data) >>> 0) !== (entry.crc32 >>> 0)) fail("Isi dokumen tidak lengkap atau rusak.");
+      const expectedCrc = await resolveExpectedZipCrc32(zip, input, entry);
+      if (!verifyZipEntryCrc32(data, expectedCrc)) fail("Isi dokumen tidak lengkap atau rusak.");
       expanded += size;
       contents.set(name, data);
     }

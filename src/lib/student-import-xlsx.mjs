@@ -1,7 +1,7 @@
 import { posix } from "node:path";
-import { crc32 } from "node:zlib";
 import { SaxesParser } from "saxes";
 import { fromBufferPromise } from "yauzl";
+import { resolveExpectedZipCrc32, verifyZipEntryCrc32 } from "./zip-crc.mjs";
 
 // Input dibatasi sebelum ZIP dibuka. Isi arsip tidak pernah ditulis ke disk.
 export const MAX_IMPORT_BYTES = 512 * 1024;
@@ -70,7 +70,8 @@ async function readArchive(input) {
       }
       if (size !== entry.uncompressedSize) invalid("Isi file tidak lengkap atau rusak.");
       const content = Buffer.concat(chunks, size);
-      if ((crc32(content) >>> 0) !== (entry.crc32 >>> 0)) invalid("Isi file tidak lengkap atau rusak.");
+      const expectedCrc = await resolveExpectedZipCrc32(zip, input, entry);
+      if (!verifyZipEntryCrc32(content, expectedCrc)) invalid("Isi file tidak lengkap atau rusak.");
       expanded += size;
       contents.set(name, content);
     }

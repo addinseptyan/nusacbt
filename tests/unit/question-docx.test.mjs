@@ -2,9 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { crc32 } from "node:zlib";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import sharp from "sharp";
+import { buildCustomZip } from "../helpers/custom-zip.mjs";
 import { MAX_DOCX_BYTES, MAX_DOCX_TOTAL_IMAGE_BYTES, readQuestionDocx } from "../../src/lib/question-docx.mjs";
+import { buildQuestionDocx } from "../../src/lib/question-docx-export.mjs";
 
 const fixture = readFileSync(new URL("../../public/templates/template-soal-nusacbt.docx", import.meta.url));
 function alterDocument(change) {
@@ -106,4 +109,110 @@ test("total gambar menghitung setiap pemakaian ulang dan menolak perluasan prati
   assert.ok(firstImage.length * 24 > MAX_DOCX_TOTAL_IMAGE_BYTES);
   assert.equal(accepted[2].options[4].image.data, firstImage); // Cached decode, each occurrence still counts.
   await assert.rejects(readQuestionDocx(makeDocument(4)), /Total gambar.*16 MiB/);
+});
+
+test("entri gambar STORED dengan flag Data Descriptor (0x0808) dan crc32=0 di Central Directory tetap terbaca dan tervalidasi", async () => {
+  const pngBytes = await sharp({ create: { width: 40, height: 30, channels: 3, background: { r: 30, g: 120, b: 200 } } }).png().toBuffer();
+  const jpegBytes = await sharp({ create: { width: 48, height: 32, channels: 3, background: { r: 210, g: 90, b: 40 } } }).jpeg().toBuffer();
+  const baseDocx = await buildQuestionDocx([
+    {
+      promptText: "Soal gambar PNG",
+      promptImage: pngBytes,
+      promptImageMime: "image/png",
+      options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }, { text: "E" }],
+      correctOption: "A",
+    },
+    {
+      promptText: "Soal gambar JPEG",
+      promptImage: jpegBytes,
+      promptImageMime: "image/jpeg",
+      options: [{ text: "A" }, { text: "B" }, { text: "C" }, { text: "D" }, { text: "E" }],
+      correctOption: "B",
+    },
+  ]);
+  const baseEntries = Object.entries(unzipSync(baseDocx));
+
+  // Pola 1: sama seperti file pelapor (XML m=8 fl=0x0808 dengan CRC valid, gambar m=0 fl=0x0808 dengan crc32=0 di CD & DD)
+  const omittedCrcZip = buildCustomZip(
+    baseEntries.map(([name, data]) => {
+      const isMedia = name.startsWith("word/media/");
+      return {
+        name,
+        data,
+        method: isMedia ? 0 : 8,
+        flags: 0x0808,
+        ...(isMedia ? { centralCrc: 0, localCrc: 0, dataDescriptor: { crc: 0, signed: true } } : {}),
+      };
+    }),
+  );
+  const parsedOmitted = await readQuestionDocx(omittedCrcZip);
+  assert.equal(parsedOmitted.length, 2);
+  assert.equal(parsedOmitted[0].prompt.image.mime, "image/png");
+  assert.equal(parsedOmitted[1].prompt.image.mime, "image/jpeg");
+
+  // Pola 2: Central Directory crc32=0 namun Data Descriptor 12-byte tanpa signature membawa CRC asli
+  const ddCrcZip = buildCustomZip(
+    baseEntries.map(([name, data]) => {
+      const isMedia = name.startsWith("word/media/");
+      return {
+        name,
+        data,
+        method: isMedia ? 0 : 8,
+        flags: 0x0808,
+        ...(isMedia ? { centralCrc: 0, localCrc: 0, dataDescriptor: { crc: crc32(data) >>> 0, signed: false } } : {}),
+      };
+    }),
+  );
+  const parsedDd = await readQuestionDocx(ddCrcZip);
+  assert.equal(parsedDd.length, 2);
+
+  // Jika Data Descriptor membawa CRC asli tetapi byte gambar rusak, impor tetap ditolak
+  const badDdZip = buildCustomZip(
+    baseEntries.map(([name, data]) => {
+      const isMedia = name.startsWith("word/media/");
+      if (!isMedia) return { name, data, method: 8, flags: 0x0808 };
+      const realCrc = crc32(data) >>> 0;
+      const mutated = Buffer.from(data);
+      mutated[mutated.length - 1] ^= 1;
+      return {
+        name,
+        data: mutated,
+        method: 0,
+        flags: 0x0808,
+        centralCrc: 0,
+        localCrc: 0,
+        dataDescriptor: { crc: realCrc, signed: true },
+      };
+    }),
+  );
+  await assert.rejects(readQuestionDocx(badDdZip), /rusak/);
+
+  // Entri DEFLATED tanpa Data Descriptor dengan crc32=0 di CD & LFH tetap ditolak
+  const deflatedZeroCrc = buildCustomZip(
+    baseEntries.map(([name, data]) => ({
+      name,
+      data,
+      method: 8,
+      flags: 0x0800,
+      ...(name === "word/document.xml" ? { centralCrc: 0, localCrc: 0 } : {}),
+    })),
+  );
+  await assert.rejects(readQuestionDocx(deflatedZeroCrc), /rusak/);
+
+  // Central Directory crc32=0 namun Local File Header membawa CRC asli tetap diverifikasi
+  const localHeaderFallbackBad = buildCustomZip(
+    baseEntries.map(([name, data]) => {
+      if (name !== "word/document.xml") return { name, data, method: 8, flags: 0x0800 };
+      return {
+        name,
+        data: Buffer.from(strFromU8(data).replace("Soal gambar PNG", "Soal gambar XNG")),
+        method: 8,
+        flags: 0x0800,
+        centralCrc: 0,
+        localCrc: crc32(data) >>> 0,
+        localSizesZero: false,
+      };
+    }),
+  );
+  await assert.rejects(readQuestionDocx(localHeaderFallbackBad), /rusak/);
 });

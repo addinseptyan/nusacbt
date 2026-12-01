@@ -1,6 +1,9 @@
 import path from "node:path";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page, type Request } from "@playwright/test";
+import { unzipSync } from "fflate";
+import sharp from "sharp";
+import { buildCustomZip } from "../helpers/custom-zip.mjs";
 import { buildQuestionDocx } from "../../src/lib/question-docx-export.mjs";
 import { loginAsAdmin } from "./helpers";
 import { cleanupTopics, createTopic, selectComboboxOption, sessionDigest, suffix, testDatabase } from "./question-helpers";
@@ -312,3 +315,72 @@ test("pratinjau langsung halaman memuat soal bertahap dengan lazy loading tanpa 
     await client.end();
   }
 });
+
+test("impor Word dengan media gambar STORED ber-Data Descriptor dan crc32=0 berhasil dipratinjau dan disimpan", async ({ page }) => {
+  test.setTimeout(60_000);
+  const tag = suffix();
+  const name = `Stored CRC0 ${tag}`;
+  const client = testDatabase();
+  await client.connect();
+  const topics: string[] = [];
+  try {
+    topics.push(await createTopic(client, name));
+    const pngBytes = await sharp({ create: { width: 40, height: 30, channels: 3, background: { r: 20, g: 130, b: 220 } } }).png().toBuffer();
+    const jpegBytes = await sharp({ create: { width: 48, height: 32, channels: 3, background: { r: 220, g: 80, b: 30 } } }).jpeg().toBuffer();
+    const baseDocx = await buildQuestionDocx([
+      {
+        promptText: `Soal PNG stored (${tag})`,
+        promptImage: pngBytes,
+        promptImageMime: "image/png",
+        options: [{ text: "Opsi A" }, { text: "Opsi B" }, { text: "Opsi C" }, { text: "Opsi D" }, { text: "Opsi E" }],
+        correctOption: "A",
+      },
+      {
+        promptText: `Soal JPEG stored (${tag})`,
+        promptImage: jpegBytes,
+        promptImageMime: "image/jpeg",
+        options: [{ text: "Opsi A" }, { text: "Opsi B" }, { text: "Opsi C" }, { text: "Opsi D" }, { text: "Opsi E" }],
+        correctOption: "C",
+      },
+    ]);
+    const streamedDocx = buildCustomZip(
+      Object.entries(unzipSync(baseDocx)).map(([entryName, data]) => {
+        const isMedia = entryName.startsWith("word/media/");
+        return {
+          name: entryName,
+          data,
+          method: isMedia ? 0 : 8,
+          flags: 0x0808,
+          ...(isMedia ? { centralCrc: 0, localCrc: 0, dataDescriptor: { crc: 0, signed: true } } : {}),
+        };
+      }),
+    );
+
+    await loginAsAdmin(page);
+    await page.goto(destination);
+    await selectComboboxOption(page, "Topik / mata pelajaran", name);
+    await page.getByLabel("File Word").setInputFiles({
+      name: "stored-crc0.docx",
+      mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+      buffer: streamedDocx,
+    });
+    await page.getByRole("button", { name: "Periksa pratinjau" }).click();
+    await expect(page.getByRole("heading", { name: "Pratinjau soal" })).toBeVisible();
+
+    const list = page.getByRole("list", { name: "Pratinjau impor soal" });
+    await expect(list.getByAltText("Gambar soal 1")).toBeVisible();
+    await expect(list.getByAltText("Gambar soal 2")).toBeVisible();
+
+    await confirmSave(page);
+    await expect(page.getByRole("status").filter({ hasText: "2 soal berhasil ditambahkan" })).toBeVisible();
+    const saved = await client.query("SELECT prompt_image IS NOT NULL AS has_image, prompt_image_mime FROM question_bank WHERE topic_id=$1 ORDER BY id", [topics[0]]);
+    expect(saved.rows).toEqual([
+      { has_image: true, prompt_image_mime: "image/png" },
+      { has_image: true, prompt_image_mime: "image/jpeg" },
+    ]);
+  } finally {
+    await cleanupTopics(client, topics);
+    await client.end();
+  }
+});
+

@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
+import { unzipSync } from "fflate";
 
+import { buildCustomZip } from "../helpers/custom-zip.mjs";
 import { makeImportWorkbook } from "../helpers/import-workbook.mjs";
 import { planStudentImport } from "../../src/lib/student-import-validation.mjs";
 import { MAX_IMPORT_BYTES, readStudentWorkbook } from "../../src/lib/student-import-xlsx.mjs";
@@ -162,4 +164,22 @@ test("menolak arsip rusak, terlalu besar, makro, DTD, dan data hasil dekompresi 
   assert.ok(central >= 0);
   badCrc.writeUInt32LE((badCrc.readUInt32LE(central + 16) ^ 1) >>> 0, central + 16);
   await assert.rejects(readStudentWorkbook(badCrc), /rusak/);
+
+  // Entri STORED ber-Data Descriptor (0x0808) yang menuliskan crc32=0 tetap terbaca jika data valid
+  const baseEntries = Object.entries(unzipSync(makeImportWorkbook({ rows: [{ cells: [1, "Siswa ZIP", "0000000099", "X AK"] }] })));
+  const storedZeroCrcXlsx = buildCustomZip(
+    baseEntries.map(([name, data]) => ({
+      name,
+      data,
+      method: 0,
+      flags: 0x0808,
+      centralCrc: 0,
+      localCrc: 0,
+      dataDescriptor: { crc: 0, signed: true },
+    })),
+  );
+  const parsed = await readStudentWorkbook(storedZeroCrcXlsx);
+  assert.equal(parsed.length, 1);
+  assert.equal(parsed[0].cells[1].value, "Siswa ZIP");
 });
+
