@@ -118,28 +118,29 @@ test("hanya kelas dan pencarian; kartu selalu memakai periode login aktif", asyn
   try {
     await loginAsAdmin(page);
     await page.goto("/data-peserta/kartu");
-    const list = page.getByRole("list", { name: "Daftar peserta untuk kartu" });
+    const table = page.getByRole("table", { name: "Daftar peserta untuk kartu" });
+    const rows = table.locator("tbody tr[data-student-row]");
     await expect(page.getByText(f.login.periodAName).first()).toBeVisible();
-    await expect(list.getByRole("listitem")).toHaveCount(4);
+    await expect(rows).toHaveCount(4);
     await expect(choose(page, f.dName)).toBeDisabled();
     await expect(choose(page, f.cName)).toBeEnabled();
-    await expect(list).toContainText("Belum bersandi"); await expect(list).toContainText("Belum beridentitas");
+    await expect(table).toContainText("Belum bersandi"); await expect(table).toContainText("Belum beridentitas");
     await expect(page.getByLabel("Tes dirilis")).toHaveCount(0);
     await expect(page.getByLabel("Kategori pelaksanaan")).toHaveCount(0);
     await expect(page.getByRole("combobox", { name: "Periode", exact: true })).toHaveCount(0);
     await openCards(page, f, { kelas: f.otherClassId });
-    await expect(list.getByRole("listitem")).toHaveCount(1); await expect(list).toContainText(f.dName);
+    await expect(rows).toHaveCount(1); await expect(table).toContainText(f.dName);
     await openCards(page, f, { siswa: f.login.studentBName });
-    await expect(list.getByRole("listitem")).toHaveCount(1); await expect(list).toContainText(f.login.studentBName);
+    await expect(rows).toHaveCount(1); await expect(table).toContainText(f.login.studentBName);
     await openCards(page, f, { siswa: `card-b-${f.login.suffix}` });
-    await expect(list.getByRole("listitem")).toHaveCount(1); await expect(list).toContainText(f.login.studentBName);
+    await expect(rows).toHaveCount(1); await expect(table).toContainText(f.login.studentBName);
     await page.goto(`/data-peserta/kartu?tes=${f.login.activeTest}&kategori=regular`);
     await expect(page.getByText("Filter tidak valid")).toBeVisible();
     await client.query("UPDATE exam_periods SET is_active=(id=$1::bigint) WHERE id=ANY($2::bigint[])", [f.login.periodB, [f.login.periodA, f.login.periodB]]);
     await client.query("UPDATE participant_login_settings SET period_id=$1 WHERE id=1", [f.login.periodB]);
     await page.goto("/data-peserta/kartu");
     await expect(page.getByText(f.login.periodBName).first()).toBeVisible();
-    await expect(list.getByRole("listitem")).toHaveCount(1); await expect(list).toContainText(f.login.studentBName);
+    await expect(rows).toHaveCount(1); await expect(table).toContainText(f.login.studentBName);
     await page.goto(`/data-peserta/kartu?periode=${f.login.periodA}`);
     await expect(page.getByText("Periode login berubah")).toBeVisible();
     await client.query("UPDATE exam_periods SET is_active=false WHERE id=ANY($1::bigint[])", [[f.login.periodA, f.login.periodB]]);
@@ -280,11 +281,13 @@ test("kartu periode login aktif dan filter kelas tetap dapat digunakan pada laya
     await page.setViewportSize({ width: 375, height: 812 }); await loginAsAdmin(page);
     await page.goto("/data-peserta/kartu");
     await expect(page.getByText(f.login.periodAName).first()).toBeVisible();
-    await page.getByLabel("Kelas / rombel").selectOption(f.login.classId);
+    await page.getByLabel("Kelas / rombel").click();
+    await page.getByRole("checkbox", { name: new RegExp(`^X ${f.login.majorName}`) }).check();
+    await page.keyboard.press("Escape");
     await expect(page.getByText("Filter berubah; terapkan")).toBeVisible();
     await expect(choose(page, f.login.studentAName)).toBeDisabled();
     await page.getByRole("button", { name: "Terapkan" }).click();
-    await expect(page.getByRole("list", { name: "Daftar peserta untuk kartu" }).getByRole("listitem")).toHaveCount(3);
+    await expect(page.getByRole("table", { name: "Daftar peserta untuk kartu" }).locator("tbody tr[data-student-row]")).toHaveCount(3);
     await page.getByRole("checkbox", { name: "Pilih semua yang beridentitas pada halaman ini" }).check();
     await prepareWithoutPassword(page);
     const dialog = page.getByRole("dialog", { name: /Pratinjau/ });
@@ -292,4 +295,89 @@ test("kartu periode login aktif dan filter kelas tetap dapat digunakan pada laya
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(dialog.getByRole("button", { name: "Cetak / Simpan PDF" })).toBeVisible();
   } finally { await cleanup(client, f); await client.end(); }
+});
+
+test("filter multi kelas, pengurutan abjad tabel, dan pengelompokan serta pilihan per kelas", async ({ page }) => {
+  const client = loginTestDatabase(); await client.connect(); const f = await seed(client);
+  let extraClassId: string | undefined;
+  let extraPlacementId: string | undefined;
+  let extraStudentId: string | undefined;
+  let extraIdentityId: string | undefined;
+  let dIdentityId: string | undefined;
+  try {
+    await client.query("BEGIN");
+    extraClassId = (await client.query<{ id: string }>("INSERT INTO school_classes(level,major_id) VALUES('XII',$1) RETURNING id::text AS id", [f.login.majorId])).rows[0].id;
+    const extraStudentName = `Zaki XII ${f.login.suffix}`;
+    const baseNisn = randomInt(1_000_000, 999_000_000);
+    extraStudentId = (await client.query<{ id: string }>(
+      "INSERT INTO school_students(name,nisn) VALUES($1,$2) RETURNING id::text AS id",
+      [extraStudentName, String(baseNisn).padStart(10, "0")],
+    )).rows[0].id;
+    extraPlacementId = (await client.query<{ id: string }>(
+      "INSERT INTO student_class_placements(student_id,period_id,class_id,class_name_snapshot) VALUES($1,$2,$3,$4) RETURNING id::text AS id",
+      [extraStudentId, f.login.periodA, extraClassId, `XII ${f.login.majorName}`],
+    )).rows[0].id;
+    const ids = (await client.query<{ id: string; student: string }>(
+      `INSERT INTO participant_identities(student_id,period_id,participant_number,username) VALUES
+       ($1,$3,$4,$5),($2,$3,$6,$7) RETURNING id::text AS id,student_id::text AS student`,
+      [f.dStudent, extraStudentId, f.login.periodA, `CARD-D-${f.login.suffix}`, `card-d-${f.login.suffix}`, `CARD-Z-${f.login.suffix}`, `card-z-${f.login.suffix}`],
+    )).rows;
+    dIdentityId = ids.find((r) => r.student === f.dStudent)!.id;
+    extraIdentityId = ids.find((r) => r.student === extraStudentId)!.id;
+    await client.query("COMMIT");
+
+    await loginAsAdmin(page);
+    await page.goto("/data-peserta/kartu");
+
+    // 1. Filter multi kelas: pilih kelas X dan XI (kelas XII dikecualikan)
+    await page.getByLabel("Kelas / rombel").click();
+    await page.getByRole("checkbox", { name: new RegExp(`^X ${f.login.majorName}`) }).check();
+    await page.getByRole("checkbox", { name: new RegExp(`^XI ${f.login.majorName}`) }).check();
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Terapkan" }).click();
+
+    const table = page.getByRole("table", { name: "Daftar peserta untuk kartu" });
+    const studentRows = table.locator("tbody tr[data-student-row]");
+    await expect(studentRows).toHaveCount(4);
+    await expect(table).not.toContainText(extraStudentName);
+    await expect(table).toContainText(f.dName);
+
+    // 2. Urutkan abjad Z-A lewat header kolom Nama peserta
+    await table.getByRole("button", { name: "Nama peserta" }).click();
+    await expect(page).toHaveURL(/urut=nama_za/);
+    const namesDesc = await studentRows.locator("td:nth-child(2)").allTextContents();
+    expect(namesDesc).toEqual([...namesDesc].sort((a, b) => b.localeCompare(a, "id", { sensitivity: "base" })));
+
+    // 3. Kelompokkan berdasarkan kelas dan pilih seluruh kelas X sekaligus
+    await page.getByRole("button", { name: "Kelompokkan per kelas" }).click();
+    await expect(page).toHaveURL(/kelompok=kelas/);
+    await expect(table.locator("tbody tr[data-class-group-id]")).toHaveCount(2);
+
+    const groupCheckboxX = page.getByRole("checkbox", { name: `Pilih kelas X ${f.login.majorName}` });
+    await groupCheckboxX.check();
+    await expect(page.getByText("3 peserta dipilih", { exact: false })).toBeVisible();
+    await expect(choose(page, f.dName)).not.toBeChecked();
+
+    // Centang juga kelas XI, lalu pratinjau: kartu terurut per kelas (X lalu XI) & abjad
+    await page.getByRole("checkbox", { name: `Pilih kelas XI ${f.login.majorName}` }).check();
+    await expect(page.getByText("4 peserta dipilih", { exact: false })).toBeVisible();
+    await prepareWithoutPassword(page);
+    const dialog = page.getByRole("dialog", { name: /Pratinjau/ });
+    const cardClasses = await dialog.locator("[data-testid='participant-card'] dd:nth-of-type(3)").allTextContents();
+    expect(cardClasses).toEqual([
+      `X ${f.login.majorName}`,
+      `X ${f.login.majorName}`,
+      `X ${f.login.majorName}`,
+      `XI ${f.login.majorName}`,
+    ]);
+  } finally {
+    if (dIdentityId || extraIdentityId) {
+      await client.query("DELETE FROM participant_identities WHERE id=ANY($1::bigint[])", [[dIdentityId, extraIdentityId].filter(Boolean)]);
+    }
+    if (extraPlacementId) await client.query("DELETE FROM student_class_placements WHERE id=$1", [extraPlacementId]);
+    if (extraClassId) await client.query("DELETE FROM school_classes WHERE id=$1", [extraClassId]);
+    await cleanup(client, f);
+    if (extraStudentId) await client.query("DELETE FROM school_students WHERE id=$1", [extraStudentId]);
+    await client.end();
+  }
 });

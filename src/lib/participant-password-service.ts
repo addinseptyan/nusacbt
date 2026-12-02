@@ -8,7 +8,7 @@ import { lockActiveAdminSession, PERMISSION_DENIED_MESSAGE } from "@/lib/admin-a
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
 import { validDataId } from "@/lib/class-validation.mjs";
 import { PARTICIPANT_CARD_BATCH_SIZE } from "@/lib/participant-card-constants.mjs";
-import type { CardFilters } from "@/lib/participant-card-filter.mjs";
+import { compareCardEntries, type CardFilters } from "@/lib/participant-card-filter.mjs";
 import { cardFilterCondition, cardFilterValues } from "@/lib/participant-card-sql";
 import type { PreparedCards } from "@/lib/participant-card-types";
 import type { IdentityPeriod } from "@/lib/participant-identity-types";
@@ -470,7 +470,7 @@ export async function prepareParticipantCards(formData: FormData, filters: CardF
         cards: rows.map(({ row }) => ({
           studentName: row.studentName, nisn: row.nisn, classLabel: row.classLabel!,
           participantNumber: row.participantNumber, username: row.username, password: key ? secrets.get(row.identityId)! : null,
-        })).sort((a, b) => a.studentName.localeCompare(b.studentName, "id") || a.nisn.localeCompare(b.nisn)),
+        })).sort((a, b) => compareCardEntries(a, b, filters.sort, filters.groupBy)),
       };
       await requireActiveSession(client, admin.id);
       await client.query("COMMIT");

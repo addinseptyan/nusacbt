@@ -20,7 +20,7 @@ export type CardPageData = {
   selected: IdentityPeriod | null;
   loginPeriodId: string | null;
   loginPeriodName: string | null;
-  classes: Array<{ id: string; label: string }>;
+  classes: Array<{ id: string; label: string; studentCount?: number }>;
   tests: Array<{ id: string; name: string }>;
   rows: CardListRow[];
   total: number;

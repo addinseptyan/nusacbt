@@ -398,7 +398,7 @@ test("multi-periode aktif bersamaan menampilkan pemilih periode di login dan fil
     await expect(admin.getByLabel("Periode aktif")).toBeVisible();
     await admin.getByLabel("Periode aktif").selectOption(f.periodB);
     await admin.getByRole("button", { name: "Terapkan" }).click();
-    await expect(admin.getByRole("list", { name: "Daftar peserta untuk kartu" })).toContainText(f.studentBName);
+    await expect(admin.getByRole("table", { name: "Daftar peserta untuk kartu" })).toContainText(f.studentBName);
 
     // Menonaktifkan hanya periodA mengakhiri sesi A tanpa memengaruhi sesi B
     await deactivateLoginPeriod(admin, f.periodAName);
