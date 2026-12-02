@@ -16,6 +16,7 @@ import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
+import { sortTopicsByQuestionCount } from "@/lib/topic-sorting.mjs";
 import type { QuestionTopic } from "@/lib/topic-types";
 import { formatTopicLabel, matchesMultiKeyword, validateTopicTags } from "@/lib/topic-validation.mjs";
 
@@ -23,6 +24,7 @@ const dialogClass = "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:ma
 const PAGE_SIZE = 12;
 
 type TopicError = { message: string; reload?: boolean } | null;
+type TopicSort = "name" | "questions_desc" | "questions_asc";
 
 function ErrorNotice({ error, onReload }: { error: NonNullable<TopicError>; onReload: () => void }) {
   return (
@@ -307,6 +309,7 @@ export function TopicManager({
 }) {
   const [query, setQuery] = useState("");
   const [tagFilter, setTagFilter] = useState("");
+  const [sortMode, setSortMode] = useState<TopicSort>("name");
   const [page, setPage] = useState(0);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<QuestionTopic | null>(null);
@@ -330,9 +333,12 @@ export function TopicManager({
     const matchesQuery = matchesMultiKeyword(query, [topic.name, ...(topic.tags ?? [])]);
     return matchesTag && matchesQuery;
   });
+  const sorted = sortMode === "name"
+    ? filtered
+    : sortTopicsByQuestionCount(filtered, sortMode === "questions_asc" ? "asc" : "desc");
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
   const currentPage = Math.min(page, pages - 1);
-  const visible = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
+  const visible = sorted.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
 
   function openEditor(topic: QuestionTopic | null) {
     setEditing(topic);
@@ -372,9 +378,24 @@ export function TopicManager({
           </div>
         </div>
         <div className="space-y-3 border-b border-border px-5 py-4 sm:px-6">
-          <div>
-            <label htmlFor="topic-search" className="mb-2 block text-[12px] font-semibold">Cari mata pelajaran atau tag</label>
-            <div className="relative max-w-md"><Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" /><Input id="topic-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari nama atau tag (multi kata, mis. matematika kelas x)" className="h-11 rounded-xl pl-9" /></div>
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-end">
+            <div>
+              <label htmlFor="topic-search" className="mb-2 block text-[12px] font-semibold">Cari mata pelajaran atau tag</label>
+              <div className="relative max-w-md"><Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" /><Input id="topic-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari nama atau tag (multi kata, mis. matematika kelas x)" className="h-11 rounded-xl pl-9" /></div>
+            </div>
+            <div>
+              <label htmlFor="topic-sort" className="mb-2 block text-[12px] font-semibold">Urutkan daftar mata pelajaran</label>
+              <select
+                id="topic-sort"
+                value={sortMode}
+                onChange={(event) => { setSortMode(event.target.value as TopicSort); setPage(0); }}
+                className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"
+              >
+                <option value="name">Nama (A–Z)</option>
+                <option value="questions_desc">Jumlah soal (paling banyak)</option>
+                <option value="questions_asc">Jumlah soal (paling sedikit)</option>
+              </select>
+            </div>
           </div>
           {allTags.length > 0 && (
             <div className="flex flex-wrap items-center gap-1.5" aria-label="Filter menurut tag">
