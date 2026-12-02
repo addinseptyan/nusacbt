@@ -10,10 +10,29 @@ import { MAX_DOCX_BYTES, MAX_DOCX_TOTAL_IMAGE_BYTES, readQuestionDocx } from "..
 import { buildQuestionDocx } from "../../src/lib/question-docx-export.mjs";
 
 const fixture = readFileSync(new URL("../../public/templates/template-soal-nusacbt.docx", import.meta.url));
-function alterDocument(change) {
+function alterArchive(change) {
   const entries = unzipSync(fixture);
-  entries["word/document.xml"] = strToU8(change(strFromU8(entries["word/document.xml"])));
+  change(entries);
   return Buffer.from(zipSync(entries));
+}
+function alterDocument(change) {
+  return alterArchive((entries) => {
+    entries["word/document.xml"] = strToU8(change(strFromU8(entries["word/document.xml"])));
+  });
+}
+function afterFirstPrompt(xml, content) {
+  const text = "مَا لَوْنُ السَّمَاءِ؟";
+  const start = xml.indexOf(text);
+  assert.notEqual(start, -1, "first prompt in template exists");
+  const end = xml.indexOf("</w:p>", start);
+  assert.notEqual(end, -1, "first prompt paragraph closes");
+  return `${xml.slice(0, end + "</w:p>".length)}${content}${xml.slice(end + "</w:p>".length)}`;
+}
+function wordParagraph(text, { style, numId, level = 0 } = {}) {
+  let properties = "";
+  if (style) properties = `<w:pStyle w:val="${style}"/>`;
+  if (numId !== undefined) properties += `<w:numPr><w:ilvl w:val="${level}"/><w:numId w:val="${numId}"/></w:numPr>`;
+  return `<w:p>${properties ? `<w:pPr>${properties}</w:pPr>` : ""}<w:r><w:t>${text}</w:t></w:r></w:p>`;
 }
 
 test("template fiktif: Arab, tabel dalam sel, OMML akar/pecahan dan gambar", async () => {
@@ -28,6 +47,71 @@ test("template fiktif: Arab, tabel dalam sel, OMML akar/pecahan dan gambar", asy
   assert.ok(questions.every((q) => q.options.length === 5 && q.correctOption === "A"));
   assert.equal(questions[3].prompt.image.mime, "image/png");
   assert.ok(questions[3].prompt.image.data.length > 0);
+});
+
+test("daftar otomatis Word berpoin dan bernomor dipertahankan sebagai rich text", async () => {
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml,
+      wordParagraph("Poin pertama", { numId: 1 }) +
+      wordParagraph("Poin kedua", { numId: 1 }) +
+      wordParagraph("Langkah pertama", { numId: 5 }) +
+      wordParagraph("Langkah kedua", { numId: 5 }),
+    ));
+    const numbering = strFromU8(entries["word/numbering.xml"]);
+    entries["word/numbering.xml"] = strToU8(numbering.replace(
+      '<w:num w:numId="5"><w:abstractNumId w:val="7"/></w:num>',
+      '<w:num w:numId="5"><w:abstractNumId w:val="7"/><w:lvlOverride w:ilvl="0"><w:startOverride w:val="4"/></w:lvlOverride></w:num>',
+    ));
+  });
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  assert.deepEqual(prompt.rich.content.slice(1).map((block) => block.type), ["bulletList", "orderedList"]);
+  assert.deepEqual(prompt.rich.content[1].content.map((item) => item.content[0].content[0].text), ["Poin pertama", "Poin kedua"]);
+  assert.deepEqual(prompt.rich.content[2].content.map((item) => item.content[0].content[0].text), ["Langkah pertama", "Langkah kedua"]);
+  assert.equal(prompt.rich.content[2].attrs.start, 4);
+  assert.match(prompt.text, /Poin pertama\nPoin kedua\nLangkah pertama\nLangkah kedua/);
+});
+
+test("daftar otomatis Word di dalam tabel isi soal tetap menjadi rich text", async () => {
+  const table = `<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Kolom biasa</w:t></w:r></w:p></w:tc><w:tc>${wordParagraph("Butir pada tabel", { numId: 1 })}</w:tc></w:tr></w:tbl>`;
+  const altered = alterDocument((xml) => afterFirstPrompt(xml, table));
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  const richTable = prompt.rich.content[1];
+  assert.equal(richTable.type, "table");
+  assert.equal(richTable.content[0].content[1].content[1].type, "bulletList");
+  assert.equal(richTable.content[0].content[1].content[1].content[0].content[0].content[0].text, "Butir pada tabel");
+  assert.match(prompt.text, /Kolom biasa\t\nButir pada tabel/);
+});
+
+test("daftar otomatis Word bersarang dan daftar berbasis style terdeteksi", async () => {
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml,
+      wordParagraph("Induk", { numId: 90 }) +
+      wordParagraph("Anak bernomor", { numId: 90, level: 1 }) +
+      wordParagraph("Butir dari style", { style: "ListBullet" }),
+    ));
+    const numbering = strFromU8(entries["word/numbering.xml"]);
+    const definitions = '<w:abstractNum w:abstractNumId="90"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/></w:lvl><w:lvl w:ilvl="1"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%2."/></w:lvl></w:abstractNum><w:num w:numId="90"><w:abstractNumId w:val="90"/></w:num>';
+    entries["word/numbering.xml"] = strToU8(numbering.replace("</w:numbering>", `${definitions}</w:numbering>`));
+  });
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  const rootList = prompt.rich.content[1];
+  assert.equal(rootList.type, "bulletList");
+  assert.equal(rootList.content[0].content[1].type, "orderedList");
+  assert.equal(rootList.content[0].content[1].content[0].content[0].content[0].text, "Anak bernomor");
+  assert.equal(prompt.rich.content[2].type, "bulletList");
+  assert.equal(prompt.rich.content[2].content[0].content[0].content[0].text, "Butir dari style");
+});
+
+test("format daftar otomatis Word yang tidak dapat direpresentasikan ditolak terang-terangan", async () => {
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml, wordParagraph("Jangan buang saya", { numId: 5 })));
+    const numbering = strFromU8(entries["word/numbering.xml"]);
+    entries["word/numbering.xml"] = strToU8(numbering.replace(/(<w:abstractNum w:abstractNumId="7">[\s\S]*?<w:numFmt w:val=")decimal("\/>)/, "$1lowerRoman$2"));
+  });
+  await assert.rejects(readQuestionDocx(altered), /format daftar.*belum didukung/i);
 });
 
 test("seluruh impor ditolak jika kunci bukan tepat satu", async () => {
@@ -52,6 +136,11 @@ test("baris terselubung dan objek di kolom metadata ditolak, tidak dilewati", as
   await assert.rejects(readQuestionDocx(wrappedRow), /Tabel Word mengandung baris/);
   const hiddenMath = alterDocument((xml) => xml.replace("<w:t>SOAL</w:t>", '<w:t>SOAL</w:t><m:oMath><m:r><m:t>42</m:t></m:r></m:oMath>'));
   await assert.rejects(readQuestionDocx(hiddenMath), /kolom No, Jenis, atau Jawaban/i);
+  const listMetadata = alterDocument((xml) => xml.replace(
+    "<w:p><w:r><w:t>SOAL</w:t></w:r></w:p>",
+    wordParagraph("SOAL", { numId: 1 }),
+  ));
+  await assert.rejects(readQuestionDocx(listMetadata), /kolom No, Jenis, atau Jawaban hanya boleh berisi teks biasa/i);
   const secondTable = alterDocument((xml) => xml.replace("</w:body>", "<w:tbl><w:tr><w:tc><w:p><w:r><w:t>Soal tambahan</w:t></w:r></w:p></w:tc></w:tr></w:tbl></w:body>"));
   await assert.rejects(readQuestionDocx(secondTable), /tepat satu tabel utama/);
 });

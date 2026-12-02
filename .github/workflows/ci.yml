@@ -7,9 +7,59 @@ on:
 
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
+  # Keep workflow triggers unconditional so required checks never stay pending.
+  # The lightweight classifier skips the expensive suite only for docs-only changes.
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      docs_only: ${{ steps.classify.outputs.docs_only }}
+    steps:
+      - name: Classify changed files
+        uses: actions/github-script@v9
+        id: classify
+        continue-on-error: true
+        with:
+          script: |
+            let changedPaths = null;
+            try {
+              if (context.eventName === 'pull_request') {
+                const files = await github.paginate(github.rest.pulls.listFiles, {
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  pull_number: context.payload.pull_request.number,
+                  per_page: 100,
+                });
+                if (files.length < 3000) {
+                  changedPaths = files.flatMap((file) => [file.filename, file.previous_filename].filter(Boolean));
+                }
+              } else if (context.eventName === 'push') {
+                const before = context.payload.before || '';
+                const commits = context.payload.commits || [];
+                if (before && !/^0+$/.test(before) && commits.length > 0 && commits.length < 2048) {
+                  changedPaths = commits.flatMap((commit) => [
+                    ...(commit.added || []),
+                    ...(commit.modified || []),
+                    ...(commit.removed || []),
+                  ]);
+                }
+              }
+            } catch (error) {
+              core.warning(`Could not classify changes; full CI will run: ${error.message}`);
+            }
+
+            const isDocumentation = (path) => /(^|\/)README(?:\.[^/]+)?$/i.test(path) || /\.mdx?$/i.test(path);
+            const docsOnly = Array.isArray(changedPaths) && changedPaths.length > 0 && changedPaths.every(isDocumentation);
+            core.setOutput('docs_only', docsOnly ? 'true' : 'false');
+            core.info(`Changed paths classified: ${changedPaths === null ? 'unknown (full CI)' : changedPaths.length}`);
+            if (docsOnly) core.notice('Only README/Markdown files changed; skipping the heavy CI job.');
+
   quality:
+    needs: changes
+    # A failed/unknown classifier falls back to full CI. A skipped job is a successful check.
+    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
     runs-on: ubuntu-latest
     services:
       postgres:

@@ -454,6 +454,53 @@ test("pencarian dan paginasi bekerja pada daftar lebih dari satu halaman", async
   } finally { await cleanup(client, suffix); await client.end(); }
 });
 
+test("pengurutan mata pelajaran mengikuti jumlah soal total sebelum dipaginasi", async ({ page }) => {
+  const suffix = randomBytes(5).toString("hex");
+  const names = Array.from({ length: 13 }, (_, index) => `Urut ${suffix} ${String(index + 1).padStart(2, "0")}`);
+  const counts = names.map((_, index) => index === 6 ? 2 : index === 12 ? 4 : 0);
+  const client = testDatabase();
+  const ids: string[] = [];
+  await client.connect();
+  try {
+    for (const [index, name] of names.entries()) {
+      const topic = await client.query<{ id: string }>(
+        "INSERT INTO question_topics(name) VALUES($1) RETURNING id::text AS id",
+        [name],
+      );
+      const id = topic.rows[0].id;
+      ids.push(id);
+      if (counts[index] > 0) {
+        await client.query(
+          `INSERT INTO question_bank(topic_id, prompt_text, option_a_text, option_b_text, option_c_text, option_d_text, option_e_text, correct_option)
+           SELECT $1::bigint, 'Soal sorting uji', 'Pilihan A', 'Pilihan B', 'Pilihan C', 'Pilihan D', 'Pilihan E', 'A'
+           FROM generate_series(1, $2::int)`,
+          [id, counts[index]],
+        );
+      }
+    }
+    await loginAsAdmin(page);
+    await page.goto("/data-modul/topik");
+    await page.getByLabel("Cari mata pelajaran atau tag").fill(suffix);
+    const rows = page.getByRole("list", { name: "Daftar mata pelajaran" }).getByRole("listitem");
+    await expect(rows).toHaveCount(12);
+    await expect(page.getByText("Halaman 1 dari 2 · 13 mata pelajaran")).toBeVisible();
+    const sort = page.getByLabel("Urutkan daftar mata pelajaran");
+    await sort.selectOption("questions_desc");
+    await expect(rows.nth(0)).toContainText(names[12]);
+    await expect(rows.nth(1)).toContainText(names[6]);
+    await sort.selectOption("questions_asc");
+    await expect(rows.nth(0)).toContainText(names[0]);
+    await expect(rows.nth(11)).toContainText(names[6]);
+    await page.getByRole("button", { name: "Halaman berikutnya" }).click();
+    await expect(rows).toHaveCount(1);
+    await expect(rows.nth(0)).toContainText(names[12]);
+  } finally {
+    if (ids.length) await client.query("DELETE FROM question_bank WHERE topic_id = ANY($1::bigint[])", [ids]);
+    await cleanup(client, suffix);
+    await client.end();
+  }
+});
+
 test.describe("topik pada layar kecil", () => {
   test.use({ viewport: { width: 390, height: 640 } });
 

@@ -152,9 +152,10 @@ function checkTableStructure(table) {
 
 // Metadata columns must be plain text, not hidden equations, pictures or
 // nested tables that would otherwise be silently ignored by simpleText().
-function metadataText(cell) {
+function metadataText(cell, resolveList) {
   let text = "";
   const visit = (node) => {
+    if (is(node, "p") && resolveList?.(node)) fail("Kolom No, Jenis, atau Jawaban hanya boleh berisi teks biasa.");
     if (is(node, "t")) {
       if (node.children.some((item) => typeof item !== "string")) fail("Teks metadata Word tidak valid.");
       text += xmlText(node); return;
@@ -170,13 +171,155 @@ function metadataText(cell) {
   visit(cell);
   return text.trim();
 }
-function paragraphAttrs(paragraph) {
+function unsignedWordNumber(raw, label, max = Number.MAX_SAFE_INTEGER) {
+  if (typeof raw !== "string" || !/^\d{1,16}$/.test(raw)) fail(`${label} Word tidak valid.`);
+  const number = Number(raw);
+  if (!Number.isSafeInteger(number) || number > max) fail(`${label} Word tidak valid.`);
+  return number;
+}
+function numberAttribute(node, name, label, max = Number.MAX_SAFE_INTEGER) {
+  return unsignedWordNumber(xmlAttr(node, name, W), label, max);
+}
+function numberValue(node, label, max = Number.MAX_SAFE_INTEGER) {
+  return unsignedWordNumber(val(node), label, max);
+}
+function readNumberProperties(properties, label) {
+  if (!properties) return null;
+  const numPr = child(properties, "numPr");
+  if (!numPr) return null;
+  for (const item of numPr.children) {
+    if (typeof item === "string") { if (item.trim()) fail(`${label} Word tidak valid.`); continue; }
+    if (item.uri !== W || !["ilvl", "numId"].includes(item.local)) fail(`${label} Word mengandung properti daftar yang belum didukung.`);
+  }
+  const numId = child(numPr, "numId");
+  const level = child(numPr, "ilvl");
+  return {
+    numId: numId ? numberValue(numId, `${label} numId`) : undefined,
+    level: level ? numberValue(level, `${label} ilvl`, 8) : undefined,
+  };
+}
+function readStyleNumbering(archive) {
+  const styles = new Map();
+  const bytes = archive.get("word/styles.xml");
+  if (!bytes) return styles;
+  const root = xmlFrom(bytes);
+  if (!is(root, "styles")) fail("Daftar style Word tidak valid.");
+  for (const style of children(root, "style")) {
+    const styleId = xmlAttr(style, "styleId", W);
+    if (!styleId || styles.has(styleId)) fail("Daftar style Word tidak valid atau memiliki ID ganda.");
+    const type = val(child(style, "type"));
+    const paragraphStyle = !type || type === "paragraph";
+    const pPr = paragraphStyle ? child(style, "pPr") : null;
+    styles.set(styleId, {
+      basedOn: paragraphStyle ? val(child(style, "basedOn")) : undefined,
+      numbering: readNumberProperties(pPr, "Style daftar"),
+    });
+  }
+  return styles;
+}
+function readNumberingDefinitions(archive) {
+  const numbering = { abstract: new Map(), nums: new Map() };
+  const bytes = archive.get("word/numbering.xml");
+  if (!bytes) return numbering;
+  const root = xmlFrom(bytes);
+  if (!is(root, "numbering")) fail("Definisi daftar otomatis Word tidak valid.");
+  for (const definition of children(root, "abstractNum")) {
+    const id = String(numberAttribute(definition, "abstractNumId", "abstractNumId daftar"));
+    if (numbering.abstract.has(id)) fail("Definisi daftar otomatis Word memiliki ID ganda.");
+    const levels = new Map();
+    for (const level of children(definition, "lvl")) {
+      const ilvl = numberAttribute(level, "ilvl", "ilvl daftar", 8);
+      if (levels.has(ilvl)) fail("Definisi level daftar otomatis Word memiliki ID ganda.");
+      levels.set(ilvl, level);
+    }
+    numbering.abstract.set(id, levels);
+  }
+  for (const definition of children(root, "num")) {
+    const id = String(numberAttribute(definition, "numId", "numId daftar"));
+    if (numbering.nums.has(id)) fail("Definisi nomor otomatis Word memiliki ID ganda.");
+    const abstractId = child(definition, "abstractNumId");
+    const overrides = new Map();
+    for (const item of children(definition, "lvlOverride")) {
+      const ilvl = numberAttribute(item, "ilvl", "ilvl daftar", 8);
+      if (overrides.has(ilvl)) fail("Override level daftar otomatis Word memiliki ID ganda.");
+      overrides.set(ilvl, {
+        level: child(item, "lvl"),
+        start: child(item, "startOverride"),
+      });
+    }
+    numbering.nums.set(id, { abstractId, overrides });
+  }
+  return numbering;
+}
+function createWordListResolver(archive) {
+  let styles;
+  let numbering;
+  const styleCache = new Map();
+  function styleNumbering(styleId, visiting = new Set()) {
+    if (styleCache.has(styleId)) return styleCache.get(styleId);
+    const style = styles.get(styleId);
+    if (!style) return {};
+    if (visiting.has(styleId)) fail("Style daftar Word memiliki pewarisan berulang.");
+    const next = new Set(visiting);
+    next.add(styleId);
+    const inherited = style.basedOn ? styleNumbering(style.basedOn, next) : {};
+    const own = style.numbering;
+    const resolved = own ? {
+      numId: own.numId === undefined ? inherited.numId : own.numId,
+      level: own.level === undefined ? inherited.level : own.level,
+    } : inherited;
+    styleCache.set(styleId, resolved);
+    return resolved;
+  }
+  function listDefinition(numId, level) {
+    if (!numbering) numbering = readNumberingDefinitions(archive);
+    const num = numbering.nums.get(numId);
+    if (!num || !num.abstractId) fail("Definisi daftar otomatis Word tidak ditemukan.");
+    const abstractId = String(numberValue(num.abstractId, "abstractNumId daftar"));
+    const abstractLevels = numbering.abstract.get(abstractId);
+    const override = num.overrides.get(level);
+    const baseLevel = abstractLevels?.get(level);
+    const levelNode = override?.level || baseLevel;
+    if (!levelNode) fail("Level daftar otomatis Word tidak memiliki definisi yang didukung.");
+    const format = val(child(levelNode, "numFmt")) || val(child(baseLevel, "numFmt"));
+    const type = format === "bullet" ? "bulletList" : format === "decimal" ? "orderedList" : null;
+    if (!type) fail(`Format daftar otomatis Word “${format || "tidak diketahui"}” belum didukung.`);
+    const startOverride = override?.start;
+    const levelStart = child(levelNode, "start") || child(baseLevel, "start");
+    const start = startOverride
+      ? numberValue(startOverride, "startOverride daftar", 9999)
+      : levelStart ? numberValue(levelStart, "start daftar", 9999) : 1;
+    if (start < 1) fail("Nomor awal daftar otomatis Word harus minimal 1.");
+    return { type, start };
+  }
+  return (paragraph) => {
+    const pPr = child(paragraph, "pPr");
+    const direct = readNumberProperties(pPr, "Properti daftar paragraf");
+    const style = pPr ? child(pPr, "pStyle") : undefined;
+    let inherited = {};
+    if (style) {
+      const styleId = val(style);
+      if (styleId === undefined || !styleId) fail("Referensi style daftar Word tidak valid.");
+      if (!styles) styles = readStyleNumbering(archive);
+      inherited = styleNumbering(styleId);
+    }
+    const numId = direct?.numId ?? inherited.numId;
+    const level = direct?.level ?? inherited.level ?? 0;
+    if (numId === 0) return null;
+    if (numId === undefined) {
+      if (direct) fail("Daftar otomatis Word tidak memiliki ID definisi.");
+      return null;
+    }
+    const definition = listDefinition(String(numId), level);
+    return { numId: String(numId), level, ...definition };
+  };
+}
+function paragraphAttrs(paragraph, resolveList) {
   const pr = child(paragraph, "pPr");
   const alignValue = val(pr && child(pr, "jc"));
   const textAlign = alignValue === "center" ? "center" : ["right", "end"].includes(alignValue || "") ? "right" : ["left", "start"].includes(alignValue || "") ? "left" : null;
   const dir = pr && isOn(child(pr, "bidi")) ? "rtl" : "auto";
-  if (pr && child(pr, "numPr")) fail("Daftar otomatis Word pada isi soal belum didukung. Ubah menjadi teks biasa atau buat daftar di editor.");
-  return { dir, textAlign };
+  return { attrs: { dir, textAlign }, list: resolveList(paragraph) };
 }
 function marksOf(run) {
   const pr = child(run, "rPr");
@@ -202,7 +345,7 @@ function drawingReference(node, images, inTable) {
   if (images.length > 1) fail("Maksimal satu gambar per isi soal atau pilihan jawaban.");
 }
 
-function parseParagraph(paragraph, images, inTable) {
+function parseParagraph(paragraph, images, inTable, resolveList) {
   const content = [];
   const addText = (text, marks) => {
     if (!text) return;
@@ -241,10 +384,90 @@ function parseParagraph(paragraph, images, inTable) {
     } else fail("Isi Word mengandung objek, revisi, atau elemen yang belum didukung. Sederhanakan dokumen dan coba lagi.");
   };
   for (const item of paragraph.children) if (typeof item !== "string") parseInline(item);
-  return { type: "paragraph", attrs: paragraphAttrs(paragraph), ...(content.length ? { content } : {}) };
+  const paragraphInfo = paragraphAttrs(paragraph, resolveList);
+  return {
+    node: { type: "paragraph", attrs: paragraphInfo.attrs, ...(content.length ? { content } : {}) },
+    list: paragraphInfo.list,
+  };
 }
 
-function parseInnerTable(table, images) {
+function listNode(type, start) {
+  if (type === "orderedList") {
+    if (!Number.isInteger(start) || start < 1 || start > 9999) fail("Nomor awal daftar otomatis Word melampaui batas editor.");
+    return { type, attrs: { start }, content: [] };
+  }
+  return { type, content: [] };
+}
+function groupWordLists(entries) {
+  const blocks = [];
+  const numberCounters = new Map();
+  let active = null;
+  const newList = (spec, start) => listNode(spec.type, start);
+  for (const entry of entries) {
+    const spec = entry.list;
+    if (!spec) {
+      blocks.push(entry.node);
+      active = null;
+      continue;
+    }
+
+    // Word continues the same numId after an ordinary paragraph, while a new
+    // numId starts a new sequence. Deeper levels restart when their parent has
+    // a new item, matching the default numbering behavior supported by lists.
+    for (const key of numberCounters.keys()) {
+      const [numId, level] = key.split(":");
+      if (numId === spec.numId && Number(level) > spec.level) numberCounters.delete(key);
+    }
+    const counterKey = `${spec.numId}:${spec.level}`;
+    const start = spec.type === "orderedList" ? (numberCounters.get(counterKey) ?? spec.start) : undefined;
+    if (start !== undefined) numberCounters.set(counterKey, start + 1);
+
+    if (!active || active.numId !== spec.numId || spec.level < active.rootLevel) {
+      const root = newList(spec, start);
+      blocks.push(root);
+      active = { numId: spec.numId, rootLevel: spec.level, frames: [{ level: spec.level, node: root, lastItem: null }] };
+    } else {
+      const last = active.frames[active.frames.length - 1];
+      if (spec.level > last.level) {
+        if (spec.level !== last.level + 1) fail("Tingkat daftar otomatis Word melompat dan tidak dapat disimpan dengan aman.");
+        if (!last.lastItem) fail("Daftar bertingkat Word tidak memiliki butir induk.");
+        const nested = newList(spec, start);
+        last.lastItem.content.push(nested);
+        active.frames.push({ level: spec.level, node: nested, lastItem: null });
+      } else {
+        const frameIndex = active.frames.findIndex((frame) => frame.level === spec.level);
+        if (frameIndex < 0) {
+          const root = newList(spec, start);
+          blocks.push(root);
+          active = { numId: spec.numId, rootLevel: spec.level, frames: [{ level: spec.level, node: root, lastItem: null }] };
+        } else {
+          active.frames.length = frameIndex + 1;
+          if (active.frames[frameIndex].node.type !== spec.type) fail("Jenis daftar otomatis Word berubah pada level yang sama.");
+        }
+      }
+    }
+
+    const frame = active.frames[active.frames.length - 1];
+    const item = { type: "listItem", content: [entry.node] };
+    frame.node.content.push(item);
+    frame.lastItem = item;
+  }
+  return blocks;
+}
+function parseBlockSequence(parts, images, inTable, resolveList) {
+  const entries = [];
+  for (const part of parts) {
+    if (typeof part === "string" || is(part, "tcPr")) continue;
+    if (is(part, "p")) entries.push(parseParagraph(part, images, inTable, resolveList));
+    else if (is(part, "tbl")) {
+      if (inTable) fail("Tabel di dalam tabel isi soal belum didukung.");
+      entries.push({ node: parseInnerTable(part, images, resolveList), list: null });
+    } else fail("Isi sel Word mengandung elemen yang belum didukung.");
+  }
+  return groupWordLists(entries);
+}
+
+function parseInnerTable(table, images, resolveList) {
   checkTableStructure(table);
   const rows = children(table, "tr");
   if (!rows.length || rows.length > 30) fail("Tabel dalam isi soal maksimal 30 baris.");
@@ -267,14 +490,9 @@ function parseInnerTable(table, images) {
         prior.attrs.rowspan++;
         for (let k = col; k < col + span; k++) next.set(k, prior);
       } else {
-        const blocks = [];
-        for (const part of cell.children) {
-          if (typeof part === "string" || is(part, "tcPr")) continue;
-          if (is(part, "p")) blocks.push(parseParagraph(part, images, true));
-          else if (is(part, "tbl")) fail("Tabel di dalam tabel isi soal belum didukung.");
-          else fail("Isi sel tabel Word belum didukung.");
-        }
+        const blocks = parseBlockSequence(cell.children, images, true, resolveList);
         if (!blocks.length) blocks.push({ type: "paragraph" });
+        if (blocks[0].type !== "paragraph") blocks.unshift({ type: "paragraph" });
         const item = { type: "tableCell", attrs: { colspan: span, rowspan: 1, colwidth: null, align: null }, content: blocks };
         output.push(item);
         if (merge === "restart") for (let k = col; k < col + span; k++) next.set(k, item);
@@ -289,16 +507,10 @@ function parseInnerTable(table, images) {
   return { type: "table", content: result };
 }
 
-function parseContentCell(cell) {
-  const blocks = [];
+function parseContentCell(cell, resolveList) {
   /** @type {ImageRefs} */
   const images = [];
-  for (const part of cell.children) {
-    if (typeof part === "string" || is(part, "tcPr")) continue;
-    if (is(part, "p")) blocks.push(parseParagraph(part, images, false));
-    else if (is(part, "tbl")) blocks.push(parseInnerTable(part, images));
-    else fail("Isi sel Word mengandung elemen yang belum didukung.");
-  }
+  const blocks = parseBlockSequence(cell.children, images, false, resolveList);
   if (!blocks.length) blocks.push({ type: "paragraph" });
   try {
     const rich = sanitizeRichDocument({ type: "doc", content: blocks });
@@ -320,6 +532,7 @@ async function readImage(ref, rels, archive) {
 export async function readQuestionDocx(bytes) {
   const archive = await readArchive(bytes);
   if (!archive.has("[Content_Types].xml")) fail("File bukan dokumen Word .docx yang lengkap.");
+  const resolveList = createWordListResolver(archive);
   const document = xmlFrom(archive.get("word/document.xml"));
   if (!is(document, "document")) fail("Dokumen Word tidak menggunakan struktur yang didukung.");
   const body = child(document, "body");
@@ -335,7 +548,7 @@ export async function readQuestionDocx(bytes) {
   if (tables.length !== 1) fail("Gunakan satu tabel utama dengan kolom No, Jenis, Isi, Jawaban seperti template.");
   checkTableStructure(tables[0]);
   const headerCells = cellsOf(children(tables[0], "tr")[0]);
-  if (headerCells.length !== 4 || headerCells.map((cell) => metadataText(cell).toLowerCase()).join("|") !== "no|jenis|isi|jawaban") fail("Kolom judul tabel Word tidak valid.");
+  if (headerCells.length !== 4 || headerCells.map((cell) => metadataText(cell, resolveList).toLowerCase()).join("|") !== "no|jenis|isi|jawaban") fail("Kolom judul tabel Word tidak valid.");
   const rels = imageRelationships(archive);
   const allRows = children(tables[0], "tr");
   if (allRows.length > MAX_DOCX_QUESTIONS * 6 + 20) fail("Dokumen terlalu panjang; maksimal 100 soal per file.");
@@ -347,20 +560,20 @@ export async function readQuestionDocx(bytes) {
     const cells = cellsOf(row);
     if (cells.length !== 4 || cells.some((cell) => cellSpan(cell) !== 1)) fail(`Baris ${rowNo}: tabel utama harus memiliki empat kolom tanpa penggabungan kolom.`);
     if (cells.slice(1).some((cell) => mergeValue(cell) !== null)) fail(`Baris ${rowNo}: gabungan vertikal hanya boleh pada kolom No.`);
-    metadataText(cells[0]); // Nomor Word tidak dipakai sebagai ID; tetapi objek tersembunyi tidak boleh hilang.
-    const kind = metadataText(cells[1]).toUpperCase();
-    const answer = metadataText(cells[3]);
+    metadataText(cells[0], resolveList); // Nomor Word tidak dipakai sebagai ID; tetapi objek tersembunyi tidak boleh hilang.
+    const kind = metadataText(cells[1], resolveList).toUpperCase();
+    const answer = metadataText(cells[3], resolveList);
     if (!kind && !hasAnyCellContent(cells[2]) && !answer) continue;
     if (kind === "SOAL") {
       if (answer) fail(`Baris ${rowNo}: kolom Jawaban pada baris SOAL harus kosong.`);
       if (parsed.length >= MAX_DOCX_QUESTIONS) fail("Dokumen maksimal 100 soal per file.");
-      try { current = { number: parsed.length + 1, prompt: parseContentCell(cells[2]), options: [], keys: [] }; }
+      try { current = { number: parsed.length + 1, prompt: parseContentCell(cells[2], resolveList), options: [], keys: [] }; }
       catch (error) { if (error instanceof QuestionDocxError) fail(`Baris ${rowNo}: ${error.message}`); throw error; }
       parsed.push(current);
     } else if (kind === "JAWABAN") {
       if (!current || current.options.length >= 5) fail(`Baris ${rowNo}: setiap SOAL harus diikuti tepat lima JAWABAN.`);
       if (answer !== "0" && answer !== "1") fail(`Baris ${rowNo}: kolom Jawaban harus 0 atau 1.`);
-      try { current.options.push(parseContentCell(cells[2])); }
+      try { current.options.push(parseContentCell(cells[2], resolveList)); }
       catch (error) { if (error instanceof QuestionDocxError) fail(`Baris ${rowNo}: ${error.message}`); throw error; }
       current.keys.push(answer);
     } else fail(`Baris ${rowNo}: kolom Jenis harus SOAL atau JAWABAN.`);
