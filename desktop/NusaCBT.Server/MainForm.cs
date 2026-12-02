@@ -867,16 +867,25 @@ internal sealed class MainForm : Form
 
     private void ShowLargeQrDialog()
     {
-        using var bmp = QrCodeGenerator.RenderBitmap(_currentStudentUrl, 340);
+        var area = Screen.FromControl(this).WorkingArea;
+        var initialW = Math.Min(560, Math.Max(420, area.Width - 32));
+        var initialH = Math.Min(600, Math.Max(440, area.Height - 32));
+
+        using var headingFont = new Font(Font.FontFamily, 11F, FontStyle.Bold);
+        using var urlFont = new Font(Font.FontFamily, 11F, FontStyle.Bold);
+        using var qrToolTip = new ToolTip();
+
         using var dlg = new Form
         {
             Text = "QR Code Link Peserta — NusaCBT",
             StartPosition = FormStartPosition.CenterParent,
-            FormBorderStyle = FormBorderStyle.FixedDialog,
-            MaximizeBox = false,
+            FormBorderStyle = FormBorderStyle.Sizable,
+            MaximizeBox = true,
             MinimizeBox = false,
             AutoScaleMode = AutoScaleMode.Dpi,
-            ClientSize = new Size(410, 480),
+            MinimumSize = new Size(Math.Min(420, area.Width - 24), Math.Min(440, area.Height - 24)),
+            ClientSize = new Size(initialW, initialH),
+            KeyPreview = true,
             Icon = Icon,
         };
 
@@ -898,44 +907,142 @@ internal sealed class MainForm : Form
             AutoSize = true,
             Dock = DockStyle.Top,
             TextAlign = ContentAlignment.MiddleCenter,
-            Font = new Font(Font.FontFamily, 10F, FontStyle.Bold),
+            Font = headingFont,
             Margin = new Padding(0, 0, 0, 8),
         };
         var qrBox = new CrispQrPictureBox
         {
-            Image = bmp,
+            Image = QrCodeGenerator.RenderBitmap(_currentStudentUrl, 480),
             SizeMode = PictureBoxSizeMode.Zoom,
             Dock = DockStyle.Fill,
             BackColor = Color.White,
             BorderStyle = BorderStyle.FixedSingle,
+            Cursor = Cursors.Hand,
+            Margin = new Padding(0),
         };
+        qrToolTip.SetToolTip(qrBox, "Tarik tepi jendela untuk ubah ukuran atau klik ganda untuk Layar Penuh (F11)");
+
         var urlText = new TextBox
         {
             Text = _currentStudentUrl,
             ReadOnly = true,
+            TabStop = false,
             BorderStyle = BorderStyle.None,
             BackColor = dlg.BackColor,
             TextAlign = HorizontalAlignment.Center,
             Dock = DockStyle.Top,
-            Font = new Font(Font.FontFamily, 10F, FontStyle.Bold),
+            Font = urlFont,
             ForeColor = Color.FromArgb(30, 64, 175),
-            Margin = new Padding(0, 10, 0, 10),
+            Margin = new Padding(0, 10, 0, 6),
         };
         var btnBar = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
             FlowDirection = FlowDirection.RightToLeft,
             AutoSize = true,
-            WrapContents = false,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            Margin = new Padding(0, 6, 0, 0),
         };
         var closeBtn = new Button { Text = "Tutup", AutoSize = true, DialogResult = DialogResult.OK, Padding = new Padding(12, 5, 12, 5) };
+        var fullscreenBtn = new Button { Text = "Layar Penuh", AutoSize = true, Padding = new Padding(10, 5, 10, 5) };
         var saveBtn = new Button { Text = "Simpan PNG...", AutoSize = true, Padding = new Padding(10, 5, 10, 5) };
-        saveBtn.Click += (_, _) => SaveQrPng();
         var copyBtn = new Button { Text = "Salin Link", AutoSize = true, Padding = new Padding(10, 5, 10, 5) };
+        var toggleLinkBtn = new Button { Text = "Sembunyikan Link", AutoSize = true, Padding = new Padding(10, 5, 10, 5) };
+
+        var lastRenderedSize = 480;
+        void RefreshQrBitmap()
+        {
+            var side = Math.Min(qrBox.ClientSize.Width, qrBox.ClientSize.Height);
+            if (side <= 0) return;
+            var target = Math.Clamp(side - 8, 340, 2048);
+            if (Math.Abs(target - lastRenderedSize) < 24) return;
+            lastRenderedSize = target;
+            var next = QrCodeGenerator.RenderBitmap(_currentStudentUrl, target);
+            var prev = qrBox.Image;
+            qrBox.Image = next;
+            prev?.Dispose();
+        }
+
+        var isFullscreen = false;
+        var savedBounds = dlg.Bounds;
+        var savedState = FormWindowState.Normal;
+        void SetFullscreen(bool enable)
+        {
+            if (isFullscreen == enable) return;
+            isFullscreen = enable;
+            if (enable)
+            {
+                savedState = dlg.WindowState;
+                savedBounds = dlg.WindowState == FormWindowState.Normal ? dlg.Bounds : dlg.RestoreBounds;
+                if (dlg.WindowState != FormWindowState.Normal)
+                {
+                    dlg.WindowState = FormWindowState.Normal;
+                }
+                dlg.FormBorderStyle = FormBorderStyle.None;
+                dlg.WindowState = FormWindowState.Maximized;
+                fullscreenBtn.Text = "Keluar Layar Penuh";
+            }
+            else
+            {
+                dlg.WindowState = FormWindowState.Normal;
+                dlg.FormBorderStyle = FormBorderStyle.Sizable;
+                if (savedBounds.Width > 0 && savedBounds.Height > 0)
+                {
+                    dlg.Bounds = savedBounds;
+                }
+                if (savedState == FormWindowState.Maximized)
+                {
+                    dlg.WindowState = FormWindowState.Maximized;
+                }
+                fullscreenBtn.Text = "Layar Penuh";
+            }
+        }
+
+        toggleLinkBtn.Click += (_, _) =>
+        {
+            urlText.Visible = !urlText.Visible;
+            toggleLinkBtn.Text = urlText.Visible ? "Sembunyikan Link" : "Tampilkan Link";
+        };
         copyBtn.Click += (_, _) => CopyStudentUrl();
+        saveBtn.Click += (_, _) => SaveQrPng();
+        fullscreenBtn.Click += (_, _) => SetFullscreen(!isFullscreen);
+        qrBox.DoubleClick += (_, _) => SetFullscreen(!isFullscreen);
+        qrBox.Resize += (_, _) => RefreshQrBitmap();
+        dlg.Shown += (_, _) => RefreshQrBitmap();
+        dlg.KeyDown += (_, e) =>
+        {
+            if (e.KeyCode == Keys.F11)
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                SetFullscreen(!isFullscreen);
+            }
+            else if (e.KeyCode == Keys.Escape)
+            {
+                e.Handled = true;
+                e.SuppressKeyPress = true;
+                if (isFullscreen)
+                {
+                    SetFullscreen(false);
+                }
+                else
+                {
+                    dlg.Close();
+                }
+            }
+        };
+        dlg.FormClosed += (_, _) =>
+        {
+            qrBox.Image?.Dispose();
+            qrBox.Image = null;
+        };
+
         btnBar.Controls.Add(closeBtn);
+        btnBar.Controls.Add(fullscreenBtn);
         btnBar.Controls.Add(saveBtn);
         btnBar.Controls.Add(copyBtn);
+        btnBar.Controls.Add(toggleLinkBtn);
 
         layout.Controls.Add(heading, 0, 0);
         layout.Controls.Add(qrBox, 0, 1);
@@ -943,6 +1050,7 @@ internal sealed class MainForm : Form
         layout.Controls.Add(btnBar, 0, 3);
         dlg.Controls.Add(layout);
         dlg.AcceptButton = closeBtn;
+        dlg.ActiveControl = closeBtn;
         dlg.ShowDialog(this);
     }
 

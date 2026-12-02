@@ -55,7 +55,7 @@ export async function POST(request: Request) {
     if (!input || typeof input !== "object" || Array.isArray(input)) return reply(400, { ok: false, error: "Permintaan kartu tidak valid." });
     const body = input as Record<string, unknown>;
     if (!Object.keys(body).every((key) => ["mode", "filters", "candidates", "includePassword"].includes(key)) ||
-        (body.mode !== "prepare" && body.mode !== "verify") || typeof body.filters !== "string" || body.filters.length > 2048 ||
+        (body.mode !== "prepare" && body.mode !== "verify") || typeof body.filters !== "string" || body.filters.length > 4096 ||
         !Array.isArray(body.candidates) || typeof body.includePassword !== "boolean" || (body.mode === "verify" && body.includePassword)) {
       return reply(400, { ok: false, error: "Permintaan kartu tidak valid." });
     }
@@ -63,7 +63,7 @@ export async function POST(request: Request) {
       return reply(403, { ok: false, error: "Anda tidak memiliki hak akses untuk menyertakan sandi peserta pada kartu." });
     }
     const params = new URLSearchParams(body.filters);
-    if ([...params.keys()].some((key) => !["periode", "kelas", "siswa"].includes(key))) {
+    if ([...params.keys()].some((key) => !["periode", "kelas", "siswa", "urut", "kelompok"].includes(key))) {
       return reply(400, { ok: false, error: "Filter kartu tidak valid." });
     }
     const parsed = parseCardFilters(params);

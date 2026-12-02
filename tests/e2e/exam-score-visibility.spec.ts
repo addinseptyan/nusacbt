@@ -99,6 +99,7 @@ test("nilai default terbuka dan disamarkan; kebijakan kategori berlaku lintas te
     await page.getByRole("button", { name: "Ganti tema" }).click(); await expect(page.locator("html")).not.toHaveClass(/\bdark\b/);
     await page.emulateMedia({ reducedMotion: "reduce" });
     await expect(page.getByTestId("completion-celebration").locator("i").first()).toHaveCSS("animation-name", "none");
+    await expect(page.getByTestId("score-reveal")).not.toContainText("88,88");
     await expect(page.getByTestId("score-value")).toHaveText("33,33"); await expect(page.getByTestId("score-value")).toBeHidden();
     await page.getByText("Perlihatkan nilai", { exact: true }).click(); await expect(page.getByTestId("score-value")).toBeVisible();
     await page.getByText("Samarkan nilai", { exact: true }).click(); await expect(page.getByTestId("score-value")).toBeHidden();

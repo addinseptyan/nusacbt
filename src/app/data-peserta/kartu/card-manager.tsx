@@ -1,9 +1,26 @@
 "use client";
 
 import Link from "next/link";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
-import { ChevronLeft, ChevronRight, CircleAlert, Info, Printer, RefreshCw, ShieldAlert } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  ArrowUpDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronsUpDown,
+  CircleAlert,
+  Info,
+  Layers,
+  Printer,
+  RefreshCw,
+  Search,
+  ShieldAlert,
+  Users,
+  X,
+} from "lucide-react";
 
 import { useBranding } from "@/components/branding-context";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -11,10 +28,16 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import { PARTICIPANT_CARD_BATCH_SIZE } from "@/lib/participant-card-constants.mjs";
-import { cardSearchParams } from "@/lib/participant-card-filter.mjs";
-import type { CardPageData, PreparedCards } from "@/lib/participant-card-types";
+import {
+  cardSearchParams,
+  type CardFilters,
+  type CardGroupBy,
+  type CardSort,
+} from "@/lib/participant-card-filter.mjs";
+import type { CardListRow, CardPageData, PreparedCards } from "@/lib/participant-card-types";
 import type { PasswordCandidate } from "@/lib/participant-password-types";
 
 type Selection = { filters: string; candidates: PasswordCandidate[] };
@@ -25,17 +48,61 @@ const selectClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-backg
 const inputClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm";
 const genericError = "Kartu belum dapat disiapkan. Periksa koneksi dan sesi, lalu muat ulang daftar.";
 const PREVIEW_LIFETIME_MS = 5 * 60_000;
-function pageUrl(data: CardPageData, page: number) { return `/data-peserta/kartu?${cardSearchParams(data.filters, page, data.activePeriods.length > 1)}`; }
+
+function pageUrl(data: CardPageData, page: number) {
+  return `/data-peserta/kartu?${cardSearchParams(data.filters, page, data.activePeriods.length > 1)}`;
+}
+
 function wipeVisibleSecrets() {
   // Kosongkan DOM seketika sebelum bfcache/saat halaman disembunyikan.
   document.querySelectorAll("[data-participant-card-secret]").forEach((node) => { node.textContent = ""; });
 }
 
+function GroupCheckbox({
+  checked,
+  indeterminate,
+  disabled,
+  ariaLabel,
+  onChange,
+}: {
+  checked: boolean;
+  indeterminate?: boolean;
+  disabled: boolean;
+  ariaLabel: string;
+  onChange: (checked: boolean) => void;
+}) {
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (ref.current) ref.current.indeterminate = Boolean(indeterminate);
+  }, [indeterminate]);
+  return (
+    <input
+      ref={ref}
+      type="checkbox"
+      className="size-4 shrink-0 accent-primary"
+      aria-label={ariaLabel}
+      checked={checked}
+      disabled={disabled}
+      onChange={(event) => onChange(event.target.checked)}
+    />
+  );
+}
+
+function SortIcon({ active, direction }: { active: boolean; direction: "asc" | "desc" | null }) {
+  if (!active || !direction) return <ArrowUpDown className="size-3.5 text-muted-foreground/70" aria-hidden="true" />;
+  return direction === "asc"
+    ? <ArrowUp className="size-3.5 text-primary" aria-hidden="true" />
+    : <ArrowDown className="size-3.5 text-primary" aria-hidden="true" />;
+}
+
 export function CardManager({ data, canIncludePassword }: { data: CardPageData; canIncludePassword: boolean }) {
+  const router = useRouter();
   const branding = useBranding();
   const { filters, selected, rows, activePeriods } = data;
   const [formPeriod, setFormPeriod] = useState(selected?.id ?? "");
-  const [formClass, setFormClass] = useState(filters.classId ?? "");
+  const [formClassIds, setFormClassIds] = useState<string[]>(filters.classIds);
+  const [classOpen, setClassOpen] = useState(false);
+  const [classSearch, setClassSearch] = useState("");
   const [formStudent, setFormStudent] = useState(filters.student ?? "");
   const [dirty, setDirty] = useState(false);
   const [chosen, setChosen] = useState<Set<string>>(() => new Set());
@@ -51,12 +118,44 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
   const validatedPrint = useRef(false);
   const printing = useRef(false);
   const previewDialog = useRef<HTMLDivElement>(null);
+
   const selectedRows = rows.filter((row) => row.candidate && chosen.has(row.studentId));
   const selectable = rows.filter((row) => row.candidate);
   const allChosen = selectable.length > 0 && selectedRows.length === selectable.length;
+  const someChosen = selectedRows.length > 0 && !allChosen;
   const missingPassword = selectedRows.filter((row) => !row.hasPassword).length;
   const canUsePeriodFilters = Boolean(selected);
-  const unknownClass = Boolean(filters.classId && !data.classes.some((item) => item.id === filters.classId));
+
+  const classMap = useMemo(() => new Map(data.classes.map((item) => [item.id, item])), [data.classes]);
+  const unknownClasses = useMemo(
+    () => filters.classIds.filter((id) => !classMap.has(id)),
+    [filters.classIds, classMap],
+  );
+  const filteredClasses = useMemo(() => {
+    const q = classSearch.trim().toLowerCase();
+    if (!q) return data.classes;
+    return data.classes.filter((item) => item.label.toLowerCase().includes(q));
+  }, [data.classes, classSearch]);
+
+  const groupedRows = useMemo(() => {
+    const groups: Array<{ classId: string; classLabel: string; rows: CardListRow[] }> = [];
+    for (const row of rows) {
+      const last = groups[groups.length - 1];
+      if (last && last.classId === row.classId) {
+        last.rows.push(row);
+      } else {
+        groups.push({ classId: row.classId, classLabel: row.classLabel, rows: [row] });
+      }
+    }
+    return groups;
+  }, [rows]);
+
+  const classButtonText = useMemo(() => {
+    if (formClassIds.length === 0) return "Semua kelas";
+    const labels = formClassIds.map((id) => classMap.get(id)?.label ?? "Kelas tidak tersedia");
+    if (labels.length <= 2) return labels.join(", ");
+    return `${labels.length} kelas dipilih`;
+  }, [formClassIds, classMap]);
 
   const invalidatePreview = useCallback((message: string) => {
     generation.current += 1;
@@ -126,6 +225,36 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
     if (checked) next.add(studentId); else next.delete(studentId);
     changeChoice([...next]);
   }
+  function toggleClassGroup(groupRows: CardListRow[], checked: boolean) {
+    const next = new Set(chosen);
+    for (const row of groupRows) {
+      if (!row.candidate) continue;
+      if (checked) next.add(row.studentId);
+      else next.delete(row.studentId);
+    }
+    changeChoice([...next]);
+  }
+  function toggleFormClass(classId: string) {
+    setFormClassIds((prev) => (prev.includes(classId) ? prev.filter((id) => id !== classId) : [...prev, classId]));
+    changed();
+  }
+  function selectFilteredClasses() {
+    setFormClassIds((prev) => {
+      const next = new Set(prev);
+      for (const item of filteredClasses) next.add(item.id);
+      return [...next];
+    });
+    changed();
+  }
+  function clearFormClasses() {
+    setFormClassIds([]);
+    changed();
+  }
+  function navigateView(nextSort: CardSort, nextGroupBy: CardGroupBy) {
+    if (dirty || pending) return;
+    const nextFilters: CardFilters = { ...filters, sort: nextSort, groupBy: nextGroupBy };
+    router.push(`/data-peserta/kartu?${cardSearchParams(nextFilters, 1, activePeriods.length > 1)}`);
+  }
 
   async function post(selection: Selection, mode: "prepare" | "verify", showPasswords: boolean): Promise<ApiReply | null> {
     const id = ++generation.current;
@@ -182,36 +311,282 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
     catch { invalidatePreview(""); setError("Dialog cetak tidak dapat dibuka. Periksa pengaturan browser dan siapkan kartu kembali."); }
   }
 
+  const renderStudentRow = (row: CardListRow) => (
+    <tr key={row.studentId} data-student-row="true" className="border-t border-border hover:bg-muted/20">
+      <td className="w-11 px-4 py-3 align-middle">
+        <input
+          type="checkbox"
+          className="size-4 shrink-0 accent-primary"
+          aria-label={`Pilih ${row.studentName} NISN ${row.nisn}`}
+          checked={chosen.has(row.studentId)}
+          disabled={!row.candidate || dirty || pending}
+          onChange={(event) => toggleRow(row.studentId, event.target.checked)}
+        />
+      </td>
+      <td className="px-4 py-3 font-semibold text-foreground">{row.studentName}</td>
+      <td className="px-4 py-3 tabular-nums text-muted-foreground">{row.nisn}</td>
+      <td className="px-4 py-3">{row.classLabel}</td>
+      <td className="px-4 py-3 tabular-nums text-muted-foreground">{row.participantNumber ?? "—"}</td>
+      <td className="px-4 py-3 font-mono text-xs text-muted-foreground">{row.username ?? "—"}</td>
+      <td className="px-4 py-3">
+        <Badge variant={row.candidate ? "secondary" : "destructive"}>
+          {row.candidate ? (row.hasPassword ? "Sandi tersedia" : "Belum bersandi") : "Belum beridentitas"}
+        </Badge>
+      </td>
+    </tr>
+  );
+
+  const nameSortDir = filters.sort === "nama_az" ? "asc" : filters.sort === "nama_za" ? "desc" : null;
+  const classSortDir = filters.sort === "kelas_az" ? "asc" : filters.sort === "kelas_za" ? "desc" : null;
+
   return <div className="space-y-5">
     <Alert className="rounded-2xl"><Info className="size-4" /><AlertTitle>Periode login aktif</AlertTitle>
       <AlertDescription className="text-xs leading-5">{selected ? (activePeriods.length > 1 ? <>Tersedia {activePeriods.length} periode aktif bersamaan. Kartu di bawah memakai akun periode <strong>{selected.name}</strong>; ganti periode melalui filter di bawah bila perlu.</> : <>Kartu memakai akun periode <strong>{selected.name}</strong>. Semua siswa berkelas aktif ditampilkan, termasuk yang belum dijadwalkan.</>) : <>Belum ada periode login aktif. <Link href="/data-peserta/periode" className="font-semibold underline">Aktifkan periode login</Link> sebelum menyiapkan kartu.</>}</AlertDescription></Alert>
-    <Card className="gap-0 rounded-[20px] p-5 sm:p-6">
-      <h2 className="font-bold">Filter peserta</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Ubah filter lalu klik Terapkan; pilihan peserta sebelumnya akan dihapus.</p>
+    <Card className="gap-0 overflow-visible rounded-[20px] p-5 sm:p-6">
+      <h2 className="font-bold">Filter peserta</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Pilih satu atau lebih kelas lalu klik Terapkan; pilihan peserta sebelumnya akan dihapus.</p>
       <form action="/data-peserta/kartu" method="get" onChange={changed} className={`mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 ${activePeriods.length > 1 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+        {formClassIds.map((id) => <input key={id} type="hidden" name="kelas" value={id} />)}
+        {filters.sort !== "nama_az" && <input type="hidden" name="urut" value={filters.sort} />}
+        {filters.groupBy !== "individu" && <input type="hidden" name="kelompok" value={filters.groupBy} />}
         {activePeriods.length > 1 && (
           <div><label htmlFor="card-period" className="mb-1 block text-xs font-semibold">Periode aktif</label><select id="card-period" name="periode" value={formPeriod} onChange={(event) => setFormPeriod(event.target.value)} className={selectClass}>{activePeriods.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
         )}
-        <div><label htmlFor="card-class" className="mb-1 block text-xs font-semibold">Kelas / rombel</label><select id="card-class" name="kelas" value={formClass} onChange={(event) => setFormClass(event.target.value)} disabled={!canUsePeriodFilters} className={selectClass}><option value="">Semua kelas</option>{unknownClass && formClass === filters.classId && <option value={filters.classId!}>Kelas tidak tersedia</option>}{data.classes.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}</select></div>
+        <div>
+          <label htmlFor="card-class" className="mb-1 block text-xs font-semibold">Kelas / rombel</label>
+          <Popover open={classOpen} onOpenChange={(open) => { setClassOpen(open); if (open) setClassSearch(""); }}>
+            <PopoverTrigger asChild>
+              <button
+                id="card-class"
+                type="button"
+                disabled={!canUsePeriodFilters}
+                aria-expanded={classOpen}
+                aria-haspopup="dialog"
+                className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <span className="truncate">{classButtonText}</span>
+                <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent align="start" className="w-80 max-w-[calc(100vw-2rem)] p-3">
+              <div className="relative">
+                <Search className="pointer-events-none absolute top-2.5 left-2.5 size-4 text-muted-foreground" aria-hidden="true" />
+                <input
+                  type="search"
+                  aria-label="Cari kelas"
+                  value={classSearch}
+                  onChange={(event) => setClassSearch(event.target.value)}
+                  placeholder="Cari kelas..."
+                  className="h-9 w-full rounded-md border border-input bg-background pr-3 pl-8 text-sm outline-none focus-visible:border-ring"
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2 text-xs">
+                <button
+                  type="button"
+                  disabled={!filteredClasses.length}
+                  onClick={selectFilteredClasses}
+                  className="font-semibold text-primary hover:underline disabled:opacity-40"
+                >
+                  Pilih semua tampil
+                </button>
+                <button
+                  type="button"
+                  disabled={!formClassIds.length}
+                  onClick={clearFormClasses}
+                  className="text-muted-foreground hover:text-foreground hover:underline disabled:opacity-40"
+                >
+                  Hapus pilihan ({formClassIds.length})
+                </button>
+              </div>
+              <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
+                {unknownClasses.filter((id) => formClassIds.includes(id)).map((id) => (
+                  <label key={id} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-amber-700 hover:bg-muted dark:text-amber-300">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <input type="checkbox" className="size-4 accent-primary" checked onChange={() => toggleFormClass(id)} />
+                      <span className="truncate">Kelas tidak tersedia ({id})</span>
+                    </span>
+                  </label>
+                ))}
+                {filteredClasses.length === 0 ? (
+                  <p className="px-2 py-3 text-center text-xs text-muted-foreground">Tidak ada kelas yang cocok.</p>
+                ) : filteredClasses.map((item) => (
+                  <label key={item.id} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
+                    <span className="flex min-w-0 items-center gap-2">
+                      <input
+                        type="checkbox"
+                        className="size-4 shrink-0 accent-primary"
+                        checked={formClassIds.includes(item.id)}
+                        onChange={() => toggleFormClass(item.id)}
+                      />
+                      <span className="truncate">{item.label}</span>
+                    </span>
+                    {typeof item.studentCount === "number" && (
+                      <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{item.studentCount}</span>
+                    )}
+                  </label>
+                ))}
+              </div>
+            </PopoverContent>
+          </Popover>
+        </div>
         <div><label htmlFor="card-student" className="mb-1 block text-xs font-semibold">Nama siswa / NISN / username</label><input id="card-student" name="siswa" value={formStudent} onChange={(event) => setFormStudent(event.target.value)} maxLength={100} disabled={!canUsePeriodFilters} className={inputClass} placeholder="Cari peserta" /></div>
         <div className="flex flex-wrap gap-2"><Button type="submit" disabled={!canUsePeriodFilters} className="rounded-lg">Terapkan</Button><Button asChild variant="outline" className="rounded-lg"><Link href="/data-peserta/kartu" prefetch={false}>Reset filter</Link></Button>{dirty && <span role="status" className="self-center text-xs text-amber-700 dark:text-amber-300">Filter berubah; terapkan sebelum memilih peserta.</span>}</div>
       </form>
+      {formClassIds.length > 0 && (
+        <div className="mt-3 flex flex-wrap items-center gap-1.5">
+          <span className="text-xs text-muted-foreground">Kelas dipilih:</span>
+          {formClassIds.map((id) => (
+            <Badge key={id} variant="secondary" className="gap-1 pr-1">
+              <span>{classMap.get(id)?.label ?? `Tidak tersedia (${id})`}</span>
+              <button
+                type="button"
+                aria-label={`Hapus kelas ${classMap.get(id)?.label ?? id}`}
+                onClick={() => toggleFormClass(id)}
+                className="rounded-full p-0.5 hover:bg-muted-foreground/20"
+              >
+                <X className="size-3" aria-hidden="true" />
+              </button>
+            </Badge>
+          ))}
+        </div>
+      )}
     </Card>
     {notice && <Alert role="status" className="rounded-2xl"><Info className="size-4" /><AlertDescription>{notice}</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert" className="rounded-2xl"><CircleAlert className="size-4" /><AlertTitle>Kartu tidak disiapkan</AlertTitle><AlertDescription>{error} <button type="button" className="font-semibold underline" onClick={() => window.location.reload()}>Muat ulang daftar</button>.</AlertDescription></Alert>}
     <noscript><p className="rounded-xl border p-4 text-sm">JavaScript diperlukan untuk memilih peserta, menyiapkan pratinjau, dan mencetak kartu.</p></noscript>
     {selected && <>
       <Card className="gap-0 overflow-hidden rounded-[20px] py-0">
-        <div className="flex flex-wrap items-start justify-between gap-3 border-b p-5"><div><h2 className="font-bold">Daftar peserta <Badge variant="secondary">{data.total}</Badge></h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Periode {selected.name}. Hanya siswa dengan identitas dan username dapat dipilih; sandi tidak diperlukan untuk mencetak tanpa sandi.</p></div>
-          <Button type="button" variant="outline" size="sm" onClick={() => window.location.reload()} disabled={pending}><RefreshCw className="size-4" /> Muat ulang</Button></div>
-        {unknownClass && <p role="status" className="border-b px-5 py-3 text-xs text-amber-700 dark:text-amber-300">Filter kelas tidak lagi tersedia pada periode ini. Hasil tidak diperluas otomatis; periksa dan terapkan filter lain.</p>}
-        {rows.length === 0 ? <div className="p-10 text-center text-sm text-muted-foreground">Tidak ada peserta yang cocok. Periksa kelas dan pencarian.</div> : <>
-          <label className="flex items-center gap-3 border-b bg-muted/30 px-5 py-3 text-sm font-semibold"><input type="checkbox" className="size-4 accent-primary" checked={allChosen} disabled={dirty || pending || !selectable.length} onChange={(event) => changeChoice(event.target.checked ? selectable.map((row) => row.studentId) : [])} /> Pilih semua yang beridentitas pada halaman ini</label>
-          <ul aria-label="Daftar peserta untuk kartu" className="divide-y divide-border">{rows.map((row) => <li key={row.studentId} className="flex min-w-0 items-start gap-3 px-5 py-4">
-            <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" aria-label={`Pilih ${row.studentName} NISN ${row.nisn}`} checked={chosen.has(row.studentId)} disabled={!row.candidate || dirty || pending} onChange={(event) => toggleRow(row.studentId, event.target.checked)} />
-            <div className="min-w-0 flex-1"><div className="flex flex-wrap items-center gap-2"><strong className="break-words text-sm">{row.studentName}</strong><Badge variant={row.candidate ? "secondary" : "destructive"}>{row.candidate ? (row.hasPassword ? "Sandi tersedia" : "Belum bersandi") : "Belum beridentitas"}</Badge></div>
-              <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">NISN {row.nisn} · {row.classLabel} · Nomor {row.participantNumber ?? "—"} · Username {row.username ?? "—"}</p></div>
-          </li>)}</ul>
-        </>}
+        <div className="flex flex-wrap items-start justify-between gap-3 border-b p-5">
+          <div>
+            <h2 className="font-bold">Daftar peserta <Badge variant="secondary">{data.total}</Badge></h2>
+            <p className="mt-1 text-xs leading-5 text-muted-foreground">Periode {selected.name}. Hanya siswa dengan identitas dan username dapat dipilih; sandi tidak diperlukan untuk mencetak tanpa sandi.</p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <div role="group" aria-label="Pengelompokan daftar peserta" className="inline-flex rounded-lg border border-input bg-muted/30 p-0.5">
+              <Button
+                type="button"
+                size="sm"
+                variant={filters.groupBy === "individu" ? "secondary" : "ghost"}
+                aria-pressed={filters.groupBy === "individu"}
+                disabled={dirty || pending}
+                onClick={() => navigateView(filters.sort, "individu")}
+                className="h-8 rounded-md px-2.5 text-xs"
+              >
+                <Users className="size-3.5" /> Per individu
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant={filters.groupBy === "kelas" ? "secondary" : "ghost"}
+                aria-pressed={filters.groupBy === "kelas"}
+                disabled={dirty || pending}
+                onClick={() => navigateView(filters.sort, "kelas")}
+                className="h-8 rounded-md px-2.5 text-xs"
+              >
+                <Layers className="size-3.5" /> Kelompokkan per kelas
+              </Button>
+            </div>
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="card-sort" className="text-xs font-medium text-muted-foreground">Urutkan:</label>
+              <select
+                id="card-sort"
+                aria-label="Urutkan daftar peserta"
+                value={filters.sort}
+                disabled={dirty || pending}
+                onChange={(event) => navigateView(event.target.value as CardSort, filters.groupBy)}
+                className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <option value="nama_az">Nama (A–Z)</option>
+                <option value="nama_za">Nama (Z–A)</option>
+                <option value="kelas_az">Kelas (A–Z)</option>
+                <option value="kelas_za">Kelas (Z–A)</option>
+              </select>
+            </div>
+            <Button type="button" variant="outline" size="sm" onClick={() => window.location.reload()} disabled={pending}><RefreshCw className="size-4" /> Muat ulang</Button>
+          </div>
+        </div>
+        {unknownClasses.length > 0 && <p role="status" className="border-b px-5 py-3 text-xs text-amber-700 dark:text-amber-300">Filter kelas tidak lagi tersedia pada periode ini. Hasil tidak diperluas otomatis; periksa dan terapkan filter lain.</p>}
+        {rows.length === 0 ? <div className="p-10 text-center text-sm text-muted-foreground">Tidak ada peserta yang cocok. Periksa kelas dan pencarian.</div> : (
+          <div className="overflow-x-auto">
+            <table aria-label="Daftar peserta untuk kartu" className="w-full min-w-[760px] text-left text-sm">
+              <thead className="bg-muted/40 text-xs text-muted-foreground">
+                <tr>
+                  <th scope="col" className="w-11 px-4 py-3">
+                    <GroupCheckbox
+                      checked={allChosen}
+                      indeterminate={someChosen}
+                      disabled={dirty || pending || !selectable.length}
+                      ariaLabel="Pilih semua yang beridentitas pada halaman ini"
+                      onChange={(checked) => changeChoice(checked ? selectable.map((row) => row.studentId) : [])}
+                    />
+                  </th>
+                  <th scope="col" aria-sort={nameSortDir === "asc" ? "ascending" : nameSortDir === "desc" ? "descending" : "none"} className="px-4 py-3">
+                    <button
+                      type="button"
+                      disabled={dirty || pending}
+                      onClick={() => navigateView(filters.sort === "nama_az" ? "nama_za" : "nama_az", filters.groupBy)}
+                      className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <span>Nama peserta</span>
+                      <SortIcon active={nameSortDir !== null} direction={nameSortDir} />
+                    </button>
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-semibold">NISN</th>
+                  <th scope="col" aria-sort={classSortDir === "asc" ? "ascending" : classSortDir === "desc" ? "descending" : "none"} className="px-4 py-3">
+                    <button
+                      type="button"
+                      disabled={dirty || pending}
+                      onClick={() => navigateView(filters.sort === "kelas_az" ? "kelas_za" : "kelas_az", filters.groupBy)}
+                      className="inline-flex items-center gap-1.5 font-semibold text-foreground hover:text-primary disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      <span>Kelas / rombel</span>
+                      <SortIcon active={classSortDir !== null} direction={classSortDir} />
+                    </button>
+                  </th>
+                  <th scope="col" className="px-4 py-3 font-semibold">No. peserta</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Username</th>
+                  <th scope="col" className="px-4 py-3 font-semibold">Status sandi</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filters.groupBy === "kelas"
+                  ? groupedRows.map((group) => {
+                    const groupSelectable = group.rows.filter((row) => row.candidate);
+                    const groupChosenCount = groupSelectable.filter((row) => chosen.has(row.studentId)).length;
+                    const groupAllChosen = groupSelectable.length > 0 && groupChosenCount === groupSelectable.length;
+                    const groupIndeterminate = groupChosenCount > 0 && !groupAllChosen;
+                    return (
+                      <Fragment key={group.classId}>
+                        <tr data-class-group-id={group.classId} className="border-t border-border bg-muted/50">
+                          <td colSpan={7} className="px-4 py-2.5">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-foreground">
+                                <GroupCheckbox
+                                  checked={groupAllChosen}
+                                  indeterminate={groupIndeterminate}
+                                  disabled={dirty || pending || !groupSelectable.length}
+                                  ariaLabel={`Pilih kelas ${group.classLabel}`}
+                                  onChange={(checked) => toggleClassGroup(group.rows, checked)}
+                                />
+                                <span>{group.classLabel}</span>
+                                <Badge variant="secondary">{group.rows.length} peserta</Badge>
+                              </label>
+                              <span className="text-xs text-muted-foreground tabular-nums">
+                                {groupSelectable.length > 0
+                                  ? `${groupChosenCount}/${groupSelectable.length} beridentitas dipilih`
+                                  : "Belum ada peserta beridentitas"}
+                              </span>
+                            </div>
+                          </td>
+                        </tr>
+                        {group.rows.map(renderStudentRow)}
+                      </Fragment>
+                    );
+                  })
+                  : rows.map(renderStudentRow)}
+              </tbody>
+            </table>
+          </div>
+        )}
         {data.total > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4"><p className="text-xs text-muted-foreground">Menampilkan {(data.page - 1) * PARTICIPANT_CARD_BATCH_SIZE + 1}–{Math.min(data.page * PARTICIPANT_CARD_BATCH_SIZE, data.total)} dari {data.total}. Pilihan tidak dibawa ke halaman lain.</p>
           <div className="flex gap-2">{data.page > 1 ? <Button asChild variant="outline" size="sm"><Link href={pageUrl(data, data.page - 1)} prefetch={false}><ChevronLeft className="size-4" /> Sebelumnya</Link></Button> : <Button disabled variant="outline" size="sm"><ChevronLeft className="size-4" /> Sebelumnya</Button>}
             {data.page < data.pages ? <Button asChild variant="outline" size="sm"><Link href={pageUrl(data, data.page + 1)} prefetch={false}>Berikutnya <ChevronRight className="size-4" /></Link></Button> : <Button disabled variant="outline" size="sm">Berikutnya <ChevronRight className="size-4" /></Button>}</div></div>}

@@ -106,7 +106,7 @@ test("100 peserta per batch, halaman berikutnya terpisah, dan permintaan 101 dit
   try {
     batch = await makeBatch(client, f, 101); await loginAsAdmin(page);
     await page.goto(`/data-peserta/kartu?${new URLSearchParams({ periode: f.periodA, siswa: batch.prefix })}`);
-    await expect(page.getByRole("list", { name: "Daftar peserta untuk kartu" }).getByRole("listitem")).toHaveCount(100);
+    await expect(page.getByRole("table", { name: "Daftar peserta untuk kartu" }).locator("tbody tr[data-student-row]")).toHaveCount(100);
     await page.getByRole("checkbox", { name: "Pilih semua yang beridentitas pada halaman ini" }).check();
     await expect(page.getByText("100 peserta dipilih", { exact: false })).toBeVisible();
     const waiting = page.waitForResponse((response) => response.url().includes(endpoint) && response.request().method() === "POST");
@@ -118,7 +118,7 @@ test("100 peserta per batch, halaman berikutnya terpisah, dan permintaan 101 dit
     const tooMany = await page.request.post(endpoint, { headers, data: { ...payload, candidates: [...payload.candidates, payload.candidates[0]] } });
     expect(tooMany.status()).toBe(409);
     await page.getByRole("link", { name: "Berikutnya" }).click();
-    await expect(page.getByRole("list", { name: "Daftar peserta untuk kartu" }).getByRole("listitem")).toHaveCount(1);
+    await expect(page.getByRole("table", { name: "Daftar peserta untuk kartu" }).locator("tbody tr[data-student-row]")).toHaveCount(1);
     await expect(page.getByText("0 peserta dipilih", { exact: false })).toBeVisible();
     expect((await client.query<{ n: number }>("SELECT count(*)::int AS n FROM participant_password_audit WHERE participant_identity_id=ANY($1::bigint[])", [batch.identities])).rows[0].n).toBe(0);
   } finally { if (batch) await deleteBatch(client, batch); await cleanupLoginFixture(client, f); await client.end(); }

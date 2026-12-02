@@ -5,7 +5,7 @@ import { lockActiveAdminSession } from "@/lib/admin-auth";
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
 import { PARTICIPANT_CARD_BATCH_SIZE } from "@/lib/participant-card-constants.mjs";
 import type { CardFilters } from "@/lib/participant-card-filter.mjs";
-import { cardFilterCondition, cardFilterValues } from "@/lib/participant-card-sql";
+import { cardFilterCondition, cardFilterValues, cardOrderBy } from "@/lib/participant-card-sql";
 import type { CardListRow, CardPageData } from "@/lib/participant-card-types";
 import type { IdentityPeriod } from "@/lib/participant-identity-types";
 import { passwordCandidate } from "@/lib/participant-password-service";
@@ -52,10 +52,11 @@ async function readPage(client: PoolClient, filters: CardFilters, requestedPage:
     classes: [], tests: [], rows: [], total: 0, page: 1, pages: 1 };
   if (!selected) return empty;
 
-  const classes = (await client.query<{ id: string; label: string }>(
-    `SELECT DISTINCT c.id::text AS id,c.level || ' ' || m.name AS label
+  const classes = (await client.query<{ id: string; label: string; studentCount: number }>(
+    `SELECT c.id::text AS id,c.level || ' ' || m.name AS label,count(*)::int AS "studentCount"
      FROM student_class_placements p JOIN school_classes c ON c.id=p.class_id JOIN school_majors m ON m.id=c.major_id
-     WHERE p.period_id=$1::bigint AND p.ended_at IS NULL ORDER BY label,id`, [selected.id],
+     WHERE p.period_id=$1::bigint AND p.ended_at IS NULL
+     GROUP BY c.id,c.level,m.name ORDER BY label,c.id`, [selected.id],
   )).rows;
   const base = `FROM student_class_placements p JOIN school_students s ON s.id=p.student_id
     LEFT JOIN participant_identities i ON i.student_id=s.id AND i.period_id=p.period_id
@@ -76,7 +77,7 @@ async function readPage(client: PoolClient, filters: CardFilters, requestedPage:
       to_char(i.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "identityVersion",
       to_char(pw.updated_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "passwordVersion",
       pw.xmin::text AS "passwordRevision"
-     ${base} ORDER BY lower(s.name),s.nisn,s.id LIMIT $4::integer OFFSET $5::integer`,
+     ${base} ORDER BY ${cardOrderBy(effectiveFilters)} LIMIT $4::integer OFFSET $5::integer`,
     [...values, PARTICIPANT_CARD_BATCH_SIZE, (page - 1) * PARTICIPANT_CARD_BATCH_SIZE],
   )).rows;
   const rows: CardListRow[] = records.map((record) => {
