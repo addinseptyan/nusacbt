@@ -6,7 +6,7 @@ import { crc32 } from "node:zlib";
 import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import sharp from "sharp";
 import { buildCustomZip } from "../helpers/custom-zip.mjs";
-import { MAX_DOCX_BYTES, MAX_DOCX_TOTAL_IMAGE_BYTES, readQuestionDocx } from "../../src/lib/question-docx.mjs";
+import { MAX_DOCX_BYTES, MAX_DOCX_TOTAL_IMAGE_BYTES, readQuestionDocx, readQuestionDocxDrafts } from "../../src/lib/question-docx.mjs";
 import { buildQuestionDocx } from "../../src/lib/question-docx-export.mjs";
 
 const fixture = readFileSync(new URL("../../public/templates/template-soal-nusacbt.docx", import.meta.url));
@@ -28,6 +28,21 @@ function afterFirstPrompt(xml, content) {
   assert.notEqual(end, -1, "first prompt paragraph closes");
   return `${xml.slice(0, end + "</w:p>".length)}${content}${xml.slice(end + "</w:p>".length)}`;
 }
+function removeFirstAnswerRow(xml) {
+  const marker = xml.indexOf("<w:t>JAWABAN</w:t>");
+  assert.notEqual(marker, -1, "first answer row exists");
+  const start = xml.lastIndexOf("<w:tr", marker);
+  const end = xml.indexOf("</w:tr>", marker) + "</w:tr>".length;
+  assert.ok(start >= 0 && end > start, "first answer row is complete");
+  return `${xml.slice(0, start)}${xml.slice(end)}`;
+}
+function alterFirstAnswerKey(xml, value) {
+  const marker = xml.indexOf("<w:t>JAWABAN</w:t>");
+  const rowEnd = xml.indexOf("</w:tr>", marker);
+  const key = xml.indexOf("<w:t>1</w:t>", marker);
+  assert.ok(key > marker && key < rowEnd, "first answer key exists in the row");
+  return `${xml.slice(0, key)}<w:t>${value}</w:t>${xml.slice(key + "<w:t>1</w:t>".length)}`;
+}
 function wordParagraph(text, { style, numId, level = 0 } = {}) {
   let properties = "";
   if (style) properties = `<w:pStyle w:val="${style}"/>`;
@@ -47,6 +62,53 @@ test("template fiktif: Arab, tabel dalam sel, OMML akar/pecahan dan gambar", asy
   assert.ok(questions.every((q) => q.options.length === 5 && q.correctOption === "A"));
   assert.equal(questions[3].prompt.image.mime, "image/png");
   assert.ok(questions[3].prompt.image.data.length > 0);
+});
+
+test("pratinjau toleran mempertahankan semua draf yang dikenali tanpa melemahkan importir ketat", async () => {
+  const drafts = await readQuestionDocxDrafts(fixture);
+  assert.equal(drafts.length, 4);
+  assert.equal(drafts[0].prompt.text, "السُّؤَالُ: مَا لَوْنُ السَّمَاءِ؟");
+  assert.equal(drafts[0].options.length, 5);
+  assert.equal(drafts[0].correctIndex, 0);
+  assert.deepEqual(drafts[0].issues, []);
+  assert.equal(drafts[3].prompt.image.mime, "image/png");
+
+  const missingChoice = alterDocument((xml) => removeFirstAnswerRow(xml));
+  const incomplete = await readQuestionDocxDrafts(missingChoice);
+  assert.equal(incomplete.length, 4);
+  assert.equal(incomplete[0].options.length, 4);
+  assert.equal(incomplete[0].correctIndex, null);
+  await assert.rejects(readQuestionDocx(missingChoice), /harus ada lima jawaban/);
+
+  const invalidKey = alterDocument((xml) => alterFirstAnswerKey(xml, "X"));
+  const invalidKeyDrafts = await readQuestionDocxDrafts(invalidKey);
+  assert.equal(invalidKeyDrafts[0].correctIndex, null);
+  await assert.rejects(readQuestionDocx(invalidKey), /Kolom Jawaban harus 0 atau 1/);
+});
+
+test("gambar DOCX yang melewati batas per-bagian menjadi catatan soal tanpa menggagalkan pratinjau", async () => {
+  const oversizedImage = alterArchive((entries) => {
+    const mediaPath = Object.keys(entries).find((name) => name.startsWith("word/media/"));
+    assert.ok(mediaPath, "template has a referenced media file");
+    entries[mediaPath] = Buffer.alloc(11 * 1024 * 1024);
+  });
+  const drafts = await readQuestionDocxDrafts(oversizedImage);
+  assert.equal(drafts.length, 4);
+  assert.ok(drafts[3].issues.some((issue) => issue.field === "prompt" && /lebih dari 1 MiB/.test(issue.message)));
+  await assert.rejects(readQuestionDocx(oversizedImage), /lebih dari 1 MiB/);
+});
+
+test("format isi yang tidak didukung menjadi catatan per-soal; kerusakan struktur file tetap fatal", async () => {
+  const unrenderableCell = alterDocument((xml) => afterFirstPrompt(xml, "<w:object/>"));
+  const drafts = await readQuestionDocxDrafts(unrenderableCell);
+  assert.equal(drafts.length, 4);
+  assert.equal(drafts[0].prompt.text, "السُّؤَالُ: مَا لَوْنُ السَّمَاءِ؟");
+  assert.ok(drafts[0].issues.some((issue) => issue.field === "prompt"));
+  await assert.rejects(readQuestionDocx(unrenderableCell), /Isi sel Word mengandung elemen/);
+
+  const wrongHeader = alterDocument((xml) => xml.replace("<w:t>No</w:t>", "<w:t>Nomor</w:t>"));
+  await assert.rejects(readQuestionDocxDrafts(wrongHeader), /kolom No, Jenis, Isi, Jawaban/);
+  await assert.rejects(readQuestionDocxDrafts(Buffer.from("bukan zip")), /bukan .docx/);
 });
 
 test("daftar otomatis Word berpoin dan bernomor dipertahankan sebagai rich text", async () => {
@@ -168,7 +230,7 @@ test("CRC dan batas ukuran setelah dekompresi ditegakkan", async () => {
   assert.ok(offset > 0);
   uncompressed[offset + 1] ^= 1;
   await assert.rejects(readQuestionDocx(uncompressed), /rusak/);
-  entries["word/untrusted.bin"] = new Uint8Array(10 * 1024 * 1024 + 1);
+  entries["word/untrusted.bin"] = new Uint8Array(33 * 1024 * 1024);
   const bomb = Buffer.from(zipSync(entries));
   assert.ok(bomb.length < MAX_DOCX_BYTES);
   await assert.rejects(readQuestionDocx(bomb), /terlalu besar/);

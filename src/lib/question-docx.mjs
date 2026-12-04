@@ -14,8 +14,10 @@ export const MAX_DOCX_QUESTIONS = 100;
 // previews and database rows contain a separate copy for every placement.
 export const MAX_DOCX_TOTAL_IMAGE_BYTES = 16 * 1024 * 1024;
 const MAX_ENTRIES = 512;
-const MAX_ENTRY_BYTES = 10 * 1024 * 1024;
 const MAX_EXPANDED_BYTES = 32 * 1024 * 1024;
+// Keep the whole decompressed archive bounded, but let an oversized media part
+// reach per-question image validation so it can be reported in the preview.
+const MAX_ENTRY_BYTES = MAX_EXPANDED_BYTES;
 const W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
 const R = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
 const A = "http://schemas.openxmlformats.org/drawingml/2006/main";
@@ -528,8 +530,153 @@ async function readImage(ref, rels, archive) {
   return { data: image.data, mime: image.mime };
 }
 
+function fallbackCellText(cell) {
+  return descendants(cell, (node) => is(node, "t") || is(node, "t", OMML_NS)).map(xmlText).join("").trim();
+}
+
+/** @typedef {{ rich: any, text: string, imageRef: string|null, image: {data: Buffer, mime: string}|null }} ImportDraftPart */
+/** @typedef {{ number: number, prompt: ImportDraftPart, options: ImportDraftPart[], keys: string[], correctIndex: number|null, issues: {id: string, field: string, message: string}[] }} ImportQuestionDraft */
+
+/** @param {ImportQuestionDraft} question @param {string} field @param {string} message */
+function addDraftIssue(question, field, message) {
+  const id = `${question.number}-${field || "structure"}-${question.issues.length + 1}`;
+  question.issues.push({ id, field, message });
+}
+
+function safeImportMetadata(cell, resolveList, label, warnings) {
+  if (!cell) return "";
+  try { return metadataText(cell, resolveList); }
+  catch (error) {
+    warnings.push(`${label}: ${error instanceof Error ? error.message : "isi metadata tidak didukung."}`);
+    return simpleText(cell);
+  }
+}
+
+/** @param {any} cell @param {ImportQuestionDraft} question @param {string} field @param {(paragraph:any)=>any} resolveList @returns {ImportDraftPart} */
+function tolerantContentCell(cell, question, field, resolveList) {
+  if (!cell) {
+    addDraftIssue(question, field, "Bagian ini tidak ditemukan di dokumen. Isi atau lengkapi pada pratinjau.");
+    return { rich: null, text: "", imageRef: null, image: null };
+  }
+  try { return { ...parseContentCell(cell, resolveList), image: null }; }
+  catch (error) {
+    addDraftIssue(question, field, `Format Word tidak seluruhnya terbaca (${error instanceof Error ? error.message : "format tidak didukung."}). Isi yang terbaca ditampilkan sebagai teks; periksa kembali sebelum impor.`);
+    return { rich: null, text: fallbackCellText(cell), imageRef: null, image: null };
+  }
+}
+
+/** @param {number} number @returns {ImportQuestionDraft} */
+function newImportDraft(number) {
+  return {
+    number,
+    prompt: { rich: null, text: "", imageRef: null, image: null },
+    options: [],
+    keys: [],
+    correctIndex: null,
+    issues: [],
+  };
+}
+
+/** @param {any[]} rows @param {Map<string,string|null>} rels @param {Map<string,Buffer>} archive @param {(paragraph:any)=>any} resolveList @returns {Promise<ImportQuestionDraft[]>} */
+async function readQuestionImportDrafts(rows, rels, archive, resolveList) {
+  /** @type {ReturnType<typeof newImportDraft>[]} */
+  const parsed = [];
+  let current = null;
+  for (const row of rows) {
+    const cells = cellsOf(row);
+    const rowWarnings = [];
+    let noValue = "";
+    let kind = "";
+    let answer = "";
+    noValue = safeImportMetadata(cells[0], resolveList, "Kolom No", rowWarnings).trim();
+    kind = safeImportMetadata(cells[1], resolveList, "Kolom Jenis", rowWarnings).trim().toUpperCase();
+    answer = safeImportMetadata(cells[3], resolveList, "Kolom Jawaban", rowWarnings).trim();
+    const contentPresent = Boolean(cells[2] && hasAnyCellContent(cells[2]));
+    if (!noValue && !kind && !answer && !contentPresent && rowWarnings.length === 0) continue;
+
+    const hasQuestionNumber = /^\d{1,16}$/.test(noValue);
+    const inferredQuestion = kind === "SOAL" || (kind !== "JAWABAN" && hasQuestionNumber);
+    const inferredAnswer = kind === "JAWABAN" || (!inferredQuestion && Boolean(current));
+    let question = current;
+    let role = inferredQuestion ? "question" : inferredAnswer ? "answer" : "question";
+
+    if (role === "question") {
+      if (parsed.length >= MAX_DOCX_QUESTIONS) fail("Dokumen maksimal 100 soal per file.");
+      question = newImportDraft(parsed.length + 1);
+      parsed.push(question);
+      current = question;
+      if (kind !== "SOAL") addDraftIssue(question, "structure", `Kolom Jenis bernilai “${kind || "kosong"}”; baris ini ditafsirkan sebagai awal soal karena memiliki nomor atau isi.`);
+    } else if (!question) {
+      if (parsed.length >= MAX_DOCX_QUESTIONS) fail("Dokumen maksimal 100 soal per file.");
+      question = newImportDraft(parsed.length + 1);
+      parsed.push(question);
+      current = question;
+      addDraftIssue(question, "structure", "Baris jawaban muncul sebelum baris SOAL. Isi soal perlu diperiksa dan dilengkapi.");
+    }
+
+    if (!question) continue;
+    if (cells.length !== 4) addDraftIssue(question, "structure", `Susunan bagian ini memiliki ${cells.length} kolom; format template menggunakan empat kolom.`);
+    try {
+      if (cells.some((cell) => cellSpan(cell) !== 1)) addDraftIssue(question, "structure", "Penggabungan kolom pada bagian ini tidak didukung.");
+    } catch (error) {
+      addDraftIssue(question, "structure", error instanceof Error ? error.message : "Penggabungan kolom tidak valid.");
+    }
+    try {
+      if (cells.slice(1).some((cell) => mergeValue(cell) !== null)) addDraftIssue(question, "structure", "Penggabungan vertikal hanya didukung pada kolom No.");
+    } catch (error) {
+      addDraftIssue(question, "structure", error instanceof Error ? error.message : "Penggabungan baris tidak valid.");
+    }
+    for (const warning of rowWarnings) addDraftIssue(question, "structure", warning);
+
+    if (role === "question") {
+      if (answer) addDraftIssue(question, "structure", "Kolom Jawaban terisi pada bagian SOAL; pastikan posisi kunci jawaban.");
+      question.prompt = tolerantContentCell(cells[2], question, "prompt", resolveList);
+      continue;
+    }
+
+    if (kind !== "JAWABAN") addDraftIssue(question, "structure", `Kolom Jenis bernilai “${kind || "kosong"}”; bagian ini ditafsirkan sebagai jawaban untuk Soal ke-${question.number}.`);
+    const optionIndex = question.options.length;
+    question.options.push(tolerantContentCell(cells[2], question, `option-${optionIndex}`, resolveList));
+    question.keys.push(answer);
+    if (answer !== "0" && answer !== "1") addDraftIssue(question, "correctIndex", `Kunci pada pilihan ${String.fromCharCode(65 + optionIndex)} tidak bernilai 0 atau 1.`);
+  }
+
+  if (!parsed.length) fail("Tidak ada baris soal yang dapat dikenali pada tabel Word.");
+  const imageCache = new Map();
+  let totalImageBytes = 0;
+  for (const question of parsed) {
+    const parts = [question.prompt, ...question.options];
+    for (const [index, part] of parts.entries()) {
+      const field = index === 0 ? "prompt" : `option-${index - 1}`;
+      const label = index === 0 ? "isi soal" : `pilihan ${String.fromCharCode(64 + index)}`;
+      try {
+        const imagePath = part.imageRef ? rels.get(part.imageRef) : null;
+        let image = imagePath ? imageCache.get(imagePath) : null;
+        if (!image) {
+          image = await readImage(part.imageRef, rels, archive);
+          if (imagePath && image) imageCache.set(imagePath, image);
+        }
+        if (image) {
+          if (totalImageBytes + image.data.length > MAX_DOCX_TOTAL_IMAGE_BYTES) {
+            addDraftIssue(question, field, `Gambar pada ${label} melewati batas total 16 MiB setelah diproses; bagian ini perlu diperiksa.`);
+            image = null;
+          } else totalImageBytes += image.data.length;
+        }
+        part.image = image;
+      } catch (error) {
+        addDraftIssue(question, field, `${label}: ${error instanceof Error ? error.message : "gambar tidak dapat dibaca."}`);
+        part.image = null;
+      }
+    }
+    const invalidKeys = question.keys.some((key) => key !== "0" && key !== "1");
+    const correctIndices = question.keys.flatMap((key, index) => key === "1" ? [index] : []);
+    question.correctIndex = !invalidKeys && correctIndices.length === 1 ? correctIndices[0] : null;
+  }
+  return parsed;
+}
+
 /** Read a supported .docx template without ever executing document contents. @param {Buffer} bytes */
-export async function readQuestionDocx(bytes) {
+async function parseQuestionDocx(bytes, tolerateQuestionIssues = false) {
   const archive = await readArchive(bytes);
   if (!archive.has("[Content_Types].xml")) fail("File bukan dokumen Word .docx yang lengkap.");
   const resolveList = createWordListResolver(archive);
@@ -552,6 +699,7 @@ export async function readQuestionDocx(bytes) {
   const rels = imageRelationships(archive);
   const allRows = children(tables[0], "tr");
   if (allRows.length > MAX_DOCX_QUESTIONS * 6 + 20) fail("Dokumen terlalu panjang; maksimal 100 soal per file.");
+  if (tolerateQuestionIssues) return readQuestionImportDrafts(allRows.slice(1), rels, archive, resolveList);
   /** @type {{number:number, prompt:ReturnType<typeof parseContentCell>, options:ReturnType<typeof parseContentCell>[], keys:string[]}[]} */
   const parsed = [];
   let current = null;
@@ -636,4 +784,14 @@ export async function readQuestionDocx(bytes) {
     questions.push({ number: item.number, prompt: { rich: item.prompt.rich, text: draft.value.prompt, image: imageSlots[0] }, options: item.options.map((option, i) => ({ rich: option.rich, text: draft.value.options[i], image: imageSlots[i + 1] })), correctOption });
   }
   return questions;
+}
+
+/** Strictly read a fully valid document for existing callers. @param {Buffer} bytes */
+export async function readQuestionDocx(bytes) {
+  return parseQuestionDocx(bytes, false);
+}
+
+/** Read recognizable question rows as editable drafts, retaining row-level issues. @param {Buffer} bytes @returns {Promise<ImportQuestionDraft[]>} */
+export async function readQuestionDocxDrafts(bytes) {
+  return parseQuestionDocx(bytes, true);
 }

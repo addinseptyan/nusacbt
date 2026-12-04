@@ -36,8 +36,8 @@ const nextConfig: NextConfig = {
   },
   // The local preview proxy and loopback browser tests need access to dev assets.
   allowedDevOrigins: ["127.0.0.1", "localhost", "*.e2b.app"],
-  // Maksimum enam gambar masing-masing 1 MiB plus teks dan overhead multipart.
-  experimental: { serverActions: { bodySizeLimit: "8mb" } },
+  // 6 MiB DOCX plus the bounded edited-question review and multipart overhead.
+  experimental: { serverActions: { bodySizeLimit: "16mb" } },
   devIndicators: false,
   async headers() {
     // Halaman akun, kartu, dan bank soal admin dapat berisi data sensitif.
