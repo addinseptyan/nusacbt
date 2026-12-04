@@ -18,7 +18,7 @@ Kedua gambar berikut adalah tangkapan layar dari aplikasi NusaCBT yang berjalan.
 </p>
 <p align="center"><em>Pengerjaan tes peserta: sisa waktu, pilihan jawaban, progres, navigasi soal, dan status penyimpanan.</em></p>
 
-**Unduh v1.1.3:** [Installer Windows 64-bit](https://github.com/addinseptyan/nusacbt/releases/download/v1.1.3/NusaCBT-Setup-v1.1.3-win64.exe) · [Paket portable](https://github.com/addinseptyan/nusacbt/releases/download/v1.1.3/NusaCBT-v1.1.3-win64-portable.zip) · [Checksum SHA-256](https://github.com/addinseptyan/nusacbt/releases/download/v1.1.3/SHA256SUMS.txt) · [Semua rilis](https://github.com/addinseptyan/nusacbt/releases)
+**Unduh v1.1.5:** [Installer Windows 64-bit](https://github.com/addinseptyan/nusacbt/releases/download/v1.1.5/NusaCBT-Setup-v1.1.5-win64.exe) · [Paket portable](https://github.com/addinseptyan/nusacbt/releases/download/v1.1.5/NusaCBT-v1.1.5-win64-portable.zip) · [Checksum SHA-256](https://github.com/addinseptyan/nusacbt/releases/download/v1.1.5/SHA256SUMS.txt) · [Semua rilis](https://github.com/addinseptyan/nusacbt/releases)
 
 ## Yang bisa dilakukan
 
@@ -50,6 +50,7 @@ Untuk instalasi Windows, unduh **Installer Windows 64-bit** di atas dan ikuti la
 ## Dokumentasi
 
 - [Panduan penyiapan PostgreSQL dan akun admin](docs/penyiapan-database.md)
+- [Panduan Import Soal Word](docs/import-soal-word.md)
 - [Keamanan dan kesiapan operasional](docs/keamanan-operasional.md)
 - [Kebutuhan dan cakupan proyek](docs/kebutuhan-awal.md)
 - [Panduan kontribusi](CONTRIBUTING.md)

@@ -1,7 +1,7 @@
 import path from "node:path";
 import { readFileSync } from "node:fs";
 import { expect, test, type Page, type Request } from "@playwright/test";
-import { unzipSync } from "fflate";
+import { strFromU8, strToU8, unzipSync, zipSync } from "fflate";
 import sharp from "sharp";
 import { buildCustomZip } from "../helpers/custom-zip.mjs";
 import { buildQuestionDocx } from "../../src/lib/question-docx-export.mjs";
@@ -78,10 +78,10 @@ test("pratinjau Word fiktif, simpan atomik dan pengulangan operasi tidak menggan
     await expect(list.getByRole("heading", { name: "Soal ke-1" })).toBeVisible();
     await expect(list.getByRole("heading", { name: "Soal ke-4" })).toBeVisible();
     await expect(list.getByAltText("Gambar soal 4")).toBeVisible();
-    await expect(page.getByText("Semua 4 soal siap diperiksa")).toBeVisible();
-    await expect(page.getByText("Menampilkan semua 4 soal.")).toBeVisible();
+    await expect(list.getByText("Siap", { exact: true })).toHaveCount(4);
+    await expect(page.getByText("SIAP", { exact: true })).toBeVisible();
+    await expect(page.getByText(/Semua draf ditampilkan/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Berikutnya" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Sebelumnya" })).toHaveCount(0);
     expect((await client.query("SELECT id FROM question_bank WHERE topic_id=$1", [topics[0]])).rowCount).toBe(0);
     await captureNextForm(page);
     const requestPromise = page.waitForRequest(isSave);
@@ -105,6 +105,50 @@ test("pratinjau Word fiktif, simpan atomik dan pengulangan operasi tidak menggan
     expect((await client.query("SELECT id FROM question_bank WHERE topic_id=$1", [topics[0]])).rowCount).toBe(4);
     expect((await client.query("SELECT operation_id FROM question_import_batches WHERE topic_id=$1", [topics[0]])).rowCount).toBe(1);
     expect(response.ok()).toBe(true);
+  } finally { await cleanupTopics(client, topics); await client.end(); }
+});
+
+test("draf dengan satu jawaban hilang tetap tampil, dapat diedit, lalu diimpor setelah lolos validasi", async ({ page }) => {
+  test.setTimeout(60_000);
+  const tag = suffix(); const name = `Draf Perlu Edit ${tag}`;
+  const client = testDatabase(); await client.connect(); const topics: string[] = [];
+  try {
+    topics.push(await createTopic(client, name));
+    const entries = unzipSync(readFileSync(fixture));
+    let xml = strFromU8(entries["word/document.xml"]);
+    const marker = xml.indexOf("<w:t>JAWABAN</w:t>");
+    expect(marker).toBeGreaterThan(-1);
+    const rowStart = xml.lastIndexOf("<w:tr", marker);
+    const rowEnd = xml.indexOf("</w:tr>", marker) + "</w:tr>".length;
+    xml = `${xml.slice(0, rowStart)}${xml.slice(rowEnd)}`;
+    entries["word/document.xml"] = strToU8(xml);
+    const partialDocx = Buffer.from(zipSync(entries));
+
+    await loginAsAdmin(page);
+    await page.goto(destination);
+    await selectComboboxOption(page, "Topik / mata pelajaran", name);
+    await page.getByLabel("File Word").setInputFiles({ name: "soal-parsial.docx", mimeType: "application/vnd.openxmlformats-officedocument.wordprocessingml.document", buffer: partialDocx });
+    await page.getByRole("button", { name: "Periksa pratinjau" }).click();
+    await expect(page.getByRole("heading", { name: "Pratinjau soal" })).toBeVisible();
+
+    const list = page.getByRole("list", { name: "Pratinjau impor soal" });
+    await expect(list.getByRole("listitem")).toHaveCount(4);
+    const first = list.getByRole("listitem").first();
+    await expect(first.getByText("Perlu diperiksa", { exact: true })).toBeVisible();
+    await expect(first.getByText(/Pilihan E harus diisi/)).toBeVisible();
+    await expect(page.getByRole("button", { name: "Simpan hasil impor" })).toBeDisabled();
+
+    await first.getByLabel("Isi soal").fill("Prompt yang diedit sebelum impor");
+    await first.getByLabel("Pilihan E").fill("Pilihan E yang ditambahkan saat tinjauan");
+    await first.getByRole("radio", { name: "Jadikan pilihan A kunci jawaban soal 1" }).check();
+    await expect(first.getByText("Siap", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Simpan hasil impor" })).toBeEnabled();
+
+    await confirmSave(page);
+    await expect(page.getByRole("status").filter({ hasText: "4 soal berhasil ditambahkan" })).toBeVisible();
+    const saved = await client.query("SELECT prompt_text,option_e_text,correct_option FROM question_bank WHERE topic_id=$1 ORDER BY id", [topics[0]]);
+    expect(saved.rowCount).toBe(4);
+    expect(saved.rows[0]).toEqual({ prompt_text: "Prompt yang diedit sebelum impor", option_e_text: "Pilihan E yang ditambahkan saat tinjauan", correct_option: "A" });
   } finally { await cleanupTopics(client, topics); await client.end(); }
 });
 
@@ -231,6 +275,23 @@ test("dua permintaan bersamaan memakai operasi yang sama hanya menyimpan sekali"
   } finally { await cleanupTopics(client, topics); await client.end(); }
 });
 
+test.describe("pratinjau pada desktop dengan sidebar terbuka", () => {
+  test.use({ viewport: { width: 1366, height: 900 } });
+  test("tidak menyebabkan scroll horizontal dan seluruh kartu tetap di dalam konten", async ({ page }) => {
+    const tag = suffix(); const name = `Impor Desktop ${tag}`; const client = testDatabase(); await client.connect(); const topics: string[] = [];
+    try {
+      topics.push(await createTopic(client, name));
+      await loginAsAdmin(page); await previewFile(page, name);
+      await expect(page.locator('[data-slot="sidebar"][data-state="expanded"]')).toBeVisible();
+      await expect(page.getByRole("list", { name: "Pratinjau impor soal" }).getByRole("listitem")).toHaveCount(4);
+      const dimensions = await page.evaluate(() => ({ document: document.documentElement.scrollWidth, viewport: window.innerWidth }));
+      expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport);
+      const overflow = await page.getByRole("main").evaluate((main) => main.scrollWidth - main.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    } finally { await cleanupTopics(client, topics); await client.end(); }
+  });
+});
+
 test.describe("impor pada layar kecil", () => {
   test.use({ viewport: { width: 390, height: 844 } });
   test("pratinjau tabel dan dialog konfirmasi tetap dapat digunakan", async ({ page }) => {
@@ -260,7 +321,7 @@ test("sesi yang dicabut setelah pratinjau tidak dapat menyimpan", async ({ page 
   } finally { await cleanupTopics(client, topics); await client.end(); }
 });
 
-test("pratinjau langsung halaman memuat soal bertahap dengan lazy loading tanpa pagination dan menyimpan semua", async ({ page }) => {
+test("pratinjau langsung menampilkan semua draf tanpa pagination dan menyimpan semua", async ({ page }) => {
   test.setTimeout(60_000);
   const tag = suffix();
   const name = `Lazy Impor ${tag}`;
@@ -294,20 +355,11 @@ test("pratinjau langsung halaman memuat soal bertahap dengan lazy loading tanpa 
     await expect(page.getByRole("heading", { name: "Pratinjau soal" })).toBeVisible();
 
     const list = page.getByRole("list", { name: "Pratinjau impor soal" });
-    await expect(list.getByRole("listitem")).toHaveCount(8);
-    await expect(page.getByText("Menampilkan 8 dari 18 soal").first()).toBeVisible();
-    await expect(page.getByRole("button", { name: "Berikutnya" })).toHaveCount(0);
-
-    // Gulir ke soal terakhir untuk memicu IntersectionObserver memuat batch berikutnya (8 -> 16)
-    await list.getByRole("listitem").last().scrollIntoViewIfNeeded();
-    await expect(list.getByRole("listitem")).toHaveCount(16);
-    await expect(page.getByText("Menampilkan 16 dari 18 soal").first()).toBeVisible();
-
-    // Klik tombol fallback untuk memuat seluruh sisa soal hingga 18
-    await page.getByRole("button", { name: "Muat semua soal (18)" }).click();
     await expect(list.getByRole("listitem")).toHaveCount(18);
-    await expect(page.getByText("Semua 18 soal siap diperiksa")).toBeVisible();
-    await expect(page.getByText("Menampilkan semua 18 soal.")).toBeVisible();
+    await expect(page.getByText("TOTAL", { exact: true })).toBeVisible();
+    await expect(page.getByText("SIAP", { exact: true })).toBeVisible();
+    await expect(list.getByText("Siap", { exact: true })).toHaveCount(18);
+    await expect(page.getByRole("button", { name: "Berikutnya" })).toHaveCount(0);
 
     await confirmSave(page);
     await expect(page.getByRole("status").filter({ hasText: "18 soal berhasil ditambahkan" })).toBeVisible();
