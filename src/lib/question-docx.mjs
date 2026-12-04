@@ -137,8 +137,8 @@ function cellsOf(row) {
   // Do not filter out wrapped cells, tracked revisions, or unfamiliar row
   // objects: doing so could silently lose a question or part of a table.
   for (const item of row.children) {
-    if (typeof item === "string") { if (item.trim()) fail("Susunan baris tabel Word tidak didukung."); continue; }
-    if (item.uri !== W || !["trPr", "tblPrEx", "tc", "proofErr", "bookmarkStart", "bookmarkEnd"].includes(item.local)) fail("Baris tabel Word mengandung elemen yang belum didukung.");
+    if (typeof item === "string") { if (item.trim()) fail("Susunan sel pada tabel Word tidak didukung."); continue; }
+    if (item.uri !== W || !["trPr", "tblPrEx", "tc", "proofErr", "bookmarkStart", "bookmarkEnd"].includes(item.local)) fail("Isi tabel Word mengandung elemen yang belum didukung.");
   }
   return children(row, "tc");
 }
@@ -555,57 +555,84 @@ export async function readQuestionDocx(bytes) {
   /** @type {{number:number, prompt:ReturnType<typeof parseContentCell>, options:ReturnType<typeof parseContentCell>[], keys:string[]}[]} */
   const parsed = [];
   let current = null;
-  for (const [index, row] of allRows.slice(1).entries()) {
-    const rowNo = index + 2;
-    const cells = cellsOf(row);
-    if (cells.length !== 4 || cells.some((cell) => cellSpan(cell) !== 1)) fail(`Baris ${rowNo}: tabel utama harus memiliki empat kolom tanpa penggabungan kolom.`);
-    if (cells.slice(1).some((cell) => mergeValue(cell) !== null)) fail(`Baris ${rowNo}: gabungan vertikal hanya boleh pada kolom No.`);
-    metadataText(cells[0], resolveList); // Nomor Word tidak dipakai sebagai ID; tetapi objek tersembunyi tidak boleh hilang.
-    const kind = metadataText(cells[1], resolveList).toUpperCase();
-    const answer = metadataText(cells[3], resolveList);
-    if (!kind && !hasAnyCellContent(cells[2]) && !answer) continue;
-    if (kind === "SOAL") {
-      if (answer) fail(`Baris ${rowNo}: kolom Jawaban pada baris SOAL harus kosong.`);
-      if (parsed.length >= MAX_DOCX_QUESTIONS) fail("Dokumen maksimal 100 soal per file.");
-      try { current = { number: parsed.length + 1, prompt: parseContentCell(cells[2], resolveList), options: [], keys: [] }; }
-      catch (error) { if (error instanceof QuestionDocxError) fail(`Baris ${rowNo}: ${error.message}`); throw error; }
-      parsed.push(current);
-    } else if (kind === "JAWABAN") {
-      if (!current || current.options.length >= 5) fail(`Baris ${rowNo}: setiap SOAL harus diikuti tepat lima JAWABAN.`);
-      if (answer !== "0" && answer !== "1") fail(`Baris ${rowNo}: kolom Jawaban harus 0 atau 1.`);
-      try { current.options.push(parseContentCell(cells[2], resolveList)); }
-      catch (error) { if (error instanceof QuestionDocxError) fail(`Baris ${rowNo}: ${error.message}`); throw error; }
-      current.keys.push(answer);
-    } else fail(`Baris ${rowNo}: kolom Jenis harus SOAL atau JAWABAN.`);
+  function rowQuestionContext(kind) {
+    if (kind === "SOAL") return { number: parsed.length + 1, detail: "" };
+    if (kind === "JAWABAN") {
+      if (!current) return { number: parsed.length + 1, detail: "" };
+      return {
+        number: current.number,
+        detail: "ABCDE"[current.options.length] ? `pilihan ${"ABCDE"[current.options.length]}` : "jawaban tambahan",
+      };
+    }
+    if (current && current.options.length < 5) return { number: current.number, detail: "" };
+    return { number: parsed.length + 1, detail: "" };
+  }
+  for (const row of allRows.slice(1)) {
+    let kind = "";
+    try {
+      const cells = cellsOf(row);
+      if (cells[1]) kind = simpleText(cells[1]).toUpperCase();
+      if (cells.length !== 4 || cells.some((cell) => cellSpan(cell) !== 1)) fail("Tabel utama harus memiliki empat kolom tanpa penggabungan kolom.");
+      kind = metadataText(cells[1], resolveList).toUpperCase();
+      if (cells.slice(1).some((cell) => mergeValue(cell) !== null)) fail("Gabungan vertikal hanya boleh pada kolom No.");
+      metadataText(cells[0], resolveList); // Nomor Word tidak dipakai sebagai ID; tetapi objek tersembunyi tidak boleh hilang.
+      const answer = metadataText(cells[3], resolveList);
+      if (!kind && !hasAnyCellContent(cells[2]) && !answer) continue;
+      if (kind === "SOAL") {
+        if (answer) fail("Kolom Jawaban pada bagian SOAL harus kosong.");
+        if (parsed.length >= MAX_DOCX_QUESTIONS) fail("Dokumen maksimal 100 soal per file.");
+        const question = { number: parsed.length + 1, prompt: parseContentCell(cells[2], resolveList), options: [], keys: [] };
+        current = question;
+        parsed.push(question);
+      } else if (kind === "JAWABAN") {
+        if (!current || current.options.length >= 5) fail("Setiap SOAL harus diikuti tepat lima JAWABAN.");
+        if (answer !== "0" && answer !== "1") fail("Kolom Jawaban harus 0 atau 1.");
+        current.options.push(parseContentCell(cells[2], resolveList));
+        current.keys.push(answer);
+      } else fail("Kolom Jenis harus SOAL atau JAWABAN.");
+    } catch (error) {
+      if (error instanceof QuestionDocxError) {
+        const context = rowQuestionContext(kind);
+        const detail = context.detail ? ` (${context.detail})` : "";
+        fail(`Soal ke-${context.number}${detail}: ${error.message}`);
+      }
+      throw error;
+    }
   }
   if (!parsed.length) fail("Tidak ada soal pada tabel Word.");
   const questions = [];
   const imageCache = new Map();
   let totalImageBytes = 0;
   for (const item of parsed) {
-    if (item.options.length !== 5 || item.keys.filter((key) => key === "1").length !== 1) fail(`Soal ${item.number}: harus ada lima jawaban dan tepat satu jawaban bernilai 1.`);
+    if (item.options.length !== 5 || item.keys.filter((key) => key === "1").length !== 1) fail(`Soal ke-${item.number}: harus ada lima jawaban dan tepat satu jawaban bernilai 1.`);
     const entries = [item.prompt, ...item.options];
     const imageSlots = [];
-    for (const entry of entries) {
-      // A Word document may reuse one media file in hundreds of cells. Decode it
-      // only once, but count every occurrence before expanding the preview.
-      const imagePath = entry.imageRef ? rels.get(entry.imageRef) : null;
-      let image = imagePath ? imageCache.get(imagePath) : null;
-      if (!image) {
-        image = await readImage(entry.imageRef, rels, archive);
-        if (imagePath && image) imageCache.set(imagePath, image);
+    for (const [index, entry] of entries.entries()) {
+      const partLabel = index === 0 ? "isi soal" : `pilihan ${"ABCDE"[index - 1]}`;
+      try {
+        // A Word document may reuse one media file in hundreds of cells. Decode it
+        // only once, but count every occurrence before expanding the preview.
+        const imagePath = entry.imageRef ? rels.get(entry.imageRef) : null;
+        let image = imagePath ? imageCache.get(imagePath) : null;
+        if (!image) {
+          image = await readImage(entry.imageRef, rels, archive);
+          if (imagePath && image) imageCache.set(imagePath, image);
+        }
+        if (image) {
+          totalImageBytes += image.data.length;
+          if (totalImageBytes > MAX_DOCX_TOTAL_IMAGE_BYTES) fail("Total gambar setelah diproses maksimal 16 MiB per file, termasuk gambar yang dipakai berulang. Bagi dokumen menjadi beberapa file.");
+        }
+        imageSlots.push(image);
+      } catch (error) {
+        if (error instanceof QuestionDocxError) fail(`Soal ke-${item.number} (${partLabel}): ${error.message}`);
+        throw error;
       }
-      if (image) {
-        totalImageBytes += image.data.length;
-        if (totalImageBytes > MAX_DOCX_TOTAL_IMAGE_BYTES) fail("Total gambar setelah diproses maksimal 16 MiB per file, termasuk gambar yang dipakai berulang. Bagi dokumen menjadi beberapa file.");
-      }
-      imageSlots.push(image);
     }
     const correctOption = "ABCDE"[item.keys.indexOf("1")];
     const draft = validateQuestionDraft({ topicId: "1", prompt: item.prompt.text, options: item.options.map((option) => option.text), correctOption });
-    if (!draft.ok) fail(`Soal ${item.number}: ${draft.error}`);
+    if (!draft.ok) fail(`Soal ke-${item.number}: ${draft.error}`);
     const complete = validateQuestionContent(draft.value, imageSlots.map(Boolean));
-    if (!complete.ok) fail(`Soal ${item.number}: ${complete.error}`);
+    if (!complete.ok) fail(`Soal ke-${item.number}: ${complete.error}`);
     questions.push({ number: item.number, prompt: { rich: item.prompt.rich, text: draft.value.prompt, image: imageSlots[0] }, options: item.options.map((option, i) => ({ rich: option.rich, text: draft.value.options[i], image: imageSlots[i + 1] })), correctOption });
   }
   return questions;

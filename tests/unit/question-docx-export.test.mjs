@@ -138,7 +138,7 @@ test("buildQuestionDocx menghasilkan .docx yang dapat dibaca ulang persis oleh r
 
   // Ketika includeKeys: false, kunci tidak disisipkan ke kolom Jawaban
   const docxWithoutKeys = await buildQuestionDocx(questions, { title: "Tanpa Kunci", includeKeys: false });
-  await assert.rejects(readQuestionDocx(docxWithoutKeys), /kolom Jawaban harus 0 atau 1/);
+  await assert.rejects(readQuestionDocx(docxWithoutKeys), /Soal ke-1 \(pilihan A\): Kolom Jawaban harus 0 atau 1/);
 });
 
 test("buildQuestionDocx menolak input kosong atau melebihi batas soal", async () => {
