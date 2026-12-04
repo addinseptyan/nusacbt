@@ -114,9 +114,25 @@ test("format daftar otomatis Word yang tidak dapat direpresentasikan ditolak ter
   await assert.rejects(readQuestionDocx(altered), /format daftar.*belum didukung/i);
 });
 
-test("seluruh impor ditolak jika kunci bukan tepat satu", async () => {
-  const altered = alterDocument((xml) => xml.replaceAll("<w:t>1</w:t>", "<w:t>0</w:t>"));
-  await assert.rejects(readQuestionDocx(altered), /tepat satu/);
+test("error validasi menyebut nomor soal, bukan hanya nomor baris Word", async () => {
+  const invalidKey = alterDocument((xml) => xml.replaceAll("<w:t>1</w:t>", "<w:t>0</w:t>"));
+  await assert.rejects(readQuestionDocx(invalidKey), (error) => {
+    assert.match(error.message, /^Soal ke-1:.*tepat satu jawaban/);
+    assert.doesNotMatch(error.message, /Baris\s+\d+/i);
+    return true;
+  });
+
+  const invalidAnswerRow = alterDocument((xml) => {
+    const start = xml.indexOf("<w:t>JAWABAN</w:t>");
+    const key = xml.indexOf("<w:t>1</w:t>", start);
+    assert.ok(start >= 0 && key > start, "first answer row and key exist in fixture");
+    return `${xml.slice(0, key)}<w:t>2</w:t>${xml.slice(key + "<w:t>1</w:t>".length)}`;
+  });
+  await assert.rejects(readQuestionDocx(invalidAnswerRow), (error) => {
+    assert.match(error.message, /^Soal ke-1 \(pilihan A\): Kolom Jawaban harus 0 atau 1\.$/);
+    assert.doesNotMatch(error.message, /Baris\s+\d+/i);
+    return true;
+  });
 });
 
 test("rumus OMML yang tidak didukung ditolak, bukan dibuang diam-diam", async () => {

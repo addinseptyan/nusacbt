@@ -75,6 +75,8 @@ test("pratinjau Word fiktif, simpan atomik dan pengulangan operasi tidak menggan
     await expect(list.locator("table")).toHaveCount(1);
     await expect(list.locator("math mfrac")).toHaveCount(2);
     await expect(list.getByRole("listitem")).toHaveCount(4);
+    await expect(list.getByRole("heading", { name: "Soal ke-1" })).toBeVisible();
+    await expect(list.getByRole("heading", { name: "Soal ke-4" })).toBeVisible();
     await expect(list.getByAltText("Gambar soal 4")).toBeVisible();
     await expect(page.getByText("Semua 4 soal siap diperiksa")).toBeVisible();
     await expect(page.getByText("Menampilkan semua 4 soal.")).toBeVisible();
