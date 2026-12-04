@@ -131,15 +131,16 @@ test("draf dengan satu jawaban hilang tetap tampil, dapat diedit, lalu diimpor s
     await page.getByRole("button", { name: "Periksa pratinjau" }).click();
     await expect(page.getByRole("heading", { name: "Pratinjau soal" })).toBeVisible();
 
-    const list = page.getByRole("list", { name: "Pratinjau impor soal" });
-    await expect(list.getByRole("listitem")).toHaveCount(4);
-    const first = list.getByRole("listitem").first();
+    // Hitung hanya soal (<li> langsung di bawah daftar); item masalah dan checklist di dalam soal bersarang.
+    const questions = page.locator('ol[aria-label="Pratinjau impor soal"] > li');
+    await expect(questions).toHaveCount(4);
+    const first = questions.first();
     await expect(first.getByText("Perlu diperiksa", { exact: true })).toBeVisible();
     await expect(first.getByText(/Pilihan E harus diisi/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Simpan hasil impor" })).toBeDisabled();
 
-    await first.getByLabel("Isi soal").fill("Prompt yang diedit sebelum impor");
-    await first.getByLabel("Pilihan E").fill("Pilihan E yang ditambahkan saat tinjauan");
+    await first.getByLabel("Isi soal", { exact: true }).fill("Prompt yang diedit sebelum impor");
+    await first.getByLabel("Pilihan E", { exact: true }).fill("Pilihan E yang ditambahkan saat tinjauan");
     await first.getByRole("radio", { name: "Jadikan pilihan A kunci jawaban soal 1" }).check();
     await expect(first.getByText("Siap", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Simpan hasil impor" })).toBeEnabled();
