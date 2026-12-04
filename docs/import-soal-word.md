@@ -1,6 +1,6 @@
 # Panduan Import Soal Word
 
-Panduan ini berlaku untuk NusaCBT 1.1.6. Import Soal Word membaca tabel `.docx`, menampilkan semua draf yang dapat dikenali, lalu meminta admin memeriksa dan menyunting sebelum soal ditambahkan.
+Panduan ini berlaku untuk NusaCBT 1.1.7. Import Soal Word membaca tabel `.docx`, menampilkan semua draf yang dapat dikenali, lalu meminta admin memeriksa dan menyunting sebelum soal ditambahkan.
 
 ## Format dokumen
 
@@ -20,12 +20,12 @@ Setiap soal yang dipertahankan perlu memiliki isi soal dan tepat lima pilihan A�
 ## Alur tinjau
 
 1. Pilih topik atau mata pelajaran, unggah file `.docx`, lalu pilih **Periksa pratinjau**.
-2. Pratinjau menampilkan seluruh draf soal yang bisa dikenali beserta ringkasan **Total**, **Siap**, **Perlu ditinjau**, dan **Dikecualikan**.
-3. Edit langsung isi soal dan pilihan. Pilih radio pada satu pilihan untuk menetapkan kunci jawaban.
+2. Pratinjau menampilkan seluruh draf soal yang bisa dikenali beserta ringkasan **Total Soal Terdeteksi**, **Valid**, **Perlu Perhatian**, dan **Dikecualikan**. Kartu soal yang belum siap diberi garis merah beserta alasannya.
+3. Edit langsung isi soal dan pilihan. Pilih **Jadikan kunci** pada satu pilihan untuk menetapkan kunci jawaban.
 4. Jika jumlah pilihan tidak tepat lima, hapus pilihan berlebih atau isi pilihan kosong sampai tersisa lima. Pilihan tambahan yang dibuat saat tinjau menjadi teks biasa.
-5. Catatan format dari Word ditampilkan pada kartu soal. Baca dan cocokkan hasilnya, lalu pilih **Tandai sudah ditinjau** bila isinya benar. Catatan tetap terlihat sebagai rekam tinjau.
-6. Jika sebuah draf tidak ingin dimasukkan, pilih **Keluarkan**. Draf tetap terlihat tetapi tidak ikut disimpan.
-7. Tombol simpan aktif hanya jika setidaknya satu soal dipertahankan dan setiap soal tersebut memiliki isi teks/gambar, tepat lima pilihan yang masing-masing berisi teks/gambar, serta satu kunci A–E.
+5. Catatan format dari Word ditampilkan pada kartu soal. Baca dan cocokkan hasilnya, lalu centang **Sudah ditinjau** bila isinya benar. Catatan tetap terlihat sebagai rekam tinjau.
+6. Jika sebuah draf tidak ingin dimasukkan, pilih ikon tempat sampah (**Keluarkan**). Draf tetap terlihat dan dapat dikembalikan dengan **Sertakan**, tetapi tidak ikut disimpan.
+7. Tombol **Import** aktif hanya jika setidaknya satu soal dipertahankan dan setiap soal tersebut memiliki isi teks/gambar, tepat lima pilihan yang masing-masing berisi teks/gambar, serta satu kunci A–E.
 8. Periksa dialog konfirmasi, kemudian simpan. Soal lama tidak ditimpa.
 
 Teks yang tidak diubah mempertahankan rich text Word yang berhasil dibaca. Jika teks pada bagian diubah, bagian tersebut disimpan sebagai teks biasa; gambar sumber yang terbaca tetap dipertahankan. Gambar tampil setelah teks, tidak di posisi persis dari Word.

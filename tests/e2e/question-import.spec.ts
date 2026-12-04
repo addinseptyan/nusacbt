@@ -19,7 +19,7 @@ async function previewFile(page: Page, topic: string) {
   await expect(page.getByRole("heading", { name: "Pratinjau soal" })).toBeVisible();
 }
 async function confirmSave(page: Page) {
-  await page.getByRole("button", { name: "Simpan hasil impor" }).click();
+  await page.getByRole("button", { name: /^Import \d+ Soal Valid$/ }).click();
   const confirm = page.getByRole("dialog", { name: "Simpan hasil impor?" });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Ya, simpan impor" }).click();
@@ -78,8 +78,8 @@ test("pratinjau Word fiktif, simpan atomik dan pengulangan operasi tidak menggan
     await expect(list.getByRole("heading", { name: "Soal ke-1" })).toBeVisible();
     await expect(list.getByRole("heading", { name: "Soal ke-4" })).toBeVisible();
     await expect(list.getByAltText("Gambar soal 4")).toBeVisible();
-    await expect(list.getByText("Siap", { exact: true })).toHaveCount(4);
-    await expect(page.getByText("SIAP", { exact: true })).toBeVisible();
+    await expect(list.getByText("Siap Import", { exact: true })).toHaveCount(4);
+    await expect(page.getByText("4 Valid", { exact: true })).toBeVisible();
     await expect(page.getByText(/Semua draf ditampilkan/)).toBeVisible();
     await expect(page.getByRole("button", { name: "Berikutnya" })).toHaveCount(0);
     expect((await client.query("SELECT id FROM question_bank WHERE topic_id=$1", [topics[0]])).rowCount).toBe(0);
@@ -137,13 +137,13 @@ test("draf dengan satu jawaban hilang tetap tampil, dapat diedit, lalu diimpor s
     const first = questions.first();
     await expect(first.getByText("Perlu diperiksa", { exact: true })).toBeVisible();
     await expect(first.getByText(/Pilihan E harus diisi/)).toBeVisible();
-    await expect(page.getByRole("button", { name: "Simpan hasil impor" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: /^Import/ })).toBeDisabled();
 
     await first.getByLabel("Isi soal", { exact: true }).fill("Prompt yang diedit sebelum impor");
     await first.getByLabel("Pilihan E", { exact: true }).fill("Pilihan E yang ditambahkan saat tinjauan");
     await first.getByRole("radio", { name: "Jadikan pilihan A kunci jawaban soal 1" }).check();
-    await expect(first.getByText("Siap", { exact: true })).toBeVisible();
-    await expect(page.getByRole("button", { name: "Simpan hasil impor" })).toBeEnabled();
+    await expect(first.getByText("Siap Import", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: /^Import/ })).toBeEnabled();
 
     await confirmSave(page);
     await expect(page.getByRole("status").filter({ hasText: "4 soal berhasil ditambahkan" })).toBeVisible();
@@ -357,9 +357,9 @@ test("pratinjau langsung menampilkan semua draf tanpa pagination dan menyimpan s
 
     const list = page.getByRole("list", { name: "Pratinjau impor soal" });
     await expect(list.getByRole("listitem")).toHaveCount(18);
-    await expect(page.getByText("TOTAL", { exact: true })).toBeVisible();
-    await expect(page.getByText("SIAP", { exact: true })).toBeVisible();
-    await expect(list.getByText("Siap", { exact: true })).toHaveCount(18);
+    await expect(page.getByText("Total 18 Soal Terdeteksi")).toBeVisible();
+    await expect(page.getByText("18 Valid", { exact: true })).toBeVisible();
+    await expect(list.getByText("Siap Import", { exact: true })).toHaveCount(18);
     await expect(page.getByRole("button", { name: "Berikutnya" })).toHaveCount(0);
 
     await confirmSave(page);

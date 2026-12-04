@@ -1,10 +1,10 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent } from "react";
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownToLine, CheckCircle2, CircleAlert, FileText, Info, ListChecks, Plus, Trash2, UploadCloud } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, CircleAlert, FileText, Info, ListChecks, Plus, Trash2, UploadCloud, X } from "lucide-react";
 
 import { previewQuestionWord, saveQuestionWord } from "@/app/data-modul/import-soal/actions";
 import { QuestionRichDisplay } from "@/components/question-rich-display";
@@ -92,107 +92,118 @@ function AnswerPart({ part, value, index, correct, questionNumber, disabled, onT
   onRemove: () => void;
 }) {
   const letter = choiceLabel(index);
-  return <div className={correct ? "min-w-0 rounded-xl border border-emerald-300 bg-emerald-50/60 p-3 dark:border-emerald-800 dark:bg-emerald-950/25" : "min-w-0 rounded-xl border border-border bg-card p-3"}>
-    <div className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-2">
-      <div className="flex min-w-0 items-center gap-2">
-        <span className={correct ? "flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-xs font-extrabold text-white dark:bg-emerald-400 dark:text-emerald-950" : "flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-extrabold text-foreground"}>{letter}</span>
-        <label className="flex min-w-0 cursor-pointer items-center gap-2 text-xs font-semibold" htmlFor={`question-${questionNumber}-key-${part.id}`}>
-          <input
-            id={`question-${questionNumber}-key-${part.id}`}
-            type="radio"
-            name={`question-${questionNumber}-correct`}
-            checked={correct}
-            onChange={onKeyChange}
-            disabled={disabled}
-            aria-label={`Jadikan pilihan ${letter} kunci jawaban soal ${questionNumber}`}
-            className="size-4 accent-emerald-700"
-          />
-          <span className={correct ? "text-emerald-800 dark:text-emerald-200" : "text-muted-foreground"}>{correct ? "Kunci jawaban" : "Jadikan kunci"}</span>
-        </label>
-      </div>
+  return <div className={correct ? "flex min-w-0 items-start gap-2.5 rounded-xl border border-emerald-300 bg-emerald-50/60 p-2.5 dark:border-emerald-800 dark:bg-emerald-950/25" : "flex min-w-0 items-start gap-2.5 rounded-xl border border-border bg-card p-2.5"}>
+    <span className={correct ? "mt-1 flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-xs font-extrabold text-white dark:bg-emerald-400 dark:text-emerald-950" : "mt-1 flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-extrabold text-foreground"}>{letter}</span>
+    <div className="min-w-0 flex-1">
+      <EditablePart
+        part={part}
+        value={value}
+        label={`Pilihan ${letter}`}
+        imageLabel={`Gambar pilihan ${letter} soal ${questionNumber}`}
+        onChange={onTextChange}
+        disabled={disabled}
+        rows={2}
+      />
+    </div>
+    <div className="flex shrink-0 flex-col items-end gap-1">
+      <label className={correct ? "flex cursor-pointer items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-200" : "flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground"} htmlFor={`question-${questionNumber}-key-${part.id}`}>
+        <input
+          id={`question-${questionNumber}-key-${part.id}`}
+          type="radio"
+          name={`question-${questionNumber}-correct`}
+          checked={correct}
+          onChange={onKeyChange}
+          disabled={disabled}
+          aria-label={`Jadikan pilihan ${letter} kunci jawaban soal ${questionNumber}`}
+          className="size-4 accent-emerald-700"
+        />
+        <span>{correct ? "✓ Kunci Jawaban" : "Jadikan kunci"}</span>
+      </label>
       <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={onRemove} aria-label={`Hapus pilihan ${letter} soal ${questionNumber}`} title="Hapus pilihan">
-        <Trash2 className="size-4" />
+        <X className="size-3.5" />
       </Button>
     </div>
-    <EditablePart
-      part={part}
-      value={value}
-      label={`Pilihan ${letter}`}
-      imageLabel={`Gambar pilihan ${letter} soal ${questionNumber}`}
-      onChange={onTextChange}
-      disabled={disabled}
-      rows={2}
-    />
   </div>;
 }
 
-function QuestionCard({ question, busy, onChange, onAddOption, onRemoveOption, onToggleIncluded, onMarkReviewed }: {
+function QuestionCard({ question, busy, onChange, onAddOption, onRemoveOption, onToggleIncluded, onSetReviewed }: {
   question: QuestionImportQuestion;
   busy: boolean;
   onChange: (update: (question: QuestionImportQuestion) => QuestionImportQuestion) => void;
   onAddOption: () => void;
   onRemoveOption: (index: number) => void;
   onToggleIncluded: () => void;
-  onMarkReviewed: () => void;
+  onSetReviewed: (reviewed: boolean) => void;
 }) {
   const messages = validationMessages(question);
   const ready = question.included && messages.length === 0;
-  const status = !question.included
+  const frame = !question.included
+    ? "border-border bg-muted/20 opacity-80"
+    : ready
+      ? "border-emerald-200 border-l-[3px] border-l-emerald-500 bg-card dark:border-emerald-900/70"
+      : "border-rose-200 border-l-[3px] border-l-rose-500 bg-card dark:border-rose-900/70";
+  const status: ReactNode = !question.included
     ? <Badge variant="secondary" className="rounded-full">Dikecualikan</Badge>
     : ready
-      ? <Badge className="rounded-full bg-emerald-700 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950"><CheckCircle2 className="size-3" /> Siap</Badge>
-      : <Badge variant="outline" className="rounded-full border-amber-400 bg-amber-50 text-amber-900 dark:border-amber-700 dark:bg-amber-950/40 dark:text-amber-200"><CircleAlert className="size-3" /> Perlu diperiksa</Badge>;
+      ? <Badge className="rounded-full bg-emerald-700 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950"><CheckCircle2 className="size-3" /> Siap Import</Badge>
+      : <Badge variant="outline" className="rounded-full border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"><CircleAlert className="size-3" /> Perlu diperiksa</Badge>;
 
-  return <li className={!question.included ? "min-w-0 overflow-hidden rounded-2xl border border-border bg-muted/20" : ready ? "min-w-0 overflow-hidden rounded-2xl border border-emerald-200 bg-card dark:border-emerald-900/70" : "min-w-0 overflow-hidden rounded-2xl border border-amber-200 bg-card dark:border-amber-900/70"}>
-    <div className="flex min-w-0 flex-wrap items-center justify-between gap-3 border-b border-border/70 px-4 py-3 sm:px-5">
-      <div className="flex min-w-0 items-center gap-3">
-        <span aria-hidden="true" className={ready ? "flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-sm font-black tabular-nums text-white dark:bg-emerald-400 dark:text-emerald-950" : "flex size-9 shrink-0 items-center justify-center rounded-xl bg-muted text-sm font-black tabular-nums"}>{question.number}</span>
-        <div className="min-w-0"><h3 className="font-bold">Soal ke-{question.number}</h3><p className="text-[11px] text-muted-foreground">{question.options.length} pilihan · {question.issues.length ? `${question.issues.length} catatan Word` : "tanpa catatan format"}</p></div>
+  return <li className={`min-w-0 overflow-hidden rounded-2xl border ${frame}`}>
+    <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-4 sm:px-5">
+      <div className="flex min-w-0 flex-wrap items-center gap-2">
+        <h3 className="rounded-lg bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">Soal ke-{question.number}</h3>
+        <span className="rounded-lg border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">Pilihan Ganda</span>
+        {status}
       </div>
-      <div className="flex shrink-0 items-center gap-2">{status}<Button type="button" size="sm" variant={question.included ? "outline" : "default"} disabled={busy} onClick={onToggleIncluded} className="h-8 rounded-lg px-2.5 text-xs">{question.included ? "Keluarkan" : "Sertakan"}</Button></div>
+      <Button type="button" variant="ghost" size={question.included ? "icon-sm" : "sm"} disabled={busy} onClick={onToggleIncluded} aria-label={question.included ? `Keluarkan soal ${question.number}` : `Sertakan soal ${question.number}`} title={question.included ? "Keluarkan dari import" : "Sertakan kembali"} className={question.included ? "text-muted-foreground" : "h-8 rounded-lg px-2.5 text-xs font-semibold text-primary"}>
+        {question.included ? <Trash2 className="size-4" /> : "Sertakan"}
+      </Button>
     </div>
-    <div className="min-w-0 space-y-4 p-3 sm:p-4">
+
+    <div className="min-w-0 space-y-3 px-4 pb-4 sm:px-5">
       {question.issues.length > 0 && <div className="min-w-0 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs leading-5 dark:border-amber-900/70 dark:bg-amber-950/25">
-        <div className="flex flex-wrap items-start justify-between gap-2"><p className="font-bold text-amber-900 dark:text-amber-100">Catatan dari dokumen Word</p>{question.reviewed ? <span className="text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">Sudah ditinjau</span> : <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onMarkReviewed} className="h-7 rounded-lg border-amber-300 bg-background px-2 text-[11px]">Tandai sudah ditinjau</Button>}</div>
-        <ul className="mt-1 list-disc space-y-1 pl-4 text-amber-950 dark:text-amber-100">{question.issues.map((issue) => <li key={issue.id} className="break-words">{issue.message}</li>)}</ul>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="font-bold text-amber-900 dark:text-amber-100">⚠ Catatan dari dokumen Word</p>
+          <label className="flex cursor-pointer items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-100">
+            <input type="checkbox" checked={question.reviewed} disabled={busy || !question.included} onChange={(event) => onSetReviewed(event.currentTarget.checked)} aria-label={`Tandai catatan Word soal ${question.number} sudah ditinjau`} className="size-4 accent-emerald-700" />
+            Sudah ditinjau
+          </label>
+        </div>
+        <div className="mt-1 space-y-1 break-words text-amber-950 dark:text-amber-100">{question.issues.map((issue) => <p key={issue.id}>• {issue.message}</p>)}</div>
       </div>}
 
-      <section aria-label={`Isi soal ${question.number}`} className="min-w-0 rounded-xl border border-border p-3">
-        <div className="mb-2 flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-bold">Isi soal</h4><span className="text-[10px] text-muted-foreground">Maks. 5.000 karakter</span></div>
+      <section aria-label={`Isi soal ${question.number}`} className="min-w-0">
         <EditablePart
           part={question.prompt}
           value={question.prompt.text}
           label="Isi soal"
           imageLabel={`Gambar soal ${question.number}`}
           onChange={(value) => onChange((current) => ({ ...current, prompt: { ...current.prompt, text: value } }))}
-          disabled={busy}
+          disabled={busy || !question.included}
           rows={3}
         />
       </section>
 
       <section aria-label={`Pilihan jawaban soal ${question.number}`} className="min-w-0 space-y-2">
-        <div className="flex flex-wrap items-center justify-between gap-2"><h4 className="text-xs font-bold">Pilihan jawaban</h4><span className="text-[10px] text-muted-foreground">Pilih satu kunci jawaban</span></div>
-        <div className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">
-          {question.options.map((option, index) => <AnswerPart
-            key={option.id}
-            part={option}
-            value={option.text}
-            index={index}
-            correct={question.correctIndex === index}
-            questionNumber={question.number}
-            disabled={busy}
-            onTextChange={(value) => onChange((current) => ({ ...current, options: current.options.map((part) => part.id === option.id ? { ...part, text: value } : part) }))}
-            onKeyChange={() => onChange((current) => ({ ...current, correctIndex: index }))}
-            onRemove={() => onRemoveOption(index)}
-          />)}
-        </div>
-        {question.options.length < 5 && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onAddOption} className="h-8 rounded-lg"><Plus className="size-3.5" /> Tambah pilihan</Button>}
+        {question.options.map((option, index) => <AnswerPart
+          key={option.id}
+          part={option}
+          value={option.text}
+          index={index}
+          correct={question.correctIndex === index}
+          questionNumber={question.number}
+          disabled={busy || !question.included}
+          onTextChange={(value) => onChange((current) => ({ ...current, options: current.options.map((part) => part.id === option.id ? { ...part, text: value } : part) }))}
+          onKeyChange={() => onChange((current) => ({ ...current, correctIndex: index }))}
+          onRemove={() => onRemoveOption(index)}
+        />)}
+        {question.included && question.options.length < 5 && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onAddOption} className="h-8 rounded-lg"><Plus className="size-3.5" /> Tambah pilihan</Button>}
       </section>
 
-      {messages.length > 0 && question.included && <div role="status" className="rounded-xl border border-amber-200 bg-amber-50/60 p-3 text-xs leading-5 text-amber-950 dark:border-amber-900/70 dark:bg-amber-950/25 dark:text-amber-100">
-        <p className="font-bold">Belum siap diimpor</p><ul className="mt-1 list-disc space-y-0.5 pl-4">{messages.map((message, index) => <li key={`${question.number}-check-${index}`}>{message}</li>)}</ul>
+      {messages.length > 0 && question.included && <div role="status" className="space-y-0.5 text-xs leading-5 text-rose-700 dark:text-rose-300">
+        {messages.map((message) => <p key={`${question.number}-${message}`}>• {message}</p>)}
       </div>}
-      {!question.included && <p className="rounded-lg bg-muted/50 px-3 py-2 text-xs text-muted-foreground">Soal ini tetap terlihat untuk ditinjau, tetapi tidak akan disimpan. Pilih “Sertakan” jika ingin mengimpornya.</p>}
+      {!question.included && <p className="text-xs text-muted-foreground">Soal ini tetap terlihat, tetapi tidak akan disimpan. Pilih “Sertakan” untuk mengimpornya kembali.</p>}
     </div>
   </li>;
 }
@@ -206,6 +217,17 @@ function toReviewPayload(questions: QuestionImportQuestion[]): QuestionImportRev
     options: question.options.map((option) => ({ sourceIndex: option.sourceIndex, text: option.text })),
     correctIndex: question.correctIndex,
   }));
+}
+
+function SummaryChip({ tone, children }: { tone: "info" | "ok" | "bad" | "muted"; children: ReactNode }) {
+  const toneClass = tone === "info"
+    ? "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200"
+    : tone === "ok"
+      ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"
+      : tone === "bad"
+        ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
+        : "border-border bg-muted/40 text-muted-foreground";
+  return <span className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium ${toneClass}`}><span aria-hidden="true" className="size-1.5 rounded-full bg-current" />{children}</span>;
 }
 
 export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOption[] }) {
@@ -258,8 +280,8 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
   function toggleIncluded(number: number) {
     updateQuestion(number, (question) => ({ ...question, included: !question.included }));
   }
-  function markReviewed(number: number) {
-    updateQuestion(number, (question) => ({ ...question, reviewed: true }));
+  function setReviewed(number: number, reviewed: boolean) {
+    updateQuestion(number, (question) => ({ ...question, reviewed }));
   }
 
   async function handlePreview(event: FormEvent<HTMLFormElement>) {
@@ -298,6 +320,15 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
     } finally { setBusy(null); }
   }
 
+  const importLabel = canSave ? `Import ${includedQuestions.length} Soal Valid` : "Import";
+  const hint = !preview
+    ? ""
+    : includedQuestions.length === 0
+      ? "Belum ada soal yang disertakan untuk diimpor."
+      : needsReviewCount > 0
+        ? `Perbaiki ${needsReviewCount} soal bertanda merah sebelum import. Soal yang dikecualikan tidak diperiksa.`
+        : "";
+
   return <div className="min-w-0 w-full max-w-full space-y-4">
     <Alert className="min-w-0 rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200"><Info className="size-4 text-[#727fc8] dark:text-indigo-300" /><AlertTitle className="text-[12px] font-bold">Tinjau, edit, lalu simpan</AlertTitle><AlertDescription className="mt-0.5 break-words text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">Semua draf soal yang dapat dikenali akan ditampilkan. Lengkapi prompt, lima pilihan, dan satu kunci jawaban; soal yang tidak ingin diimpor bisa dikeluarkan. Tidak ada perubahan sebelum Anda menyimpan.</AlertDescription></Alert>
     {topics.length === 0 && <Alert><Info className="size-4" /><AlertTitle>Siapkan kategori</AlertTitle><AlertDescription>Tambahkan <Link href="/data-modul/topik" className="underline">topik atau mata pelajaran</Link> terlebih dahulu.</AlertDescription></Alert>}
@@ -318,27 +349,34 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
       </Card>
       <Card className="min-w-0 gap-0 rounded-2xl p-4 ring-1 ring-border sm:p-5">
         <div className="flex min-w-0 items-center gap-2.5"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"><FileText className="size-4" /></span><div className="min-w-0"><h2 className="text-sm font-bold">Panduan singkat</h2><p className="text-[11px] text-muted-foreground">Periksa setiap status sebelum impor</p></div></div>
-        <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-[11px] leading-4 text-muted-foreground"><li>Template memakai satu baris <strong>SOAL</strong> diikuti lima baris <strong>JAWABAN</strong>.</li><li>Kolom Jawaban bernilai 1 untuk kunci dan 0 untuk pilihan lain.</li><li>Catatan format Word perlu ditinjau; soal yang tidak dipertahankan dapat dikecualikan.</li><li>Isi Word yang diedit menjadi teks biasa pada bagian itu; gambar yang terbaca tetap dipertahankan.</li></ol>
+        <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-[11px] leading-4 text-muted-foreground"><li>Template memakai satu baris <strong>SOAL</strong> diikuti lima baris <strong>JAWABAN</strong>.</li><li>Kolom Jawaban bernilai 1 untuk kunci dan 0 untuk pilihan lain.</li><li>Catatan format Word perlu ditinjau; soal yang tidak dipertahankan dapat dikeluarkan.</li><li>Isi Word yang diedit menjadi teks biasa pada bagian itu; gambar yang terbaca tetap dipertahankan.</li></ol>
         <Button asChild variant="outline" className="mt-3 h-9 w-full rounded-xl text-xs font-semibold"><a href="/templates/template-soal-nusacbt.docx" download><ArrowDownToLine className="size-4" /> Unduh template Word</a></Button>
       </Card>
     </div>
 
-    {preview && <section id="pratinjau-soal" aria-labelledby="pratinjau-soal-heading" className="min-w-0 max-w-full overflow-x-clip rounded-2xl bg-card text-card-foreground ring-1 ring-border shadow-xs">
-      <div className="min-w-0 border-b border-border p-4 sm:p-5">
-        <div className="flex min-w-0 flex-wrap items-start justify-between gap-3">
-          <div className="min-w-0"><h2 id="pratinjau-soal-heading" className="text-base font-bold">Pratinjau soal</h2><p className="mt-1 break-words text-xs text-muted-foreground">Kategori <strong>{preview.topicName}</strong> · perubahan belum disimpan</p></div>
-          <Badge variant="secondary" className="shrink-0 rounded-full">{totalQuestions} draf soal</Badge>
+    {preview && <section id="pratinjau-soal" aria-labelledby="pratinjau-soal-heading" className="min-w-0 max-w-full overflow-x-clip rounded-2xl border border-border bg-card text-card-foreground shadow-xs">
+      <div className="flex min-w-0 flex-wrap items-start justify-between gap-3 border-b border-border px-4 py-4 sm:px-5">
+        <div className="min-w-0">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <h2 id="pratinjau-soal-heading" className="text-base font-bold">Pratinjau Soal Import</h2>
+            {file && <span className="max-w-full truncate rounded-lg border border-border px-2 py-0.5 text-xs font-medium text-muted-foreground">{file.name}</span>}
+          </div>
+          <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">Semua draf ditampilkan. Periksa soal, pilihan jawaban, dan kunci jawaban sebelum menyimpan ke Bank Soal. Kategori <strong>{preview.topicName}</strong>.</p>
         </div>
-        <div className="mt-4 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-4" aria-live="polite">
-          <div className="min-w-0 rounded-xl bg-muted/50 px-3 py-2"><p className="text-[10px] font-semibold text-muted-foreground">TOTAL</p><p className="mt-0.5 text-lg font-extrabold tabular-nums">{totalQuestions}</p></div>
-          <div className="min-w-0 rounded-xl bg-emerald-50 px-3 py-2 text-emerald-900 dark:bg-emerald-950/35 dark:text-emerald-100"><p className="text-[10px] font-semibold">SIAP</p><p className="mt-0.5 text-lg font-extrabold tabular-nums">{readyCount}</p></div>
-          <div className="min-w-0 rounded-xl bg-amber-50 px-3 py-2 text-amber-950 dark:bg-amber-950/35 dark:text-amber-100"><p className="text-[10px] font-semibold">PERLU DITINJAU</p><p className="mt-0.5 text-lg font-extrabold tabular-nums">{needsReviewCount}</p></div>
-          <div className="min-w-0 rounded-xl bg-muted/50 px-3 py-2"><p className="text-[10px] font-semibold text-muted-foreground">DIKECUALIKAN</p><p className="mt-0.5 text-lg font-extrabold tabular-nums">{excludedCount}</p></div>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={clearResult} className="h-9 rounded-xl font-semibold">Batal</Button>
+          <Button type="button" disabled={!canSave} onClick={() => setConfirmOpen(true)} className="h-9 rounded-xl font-semibold">{importLabel}</Button>
         </div>
-        <p className="mt-3 text-[11px] leading-5 text-muted-foreground">Semua draf ditampilkan. Pilih lingkaran untuk menetapkan kunci, edit teks langsung, dan tandai catatan format setelah diperiksa.</p>
       </div>
+      <div className="flex min-w-0 flex-wrap gap-2 px-4 pt-4 sm:px-5" aria-live="polite">
+        <SummaryChip tone="info">Total {totalQuestions} Soal Terdeteksi</SummaryChip>
+        <SummaryChip tone="ok">{readyCount} Valid</SummaryChip>
+        <SummaryChip tone="bad">{needsReviewCount} Perlu Perhatian</SummaryChip>
+        {excludedCount > 0 && <SummaryChip tone="muted">{excludedCount} Dikecualikan</SummaryChip>}
+      </div>
+      {hint && <p className="px-4 pt-2 text-xs text-muted-foreground sm:px-5">{hint}</p>}
 
-      <ol aria-label="Pratinjau impor soal" className="min-w-0 space-y-3 p-3 sm:p-4">
+      <ol aria-label="Pratinjau impor soal" className="min-w-0 space-y-3 p-4 sm:p-5">
         {preview.questions.map((question) => <QuestionCard
           key={question.number}
           question={question}
@@ -347,19 +385,15 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
           onAddOption={() => addOption(question.number)}
           onRemoveOption={(index) => removeOption(question.number, index)}
           onToggleIncluded={() => toggleIncluded(question.number)}
-          onMarkReviewed={() => markReviewed(question.number)}
+          onSetReviewed={(reviewed) => setReviewed(question.number, reviewed)}
         />)}
       </ol>
-      <div className="sticky bottom-0 z-10 flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-b-2xl border-t border-border bg-card/95 px-4 py-3 backdrop-blur supports-[backdrop-filter]:bg-card/85 sm:px-5">
-        <p className="min-w-0 flex-1 text-[11px] leading-4 text-muted-foreground">{readyCount === includedQuestions.length && includedQuestions.length > 0 ? `${readyCount} soal siap disimpan.` : "Impor aktif setelah semua soal yang disertakan memiliki isi, lima pilihan, dan satu kunci."}</p>
-        <Button type="button" aria-label="Simpan hasil impor" disabled={!canSave} onClick={() => setConfirmOpen(true)} className="h-9 shrink-0 rounded-xl font-semibold">Simpan {includedQuestions.length > 0 ? `${includedQuestions.length} soal` : "impor"}</Button>
-      </div>
     </section>}
 
     <Dialog open={confirmOpen} onOpenChange={(open) => { if (!busy) setConfirmOpen(open); }}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-md" showCloseButton={!busy} onEscapeKeyDown={(event) => { if (busy) event.preventDefault(); }} onInteractOutside={(event) => { if (busy) event.preventDefault(); }}>
         <DialogHeader><DialogTitle className="text-lg font-bold">Simpan hasil impor?</DialogTitle><DialogDescription>Tambahkan {includedQuestions.length} soal yang dipertahankan ke kategori <strong className="text-foreground">{preview?.topicName}</strong>. Soal lama tidak ditimpa.</DialogDescription></DialogHeader>
-        <p className="text-xs leading-5 text-muted-foreground">Soal yang dikecualikan tidak akan disimpan. Pastikan prompt, lima pilihan, dan kunci jawaban sudah benar.</p>
+        <p className="text-xs leading-5 text-muted-foreground">Soal yang dikeluarkan tidak akan disimpan. Pastikan prompt, lima pilihan, dan kunci jawaban sudah benar.</p>
         <DialogFooter><Button type="button" variant="outline" disabled={Boolean(busy)} onClick={() => setConfirmOpen(false)}>Batal</Button><Button type="button" disabled={!canSave} onClick={handleSave}>{busy === "save" && <Spinner aria-hidden="true" />}{busy === "save" ? "Menyimpan…" : "Ya, simpan impor"}</Button></DialogFooter>
       </DialogContent>
     </Dialog>
