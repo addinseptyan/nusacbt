@@ -4,7 +4,7 @@ import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowDownToLine, CheckCircle2, CircleAlert, FileText, Info, ListChecks, Plus, Trash2, UploadCloud, X } from "lucide-react";
+import { ArrowDownToLine, CheckCircle2, CircleAlert, FileText, Info, ListChecks, Pencil, Plus, Trash2, UploadCloud, X } from "lucide-react";
 
 import { previewQuestionWord, saveQuestionWord } from "@/app/data-modul/import-soal/actions";
 import { QuestionRichDisplay } from "@/components/question-rich-display";
@@ -43,25 +43,49 @@ function EditablePart({
   disabled: boolean;
   rows: number;
 }) {
+  const [editing, setEditing] = useState(false);
   const unchanged = value === part.text;
-  const hasPreview = Boolean(value.trim() || part.imageUrl || (unchanged && part.rich));
-  return <div className="min-w-0 space-y-2">
-    {hasPreview && <div className="min-w-0 overflow-hidden rounded-lg bg-background px-3 py-2.5 text-sm leading-6 ring-1 ring-border/70">
-      <QuestionRichDisplay document={unchanged ? part.rich : null} fallback={value} />
-      {part.imageUrl && <Image unoptimized loading="lazy" decoding="async" src={part.imageUrl} width={360} height={220} alt={imageLabel} className="mt-2 h-auto max-h-36 w-auto max-w-full rounded-md border border-border object-contain" />}
-    </div>}
-    <label className="sr-only" htmlFor={part.id}>{label}</label>
-    <Textarea
-      id={part.id}
-      value={value}
-      onChange={(event) => onChange(event.currentTarget.value)}
-      disabled={disabled}
-      rows={rows}
-      maxLength={label === "Isi soal" ? 5000 : 2000}
-      className="min-h-11 w-full min-w-0 resize-y rounded-lg bg-background text-sm leading-6"
-      placeholder={label === "Isi soal" ? "Tulis isi soal…" : "Tulis isi pilihan…"}
-      aria-label={label}
-    />
+  const isPrompt = label === "Isi soal";
+  const image = part.imageUrl
+    ? <Image unoptimized loading="lazy" decoding="async" src={part.imageUrl} width={360} height={220} alt={imageLabel} className="mt-2 h-auto max-h-36 w-auto max-w-full rounded-md border border-border object-contain" />
+    : null;
+
+  if (editing && !disabled) {
+    return <div className="min-w-0 space-y-2">
+      <Textarea
+        id={part.id}
+        autoFocus
+        value={value}
+        onChange={(event) => onChange(event.currentTarget.value)}
+        onBlur={() => setEditing(false)}
+        onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.blur(); }}
+        disabled={disabled}
+        rows={rows}
+        maxLength={isPrompt ? 5000 : 2000}
+        className="min-h-11 w-full min-w-0 resize-y rounded-lg bg-background text-sm leading-6"
+        placeholder={isPrompt ? "Tulis isi soal…" : "Tulis isi pilihan…"}
+        aria-label={label}
+      />
+      {image}
+    </div>;
+  }
+
+  const empty = !value.trim() && !part.imageUrl;
+  return <div
+    role="button"
+    tabIndex={disabled ? -1 : 0}
+    aria-disabled={disabled}
+    aria-label={`Edit ${label}`}
+    onClick={() => { if (!disabled) setEditing(true); }}
+    onKeyDown={(event) => { if (!disabled && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setEditing(true); } }}
+    className={disabled
+      ? "min-w-0 overflow-hidden rounded-lg bg-muted/30 px-3 py-2.5 text-sm leading-6 text-muted-foreground ring-1 ring-border/70"
+      : "min-w-0 cursor-text overflow-hidden rounded-lg bg-background px-3 py-2.5 text-sm leading-6 ring-1 ring-border/70 hover:ring-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"}
+  >
+    {empty
+      ? <p className="text-xs italic text-rose-700 dark:text-rose-300">{isPrompt ? "Klik untuk mengisi isi soal." : "Klik untuk mengisi pilihan."}</p>
+      : <QuestionRichDisplay document={unchanged ? part.rich : null} fallback={value} />}
+    {image}
   </div>;
 }
 
@@ -80,6 +104,10 @@ function validationMessages(question: QuestionImportQuestion): string[] {
   return messages;
 }
 
+function questionSignature(question: QuestionImportQuestion): string {
+  return JSON.stringify([question.prompt.text, question.options.map((option) => option.text), question.correctIndex]);
+}
+
 function AnswerPart({ part, value, index, correct, questionNumber, disabled, onTextChange, onKeyChange, onRemove }: {
   part: QuestionImportPart;
   value: string;
@@ -93,7 +121,17 @@ function AnswerPart({ part, value, index, correct, questionNumber, disabled, onT
 }) {
   const letter = choiceLabel(index);
   return <div className={correct ? "flex min-w-0 items-start gap-2.5 rounded-xl border border-emerald-300 bg-emerald-50/60 p-2.5 dark:border-emerald-800 dark:bg-emerald-950/25" : "flex min-w-0 items-start gap-2.5 rounded-xl border border-border bg-card p-2.5"}>
-    <span className={correct ? "mt-1 flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-xs font-extrabold text-white dark:bg-emerald-400 dark:text-emerald-950" : "mt-1 flex size-7 shrink-0 items-center justify-center rounded-lg bg-muted text-xs font-extrabold text-foreground"}>{letter}</span>
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onKeyChange}
+      aria-pressed={correct}
+      aria-label={`Jadikan pilihan ${letter} kunci jawaban soal ${questionNumber}`}
+      title={correct ? "Kunci jawaban (klik untuk membatalkan)" : "Klik untuk menjadikan kunci jawaban"}
+      className={correct
+        ? "mt-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-emerald-700 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300"
+        : "mt-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted text-xs font-extrabold text-foreground hover:border-emerald-400 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"}
+    >{letter}</button>
     <div className="min-w-0 flex-1">
       <EditablePart
         part={part}
@@ -106,19 +144,7 @@ function AnswerPart({ part, value, index, correct, questionNumber, disabled, onT
       />
     </div>
     <div className="flex shrink-0 flex-col items-end gap-1">
-      <label className={correct ? "flex cursor-pointer items-center gap-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-200" : "flex cursor-pointer items-center gap-1.5 text-xs text-muted-foreground"} htmlFor={`question-${questionNumber}-key-${part.id}`}>
-        <input
-          id={`question-${questionNumber}-key-${part.id}`}
-          type="radio"
-          name={`question-${questionNumber}-correct`}
-          checked={correct}
-          onChange={onKeyChange}
-          disabled={disabled}
-          aria-label={`Jadikan pilihan ${letter} kunci jawaban soal ${questionNumber}`}
-          className="size-4 accent-emerald-700"
-        />
-        <span>{correct ? "✓ Kunci Jawaban" : "Jadikan kunci"}</span>
-      </label>
+      {correct && <span className="whitespace-nowrap pt-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-200">✓ Kunci Jawaban</span>}
       <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={onRemove} aria-label={`Hapus pilihan ${letter} soal ${questionNumber}`} title="Hapus pilihan">
         <X className="size-3.5" />
       </Button>
@@ -126,9 +152,10 @@ function AnswerPart({ part, value, index, correct, questionNumber, disabled, onT
   </div>;
 }
 
-function QuestionCard({ question, busy, onChange, onAddOption, onRemoveOption, onToggleIncluded, onSetReviewed }: {
+function QuestionCard({ question, busy, edited, onChange, onAddOption, onRemoveOption, onToggleIncluded, onSetReviewed }: {
   question: QuestionImportQuestion;
   busy: boolean;
+  edited: boolean;
   onChange: (update: (question: QuestionImportQuestion) => QuestionImportQuestion) => void;
   onAddOption: () => void;
   onRemoveOption: (index: number) => void;
@@ -153,6 +180,7 @@ function QuestionCard({ question, busy, onChange, onAddOption, onRemoveOption, o
       <div className="flex min-w-0 flex-wrap items-center gap-2">
         <h3 className="rounded-lg bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">Soal ke-{question.number}</h3>
         <span className="rounded-lg border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">Pilihan Ganda</span>
+        {edited && <Badge className="rounded-full bg-amber-500 text-white hover:bg-amber-500 dark:bg-amber-400 dark:text-amber-950"><Pencil className="size-3" /> Edited</Badge>}
         {status}
       </div>
       <Button type="button" variant="ghost" size={question.included ? "icon-sm" : "sm"} disabled={busy} onClick={onToggleIncluded} aria-label={question.included ? `Keluarkan soal ${question.number}` : `Sertakan soal ${question.number}`} title={question.included ? "Keluarkan dari import" : "Sertakan kembali"} className={question.included ? "text-muted-foreground" : "h-8 rounded-lg px-2.5 text-xs font-semibold text-primary"}>
@@ -194,7 +222,7 @@ function QuestionCard({ question, busy, onChange, onAddOption, onRemoveOption, o
           questionNumber={question.number}
           disabled={busy || !question.included}
           onTextChange={(value) => onChange((current) => ({ ...current, options: current.options.map((part) => part.id === option.id ? { ...part, text: value } : part) }))}
-          onKeyChange={() => onChange((current) => ({ ...current, correctIndex: index }))}
+          onKeyChange={() => onChange((current) => ({ ...current, correctIndex: current.correctIndex === index ? null : index }))}
           onRemove={() => onRemoveOption(index)}
         />)}
         {question.included && question.options.length < 5 && <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onAddOption} className="h-8 rounded-lg"><Plus className="size-3.5" /> Tambah pilihan</Button>}
@@ -240,6 +268,7 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
   const [busy, setBusy] = useState<"preview" | "save" | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const optionIdRef = useRef(0);
+  const [baseline, setBaseline] = useState<Record<number, string>>({});
 
   const topicOptions = useMemo<ComboboxOption[]>(
     () => topics.map((topic) => ({ value: topic.id, label: topic.name, tags: topic.tags ?? [], badge: `${topic.questionCount ?? 0} soal` })),
@@ -254,6 +283,7 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
 
   function clearResult() {
     setPreview(null);
+    setBaseline({});
     setCompleted(null);
     setError("");
   }
@@ -296,6 +326,7 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
       const result = await previewQuestionWord(makeForm());
       if (!result.ok) return setError(result.error);
       setPreview(result.preview);
+      setBaseline(Object.fromEntries(result.preview.questions.map((question) => [question.number, questionSignature(question)])));
       window.requestAnimationFrame(() => document.getElementById("pratinjau-soal")?.scrollIntoView({ behavior: "smooth", block: "start" }));
     } catch { setError("Pratinjau belum dapat dibuat. Periksa sesi dan koneksi, lalu coba lagi."); }
     finally { setBusy(null); }
@@ -320,6 +351,7 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
     } finally { setBusy(null); }
   }
 
+  const isEdited = (question: QuestionImportQuestion) => question.included && baseline[question.number] !== undefined && questionSignature(question) !== baseline[question.number];
   const importLabel = canSave ? `Import ${includedQuestions.length} Soal Valid` : "Import";
   const hint = !preview
     ? ""
@@ -363,10 +395,6 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
           </div>
           <p className="mt-1 break-words text-xs leading-5 text-muted-foreground">Semua draf ditampilkan. Periksa soal, pilihan jawaban, dan kunci jawaban sebelum menyimpan ke Bank Soal. Kategori <strong>{preview.topicName}</strong>.</p>
         </div>
-        <div className="flex shrink-0 items-center gap-2">
-          <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={clearResult} className="h-9 rounded-xl font-semibold">Batal</Button>
-          <Button type="button" disabled={!canSave} onClick={() => setConfirmOpen(true)} className="h-9 rounded-xl font-semibold">{importLabel}</Button>
-        </div>
       </div>
       <div className="flex min-w-0 flex-wrap gap-2 px-4 pt-4 sm:px-5" aria-live="polite">
         <SummaryChip tone="info">Total {totalQuestions} Soal Terdeteksi</SummaryChip>
@@ -374,13 +402,13 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
         <SummaryChip tone="bad">{needsReviewCount} Perlu Perhatian</SummaryChip>
         {excludedCount > 0 && <SummaryChip tone="muted">{excludedCount} Dikecualikan</SummaryChip>}
       </div>
-      {hint && <p className="px-4 pt-2 text-xs text-muted-foreground sm:px-5">{hint}</p>}
 
       <ol aria-label="Pratinjau impor soal" className="min-w-0 space-y-3 p-4 sm:p-5">
         {preview.questions.map((question) => <QuestionCard
           key={question.number}
           question={question}
           busy={Boolean(busy)}
+          edited={isEdited(question)}
           onChange={(update) => updateQuestion(question.number, update)}
           onAddOption={() => addOption(question.number)}
           onRemoveOption={(index) => removeOption(question.number, index)}
@@ -388,6 +416,13 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
           onSetReviewed={(reviewed) => setReviewed(question.number, reviewed)}
         />)}
       </ol>
+      <div className="sticky bottom-0 z-10 flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-card/95 px-4 py-3 shadow-[0_-6px_18px_rgba(15,23,42,0.08)] backdrop-blur sm:px-5">
+        <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground" aria-live="polite">{hint}</p>
+        <div className="flex shrink-0 items-center gap-2">
+          <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={clearResult} className="h-9 rounded-xl font-semibold">Batal</Button>
+          <Button type="button" disabled={!canSave} onClick={() => setConfirmOpen(true)} className="h-9 rounded-xl font-semibold">{importLabel}</Button>
+        </div>
+      </div>
     </section>}
 
     <Dialog open={confirmOpen} onOpenChange={(open) => { if (!busy) setConfirmOpen(open); }}>
