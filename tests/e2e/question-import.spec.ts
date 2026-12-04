@@ -139,9 +139,13 @@ test("draf dengan satu jawaban hilang tetap tampil, dapat diedit, lalu diimpor s
     await expect(first.getByText(/Pilihan E harus diisi/)).toBeVisible();
     await expect(page.getByRole("button", { name: /^Import/ })).toBeDisabled();
 
+    await first.getByRole("button", { name: "Edit Isi soal", exact: true }).click();
     await first.getByLabel("Isi soal", { exact: true }).fill("Prompt yang diedit sebelum impor");
+    await first.getByRole("button", { name: "Edit Pilihan E", exact: true }).click();
     await first.getByLabel("Pilihan E", { exact: true }).fill("Pilihan E yang ditambahkan saat tinjauan");
-    await first.getByRole("radio", { name: "Jadikan pilihan A kunci jawaban soal 1" }).check();
+    await first.getByLabel("Pilihan E", { exact: true }).blur();
+    await expect(first.getByText("Edited", { exact: true })).toBeVisible();
+    await first.getByRole("button", { name: "Jadikan pilihan A kunci jawaban soal 1", exact: true }).click();
     await expect(first.getByText("Siap Import", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: /^Import/ })).toBeEnabled();
 
@@ -439,3 +443,58 @@ test("impor Word dengan media gambar STORED ber-Data Descriptor dan crc32=0 berh
   }
 });
 
+
+test("pratinjau menampilkan teks sekali, badge Edited mengikuti perubahan, dan Import tetap terlihat", async ({ page }) => {
+  test.setTimeout(90_000);
+  const tag = suffix(); const name = `Pratinjau Edited ${tag}`;
+  const client = testDatabase(); await client.connect(); const topics: string[] = [];
+  try {
+    topics.push(await createTopic(client, name));
+    await loginAsAdmin(page);
+    await page.goto(destination);
+    await selectComboboxOption(page, "Topik / mata pelajaran", name);
+    await page.getByLabel("File Word").setInputFiles(fixture);
+    await page.getByRole("button", { name: "Periksa pratinjau" }).click();
+    await expect(page.getByRole("heading", { name: "Pratinjau soal" })).toBeVisible();
+
+    const questions = page.locator('ol[aria-label="Pratinjau impor soal"] > li');
+    await expect(questions).toHaveCount(4);
+    // Mode tampil: tidak ada textarea, dan belum ada badge Edited
+    await expect(page.locator('ol[aria-label="Pratinjau impor soal"] textarea')).toHaveCount(0);
+    await expect(page.getByText("Edited", { exact: true })).toHaveCount(0);
+
+    const first = questions.first();
+    const promptView = first.getByRole("button", { name: "Edit Isi soal", exact: true });
+    const original = (await promptView.innerText()).trim();
+    expect(original.length).toBeGreaterThan(0);
+
+    // Klik untuk edit: teks berubah -> badge Edited hanya pada soal itu
+    await promptView.click();
+    const textarea = first.getByLabel("Isi soal", { exact: true });
+    await textarea.fill(`${original} (ubah)`);
+    await expect(first.getByText("Edited", { exact: true })).toBeVisible();
+    await expect(questions.nth(1).getByText("Edited", { exact: true })).toHaveCount(0);
+
+    // Dikembalikan ke isi awal -> badge hilang
+    await textarea.fill(original);
+    await textarea.blur();
+    await expect(first.getByText("Edited", { exact: true })).toHaveCount(0);
+
+    // Ganti kunci jawaban -> badge muncul
+    const letterB = first.getByRole("button", { name: "Jadikan pilihan B kunci jawaban soal 1", exact: true });
+    const letterA = first.getByRole("button", { name: "Jadikan pilihan A kunci jawaban soal 1", exact: true });
+    await letterB.click();
+    await expect(letterB).toHaveAttribute("aria-pressed", "true");
+    await expect(letterA).toHaveAttribute("aria-pressed", "false");
+    await expect(first.getByText("Edited", { exact: true })).toBeVisible();
+    // Klik huruf yang sama membatalkan kunci
+    await letterB.click();
+    await expect(letterB).toHaveAttribute("aria-pressed", "false");
+    await expect(first.getByText("✓ Kunci Jawaban")).toHaveCount(0);
+    await expect(first.locator('input[type="radio"]')).toHaveCount(0);
+
+    // Tombol Import tetap terlihat saat scroll ke soal terakhir
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
+    await expect(page.getByRole("button", { name: /^Import/ })).toBeInViewport();
+  } finally { await cleanupTopics(client, topics); await client.end(); }
+});
