@@ -6,7 +6,7 @@ export type ExamTestRunSummary = {
   makeup: ExamTestRunStatusSummary;
   remedial: ExamTestRunStatusSummary;
 };
-export type ExamTestSubjectSummary = { name: string; count: number };
+export type ExamTestSubjectSummary = { topicId: string; name: string; tags: string[]; count: number };
 export type ExamTest = {
   id: string;
   revision: string;

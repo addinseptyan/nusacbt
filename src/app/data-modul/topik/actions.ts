@@ -36,6 +36,8 @@ async function applyMutation(mutation: Mutation): Promise<TopicActionResult> {
     const admin = await lockActiveAdminSession(client);
     if (!admin) throw new TopicProblem("Sesi admin sudah berakhir. Masuk kembali sebelum melanjutkan.");
     if (!adminHasPermission(admin, "topics.manage")) throw new TopicProblem(PERMISSION_DENIED_MESSAGE);
+    // Satu antrean untuk semua perubahan registri tag (simpan mapel, ubah nama, hapus tag).
+    await client.query("SELECT pg_advisory_xact_lock(hashtext('topic_tags_registry'))");
     if (mutation.kind === "create") {
       await client.query(
         "INSERT INTO question_topics(name, tags, tags_signature) VALUES ($1, $2::text[], $3)",
@@ -51,6 +53,13 @@ async function applyMutation(mutation: Mutation): Promise<TopicActionResult> {
         )
         : await client.query("DELETE FROM question_topics WHERE id = $1::bigint AND xmin::text = $2 RETURNING id", [mutation.id, mutation.revision]);
       if (!result.rowCount) throw new TopicProblem("Data sudah berubah atau sudah dihapus. Muat ulang daftar sebelum mencoba lagi.", true);
+    }
+    // Tag yang dipakai disimpan ke registri agar tetap tersedia walau nanti tidak dipakai lagi.
+    if (mutation.kind !== "delete") {
+      await client.query(
+        "INSERT INTO topic_tags (name) SELECT t FROM unnest($1::text[]) AS t ON CONFLICT (lower(name)) DO NOTHING",
+        [mutation.tags],
+      );
     }
     const active = await lockActiveAdminSession(client);
     if (!active || active.id !== admin.id) throw new TopicProblem("Sesi admin sudah berakhir. Masuk kembali sebelum melanjutkan.");

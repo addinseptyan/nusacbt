@@ -63,3 +63,37 @@ test("kartu tes dan modal menampilkan mata pelajaran soal beserta jumlahnya", as
     await client.end();
   }
 });
+
+test("mapel dengan nama sama tetap terpisah berdasarkan tag di kartu dan modal", async ({ page }) => {
+  test.setTimeout(90_000);
+  const client = testDatabase(); await client.connect(); const tag = suffix(); let periodId: string | undefined; const topics: string[] = [];
+  const nameAgama = `Agama Kelas ${tag}`, tagX = `Kelas X ${tag}`, tagXI = `Kelas XI ${tag}`;
+  try {
+    periodId = await createPeriod(client, tag);
+    const sig = (t: string) => t.toLowerCase();
+    topics.push((await client.query<{ id: string }>("INSERT INTO question_topics(name, tags, tags_signature) VALUES($1, $2::text[], $3) RETURNING id::text AS id", [nameAgama, [tagX], sig(tagX)])).rows[0].id);
+    topics.push((await client.query<{ id: string }>("INSERT INTO question_topics(name, tags, tags_signature) VALUES($1, $2::text[], $3) RETURNING id::text AS id", [nameAgama, [tagXI], sig(tagXI)])).rows[0].id);
+    const a1 = await createQuestion(client, topics[0], `A satu ${tag}`);
+    const a2 = await createQuestion(client, topics[0], `A dua ${tag}`);
+    const b1 = await createQuestion(client, topics[1], `B satu ${tag}`);
+    const testId = await createDraft(client, periodId, `Tes Agama ${tag}`, [a1.id, b1.id, a2.id]);
+
+    await loginAsAdmin(page);
+    await page.getByRole("button", { name: "Data Tes", exact: true }).click();
+    await page.getByRole("link", { name: "Daftar Tes", exact: true }).click();
+    await expect(page).toHaveURL(/\/data-tes\/daftar$/);
+
+    const chips = row(page, testId).getByLabel(/^Mata pelajaran tes \d+$/);
+    // Dua kartu terpisah, diurutkan dari jumlah soal terbanyak.
+    await expect(chips).toContainText(`${nameAgama} ${tagX} · 2 soal`);
+    await expect(chips).toContainText(`${nameAgama} ${tagXI} · 1 soal`);
+
+    await row(page, testId).getByRole("button", { name: `Ubah tes ${testId}` }).click();
+    const form = page.getByRole("dialog", { name: "Ubah rancangan tes", exact: true });
+    await expect(form.getByLabel("Mata pelajaran soal terpilih")).toContainText(`${nameAgama} ${tagX} · 2 soal`);
+    await expect(form.getByLabel("Mata pelajaran soal terpilih")).toContainText(`${nameAgama} ${tagXI} · 1 soal`);
+  } finally {
+    await cleanup(client, periodId, topics);
+    await client.end();
+  }
+});

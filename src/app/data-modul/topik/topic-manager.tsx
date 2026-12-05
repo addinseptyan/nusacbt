@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
+import { useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpenCheck, BookOpenText, ChevronLeft, ChevronRight, Info, Pencil, Plus, Search, Tag, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
@@ -53,6 +53,7 @@ function TopicEditor({
   const [error, setError] = useState<TopicError>(null);
   const [pending, startTransition] = useTransition();
   const [tags, setTags] = useState<string[]>(() => topic?.tags ?? []);
+  const [tagSearch, setTagSearch] = useState("");
   const [tagDraft, setTagDraft] = useState("");
 
   function handleOpenChange(next: boolean) {
@@ -116,9 +117,11 @@ function TopicEditor({
     });
   }
 
+  const tagSearchKey = tagSearch.trim().toLowerCase();
   const unusedSuggestions = allExistingTags.filter(
-    (suggestion) => !tags.some((existing) => existing.toLowerCase() === suggestion.toLowerCase()),
-  ).slice(0, 8);
+    (suggestion) => !tags.some((existing) => existing.toLowerCase() === suggestion.toLowerCase())
+      && (!tagSearchKey || suggestion.toLowerCase().includes(tagSearchKey)),
+  );
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -184,8 +187,11 @@ function TopicEditor({
             )}
             {unusedSuggestions.length > 0 && (
               <div className="space-y-1 pt-1">
-                <p className="text-[11px] text-muted-foreground">Klik tag yang sudah ada untuk memakai ulang:</p>
-                <div className="flex flex-wrap gap-1.5">
+                <p className="text-[11px] text-muted-foreground">Klik tag yang sudah ada untuk memakai ulang ({allExistingTags.length} tag tersedia):</p>
+                {allExistingTags.length > 8 && (
+                  <Input aria-label="Cari tag yang sudah ada" value={tagSearch} onChange={(event) => setTagSearch(event.target.value)} placeholder="Cari tag" className="h-8 text-xs" />
+                )}
+                <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pr-1">
                   {unusedSuggestions.map((suggestion) => (
                     <button
                       key={suggestion}
@@ -300,10 +306,12 @@ function DeleteTopicDialog({
 
 export function TopicManager({
   topics,
+  tagNames,
   canManageTopics = true,
   canManageQuestions = true,
 }: {
   topics: QuestionTopic[];
+  tagNames: string[];
   canManageTopics?: boolean;
   canManageQuestions?: boolean;
 }) {
@@ -316,16 +324,8 @@ export function TopicManager({
   const [deleting, setDeleting] = useState<QuestionTopic | null>(null);
   const [cascadeTarget, setCascadeTarget] = useState<QuestionTopic | null>(null);
 
-  const allTags = useMemo(() => {
-    const map = new Map<string, string>();
-    for (const topic of topics) {
-      for (const tag of topic.tags ?? []) {
-        const key = tag.toLowerCase();
-        if (!map.has(key)) map.set(key, tag);
-      }
-    }
-    return Array.from(map.values()).sort((a, b) => a.localeCompare(b, "id"));
-  }, [topics]);
+  // Semua tag dari registri (termasuk yang belum dipakai), diurutkan dan sudah tanpa duplikat huruf besar-kecil.
+  const allTags = tagNames;
 
   const normalizedTag = tagFilter.trim().toLowerCase();
   const filtered = topics.filter((topic) => {
