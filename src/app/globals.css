@@ -282,6 +282,8 @@
 .question-rich-content .selectedCell { background: color-mix(in oklab, var(--primary), transparent 88%); }
 .question-editor-area { min-height: 5rem; padding: 0.65rem 0.75rem; outline: none; }
 .question-editor-area[contenteditable="false"] { opacity: .65; }
+/* Preview impor: area edit memakai jarak yang sama dengan tampilan saat tidak diedit. */
+.import-rich-edit .question-editor-area { min-height: 0; padding: 0.625rem 0.75rem; }
 .question-formula { display: inline-block; vertical-align: middle; padding-inline: .1em; }
 /* Keep fraction numerators readable, closer to Word's full-size Equation layout. */
 .question-formula math { font-family: "Cambria Math", "Nusa Math", "Noto Naskh Arabic", serif; font-size: 1.1em; math-style: normal; }

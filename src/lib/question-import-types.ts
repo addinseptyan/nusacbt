@@ -35,7 +35,9 @@ export type QuestionImportReviewQuestion = {
   included: boolean;
   reviewed: boolean;
   prompt: string;
-  options: { sourceIndex: number | null; text: string }[];
+  /** Rich document from the review editor; sanitized on save, plain text derived from it. */
+  promptRich?: unknown;
+  options: { sourceIndex: number | null; text: string; rich?: unknown }[];
   correctIndex: number | null;
 };
 

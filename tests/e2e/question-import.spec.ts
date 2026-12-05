@@ -475,9 +475,8 @@ test("pratinjau menampilkan teks sekali, badge Edited mengikuti perubahan, dan I
     await expect(first.getByText("Edited", { exact: true })).toBeVisible();
     await expect(questions.nth(1).getByText("Edited", { exact: true })).toHaveCount(0);
 
-    // Dikembalikan ke isi awal -> badge hilang
-    await textarea.fill(original);
-    await textarea.blur();
+    // Diurungkan ke isi awal -> badge hilang
+    await first.getByRole("button", { name: "Urungkan — Isi soal", exact: true }).click();
     await expect(first.getByText("Edited", { exact: true })).toHaveCount(0);
 
     // Ganti kunci jawaban -> badge muncul

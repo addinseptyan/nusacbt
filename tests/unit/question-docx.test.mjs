@@ -383,3 +383,50 @@ test("entri gambar STORED dengan flag Data Descriptor (0x0808) dan crc32=0 di Ce
   );
   await assert.rejects(readQuestionDocx(localHeaderFallbackBad), /rusak/);
 });
+
+test("penanda daftar yang diketik manual tidak digandakan dan paragraf kosong bernomor di akhir dibuang", async () => {
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml,
+      wordParagraph("- Stay Hydrated: Drink water.", { numId: 93 }) +
+      wordParagraph("1. Blend all ingredients.", { numId: 94 }) +
+      wordParagraph("", { numId: 94 }),
+    ));
+    const numbering = strFromU8(entries["word/numbering.xml"]);
+    const definitions = '<w:abstractNum w:abstractNumId="93"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="94"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="93"><w:abstractNumId w:val="93"/></w:num><w:num w:numId="94"><w:abstractNumId w:val="94"/></w:num>';
+    entries["word/numbering.xml"] = strToU8(numbering.replace("</w:numbering>", `${definitions}</w:numbering>`));
+  });
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  assert.deepEqual(prompt.rich.content.map((block) => block.type), ["paragraph", "bulletList", "orderedList"]);
+  const [bullets, ordered] = prompt.rich.content.slice(1);
+  assert.equal(bullets.content.length, 1);
+  assert.equal(bullets.content[0].content[0].content[0].text, "Stay Hydrated: Drink water.");
+  assert.equal(ordered.content.length, 1);
+  assert.equal(ordered.content[0].content[0].content[0].text, "Blend all ingredients.");
+  assert.doesNotMatch(prompt.text, /- Stay|1\. Blend/);
+});
+
+test("paragraf daftar kosong di tengah atau sebelum paragraf biasa tidak menjadi butir kosong", async () => {
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml,
+      wordParagraph("Stay Hydrated: Drink water.", { numId: 93 }) +
+      wordParagraph("", { numId: 93 }) +
+      wordParagraph("Which habit supports memory?") +
+      wordParagraph("Wash the spinach.", { numId: 94 }) +
+      wordParagraph("", { numId: 94 }) +
+      wordParagraph("What is the correct order?"),
+    ));
+    const numbering = strFromU8(entries["word/numbering.xml"]);
+    const definitions = '<w:abstractNum w:abstractNumId="93"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="bullet"/><w:lvlText w:val="•"/></w:lvl></w:abstractNum><w:abstractNum w:abstractNumId="94"><w:lvl w:ilvl="0"><w:start w:val="1"/><w:numFmt w:val="decimal"/><w:lvlText w:val="%1."/></w:lvl></w:abstractNum><w:num w:numId="93"><w:abstractNumId w:val="93"/></w:num><w:num w:numId="94"><w:abstractNumId w:val="94"/></w:num>';
+    entries["word/numbering.xml"] = strToU8(numbering.replace("</w:numbering>", `${definitions}</w:numbering>`));
+  });
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  assert.deepEqual(prompt.rich.content.map((block) => block.type), ["paragraph", "bulletList", "paragraph", "orderedList", "paragraph"]);
+  const bullets = prompt.rich.content[1];
+  assert.equal(bullets.content.length, 1, "no empty bullet item");
+  assert.equal(bullets.content[0].content[0].content[0].text, "Stay Hydrated: Drink water.");
+  const ordered = prompt.rich.content[3];
+  assert.equal(ordered.content.length, 1, "no empty numbered item");
+  assert.equal(ordered.content[0].content[0].content[0].text, "Wash the spinach.");
+});

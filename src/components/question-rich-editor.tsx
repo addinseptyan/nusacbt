@@ -10,7 +10,7 @@ import { legacyToRich, richToPlain, sanitizeRichDocument } from "@/lib/question-
 
 const buttonClass = "inline-flex h-8 min-w-8 items-center justify-center rounded-md px-1.5 text-xs font-semibold hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring disabled:pointer-events-none disabled:opacity-35";
 
-export function QuestionRichEditor({ id, label, field, initialDocument, initialText, disabled }: { id: string; label: string; field: string; initialDocument: unknown; initialText: string; disabled: boolean }) {
+export function QuestionRichEditor({ id, label, field, initialDocument, initialText, disabled, onRichChange, autoFocus = false }: { id: string; label: string; field?: string; initialDocument: unknown; initialText: string; disabled: boolean; onRichChange?: (doc: unknown, plain: string) => void; autoFocus?: boolean }) {
   const [warning, setWarning] = useState("");
   const [initial] = useState(() => {
     try { return { doc: initialDocument == null ? legacyToRich(initialText) : sanitizeRichDocument(initialDocument), invalid: false }; }
@@ -23,6 +23,7 @@ export function QuestionRichEditor({ id, label, field, initialDocument, initialT
     shouldRerenderOnTransaction: true,
     extensions: questionEditorExtensions(),
     content: initial.doc,
+    autofocus: autoFocus ? "end" : false,
     editable: !disabled && !initial.invalid,
     editorProps: {
       attributes: { id, "aria-label": label, "aria-multiline": "true", role: "textbox", class: "question-rich-content question-editor-area" },
@@ -74,6 +75,13 @@ export function QuestionRichEditor({ id, label, field, initialDocument, initialT
       setRichValue(JSON.stringify(doc));
       try { setPlainValue(richToPlain(sanitizeRichDocument(doc))); }
       catch { setPlainValue(""); }
+      if (onRichChange) {
+        try {
+          const clean = sanitizeRichDocument(doc);
+          // Always report the current document, including undo back to the original; the parent decides whether it counts as edited.
+          onRichChange(clean, richToPlain(clean));
+        } catch { /* invalid content stays local until fixed */ }
+      }
     },
   });
   useEffect(() => { editor?.setEditable(!disabled && !initial.invalid, false); }, [disabled, editor, initial.invalid]);
@@ -83,8 +91,8 @@ export function QuestionRichEditor({ id, label, field, initialDocument, initialT
   }
 
   return <div className="min-w-0 rounded-xl border border-input bg-background focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/30">
-    <input type="hidden" name={field} value={plainValue} readOnly />
-    <input type="hidden" name={`${field}_rich`} value={richValue} readOnly />
+    {field && <input type="hidden" name={field} value={plainValue} readOnly />}
+    {field && <input type="hidden" name={`${field}_rich`} value={richValue} readOnly />}
     <div role="toolbar" aria-label={`Pemformatan ${label}`} className="flex flex-wrap items-center gap-0.5 border-b border-border p-1.5">
       {control("Tebal", <Bold size={15} />, () => { editor?.chain().focus().toggleBold().run(); }, editor?.isActive("bold"))}
       {control("Miring", <Italic size={15} />, () => { editor?.chain().focus().toggleItalic().run(); }, editor?.isActive("italic"))}

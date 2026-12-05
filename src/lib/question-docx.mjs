@@ -349,6 +349,7 @@ function drawingReference(node, images, inTable) {
 
 function parseParagraph(paragraph, images, inTable, resolveList) {
   const content = [];
+  const imagesBefore = images.length;
   const addText = (text, marks) => {
     if (!text) return;
     if (!text.isWellFormed() || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/.test(text)) fail("Teks Word mengandung karakter kontrol yang tidak didukung.");
@@ -387,10 +388,24 @@ function parseParagraph(paragraph, images, inTable, resolveList) {
   };
   for (const item of paragraph.children) if (typeof item !== "string") parseInline(item);
   const paragraphInfo = paragraphAttrs(paragraph, resolveList);
+  // Word already draws the list marker; a marker typed at the start of the text would show twice.
+  if (paragraphInfo.list) stripTypedListMarker(content);
   return {
     node: { type: "paragraph", attrs: paragraphInfo.attrs, ...(content.length ? { content } : {}) },
     list: paragraphInfo.list,
+    empty: content.length === 0 && images.length === imagesBefore,
   };
+}
+
+const TYPED_LIST_MARKER = /^\s*(?:[-–•*]|\d{1,3}[.)])\s+/;
+function stripTypedListMarker(content) {
+  while (content.length && content[0].type === "text") {
+    const match = TYPED_LIST_MARKER.exec(content[0].text);
+    if (!match) return;
+    content[0].text = content[0].text.slice(match[0].length);
+    if (content[0].text) return;
+    content.shift();
+  }
 }
 
 function listNode(type, start) {
@@ -466,7 +481,8 @@ function parseBlockSequence(parts, images, inTable, resolveList) {
       entries.push({ node: parseInnerTable(part, images, resolveList), list: null });
     } else fail("Isi sel Word mengandung elemen yang belum didukung.");
   }
-  return groupWordLists(entries);
+  // A list paragraph with no text or image is a Word artifact (Enter pressed on an empty item); drop it wherever it sits.
+  return groupWordLists(entries.filter((entry) => !(entry.list && entry.empty)));
 }
 
 function parseInnerTable(table, images, resolveList) {

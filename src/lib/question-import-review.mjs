@@ -1,4 +1,4 @@
-import { legacyToRich } from "./question-rich.mjs";
+import { legacyToRich, richToPlain, sanitizeRichDocument } from "./question-rich.mjs";
 import { validateQuestionContent, validateQuestionDraft } from "./question-validation.mjs";
 
 const LETTERS = "ABCDE";
@@ -19,8 +19,24 @@ function hasOnlyKeys(value, keys) {
 }
 
 /**
- * Validate the client-edited, plain-text review against the DOCX parsed again
- * on save. Rich content and images are always selected from that trusted parse.
+ * A rich document sent by the review editor is sanitized with the same rules as
+ * saved questions. Its plain text is derived here, never trusted from the client.
+ * @returns {{doc: any, text: string} | null | false} null when absent, false when invalid
+ */
+function trustedRich(raw) {
+  if (raw === undefined || raw === null) return null;
+  try {
+    const doc = sanitizeRichDocument(raw);
+    return { doc, text: richToPlain(doc) };
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Validate the client-edited review against the DOCX parsed again on save.
+ * Images always come from that trusted parse. Rich documents come from the
+ * review editor and are sanitized; when absent, plain text falls back to legacy.
  * @param {unknown} raw JSON string from the server action
  * @param {Array<any>} sourceQuestions tolerant parser results
  * @param {unknown} topicId
@@ -45,21 +61,32 @@ export function buildReviewedQuestionImport(raw, sourceQuestions, topicId) {
   for (const [position, item] of input.entries()) {
     const expectedNumber = position + 1;
     const source = sourceQuestions[position];
-    if (!isObject(item) || !hasOnlyKeys(item, ["number", "included", "reviewed", "prompt", "options", "correctIndex"]) ||
+    if (!isObject(item) || !hasOnlyKeys(item, ["number", "included", "reviewed", "prompt", "promptRich", "options", "correctIndex"]) ||
       item.number !== expectedNumber || typeof item.included !== "boolean" || typeof item.reviewed !== "boolean" ||
-      typeof item.prompt !== "string" || item.prompt.length > 20000 || !item.prompt.isWellFormed() ||
-      !Array.isArray(item.options) || item.options.length > MAX_OPTIONS_IN_DRAFT ||
+      typeof item.prompt !== "string" || !Array.isArray(item.options) || item.options.length > MAX_OPTIONS_IN_DRAFT ||
       !(item.correctIndex === null || (Number.isSafeInteger(item.correctIndex) && item.correctIndex >= 0 && item.correctIndex < MAX_OPTIONS_IN_DRAFT))) {
       return invalid(`Data penyuntingan Soal ke-${expectedNumber} tidak valid. Periksa ulang pratinjau.`);
+    }
+    const promptRich = trustedRich(item.promptRich);
+    if (promptRich === false) return invalid(`Format isi soal ke-${expectedNumber} tidak dapat dibaca. Periksa ulang pratinjau.`);
+    const promptText = promptRich ? promptRich.text : item.prompt;
+    if (promptText.length > 20000 || !promptText.isWellFormed()) {
+      return invalid(`Isi soal ke-${expectedNumber} terlalu panjang atau tidak valid.`);
     }
 
     /** @type {Set<number>} */
     const usedSourceIndexes = new Set();
     const choices = [];
     for (const [choiceIndex, choice] of item.options.entries()) {
-      if (!isObject(choice) || !hasOnlyKeys(choice, ["sourceIndex", "text"]) ||
-        typeof choice.text !== "string" || choice.text.length > 10000 || !choice.text.isWellFormed()) {
+      if (!isObject(choice) || !hasOnlyKeys(choice, ["sourceIndex", "text", "rich"]) ||
+        typeof choice.text !== "string") {
         return invalid(`Pilihan ke-${choiceIndex + 1} pada Soal ke-${expectedNumber} tidak valid.`);
+      }
+      const choiceRich = trustedRich(choice.rich);
+      if (choiceRich === false) return invalid(`Format pilihan ke-${choiceIndex + 1} pada Soal ke-${expectedNumber} tidak dapat dibaca.`);
+      const text = choiceRich ? choiceRich.text : choice.text;
+      if (text.length > 10000 || !text.isWellFormed()) {
+        return invalid(`Pilihan ke-${choiceIndex + 1} pada Soal ke-${expectedNumber} terlalu panjang atau tidak valid.`);
       }
       const sourceIndex = choice.sourceIndex;
       if (!(sourceIndex === null || (Number.isSafeInteger(sourceIndex) && sourceIndex >= 0 && sourceIndex < source.options.length))) {
@@ -69,14 +96,15 @@ export function buildReviewedQuestionImport(raw, sourceQuestions, topicId) {
         if (usedSourceIndexes.has(sourceIndex)) return invalid(`Sumber pilihan ganda pada Soal ke-${expectedNumber} tidak valid.`);
         usedSourceIndexes.add(sourceIndex);
       }
-      choices.push({ sourceIndex, text: choice.text });
+      choices.push({ sourceIndex, text, ...(choiceRich ? { rich: choiceRich.doc } : {}) });
     }
 
     const normalized = {
       number: expectedNumber,
       included: item.included,
       reviewed: item.reviewed,
-      prompt: item.prompt,
+      prompt: promptText,
+      ...(promptRich ? { promptRich: promptRich.doc } : {}),
       options: choices,
       correctIndex: item.correctIndex,
     };
@@ -94,7 +122,7 @@ export function buildReviewedQuestionImport(raw, sourceQuestions, topicId) {
 
     const draft = validateQuestionDraft({
       topicId,
-      prompt: item.prompt,
+      prompt: promptText,
       options: choices.map((choice) => choice.text),
       correctOption: LETTERS[item.correctIndex],
     });
@@ -106,19 +134,20 @@ export function buildReviewedQuestionImport(raw, sourceQuestions, topicId) {
     const complete = validateQuestionContent(draft.value, imageSlots);
     if (!complete.ok) return invalid(`Soal ke-${expectedNumber}: ${complete.error}`);
 
-    const promptRich = draft.value.prompt === source.prompt.text ? source.prompt.rich : legacyToRich(draft.value.prompt);
+    const resolvedPromptRich = promptRich
+      ? promptRich.doc
+      : draft.value.prompt === source.prompt.text ? source.prompt.rich : legacyToRich(draft.value.prompt);
     const options = choices.map((choice, index) => {
       const sourcePart = choice.sourceIndex === null ? null : source.options[choice.sourceIndex];
       const text = draft.value.options[index];
-      return {
-        text,
-        rich: sourcePart && text === sourcePart.text ? sourcePart.rich : legacyToRich(text),
-        image: sourcePart?.image ?? null,
-      };
+      let rich;
+      if (choice.rich) rich = choice.rich;
+      else rich = sourcePart && text === sourcePart.text ? sourcePart.rich : legacyToRich(text);
+      return { text, rich, image: sourcePart?.image ?? null };
     });
     questions.push({
       number: expectedNumber,
-      prompt: { text: draft.value.prompt, rich: promptRich, image: promptImage },
+      prompt: { text: draft.value.prompt, rich: resolvedPromptRich, image: promptImage },
       options,
       correctOption: LETTERS[item.correctIndex],
     });
