@@ -13,14 +13,14 @@ type AttemptRow = {
 type OptionContent = { text: string; rich: unknown | null; hasImage: boolean };
 type RawQuestion = {
   position: number; answer: string | null; revision: string; doubtful: boolean; doubtRevision: string; order: string;
-  prompt: string; promptRich: unknown | null; hasPromptImage: boolean; options: Record<string, OptionContent>;
+  prompt: string; promptRich: unknown | null; hasPromptImage: boolean; promptImageIndex: number | null; options: Record<string, OptionContent>;
 };
 export type AttemptView =
   | { state: "finished"; testName: string; testTags: string[]; runLabel: string; reason: "submitted" | "time_expired"; score: string | null }
   | { state: "working"; attemptId: string; testName: string; testTags: string[]; runLabel: string; deadline: string; serverNow: string;
       participant: { name: string; nisn: string; className: string; period: string };
       total: number; position: number; answered: number; navigation: { position: number; answered: boolean; doubtful: boolean }[];
-      question: { prompt: string; promptRich: unknown | null; hasPromptImage: boolean; answer: string | null; revision: string;
+      question: { prompt: string; promptRich: unknown | null; hasPromptImage: boolean; promptImageIndex: number | null; answer: string | null; revision: string;
         doubtful: boolean; doubtRevision: string;
         options: { id: string; label: string; text: string; rich: unknown | null; hasImage: boolean }[] } };
 export type WorkResult = { ok: true; revision?: string; answer?: string | null } | { ok: false; error: string; login?: boolean; closed?: boolean; reload?: boolean; tooEarly?: boolean; windowMinutes?: number };
@@ -133,7 +133,7 @@ export async function loadExamAttempt(attemptId: string, requestedPosition: numb
     const question = (await client.query<RawQuestion>(
       `SELECT aq.position,aq.answer,aq.answer_revision::text AS revision,aq.is_doubtful AS doubtful,
        aq.doubt_revision::text AS "doubtRevision",aq.option_order AS "order",
-       s.prompt_text AS prompt,s.prompt_rich AS "promptRich",s.has_prompt_image AS "hasPromptImage",s.options
+       s.prompt_text AS prompt,s.prompt_rich AS "promptRich",s.has_prompt_image AS "hasPromptImage",s.prompt_image_index AS "promptImageIndex",s.options
        FROM exam_attempt_questions aq JOIN exam_question_snapshots s ON s.id=aq.snapshot_id
        WHERE aq.attempt_id=$1::bigint AND aq.position=$2::integer`, [attempt.id, position],
     )).rows[0];
@@ -153,7 +153,7 @@ export async function loadExamAttempt(attemptId: string, requestedPosition: numb
       deadline: attempt.deadline.toISOString(), serverNow: now.now.toISOString(), total: attempt.questionCount, position,
       participant: { name: participant.studentName, nisn: participant.studentNisn, className: participant.className, period: participant.periodName },
       answered: navigation.filter((item) => item.answered).length, navigation,
-      question: { prompt: question.prompt, promptRich: question.promptRich, hasPromptImage: question.hasPromptImage,
+      question: { prompt: question.prompt, promptRich: question.promptRich, hasPromptImage: question.hasPromptImage, promptImageIndex: question.promptImageIndex,
         answer: question.answer, revision: question.revision, doubtful: question.doubtful, doubtRevision: question.doubtRevision, options } };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});

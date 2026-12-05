@@ -17,7 +17,7 @@ class ImportProblem extends Error {}
 type ParsedQuestion = Awaited<ReturnType<typeof readQuestionDocxDrafts>>[number];
 type Upload = { topicId: string; fileHash: string; questions: ParsedQuestion[] };
 type Topic = { id: string; name: string; tags: string[] };
-type ReadyPart = { text: string; rich: unknown; image: { data: Buffer; mime: string } | null };
+type ReadyPart = { text: string; rich: unknown; image: { data: Buffer; mime: string } | null; imageIndex?: number | null };
 type ReadyQuestion = { number: number; prompt: ReadyPart; options: ReadyPart[]; correctOption: string };
 
 async function readUpload(form: FormData): Promise<Upload> {
@@ -55,6 +55,7 @@ function previewPart(part: ParsedQuestion["prompt"], id: string, sourceIndex: nu
   return {
     id, sourceIndex, text: part.text, rich: part.rich,
     imageUrl: part.image ? `data:${part.image.mime};base64,${part.image.data.toString("base64")}` : null,
+    imageIndex: part.image ? (part.imageIndex ?? null) : null,
   };
 }
 
@@ -98,6 +99,8 @@ async function insertQuestion(client: PoolClient, topicId: string, question: Rea
     columns.push(`${prefixes[index]}_text`, `${prefixes[index]}_rich`, `${prefixes[index]}_image`, `${prefixes[index]}_image_mime`);
     values.push(part.text, part.rich === null ? null : JSON.stringify(part.rich), part.image?.data ?? null, part.image?.mime ?? null);
   }
+  columns.push("prompt_image_index");
+  values.push(question.prompt.image ? (question.prompt.imageIndex ?? null) : null);
   const placeholders = values.map((_, index) => `$${index + 1}`);
   await client.query(`INSERT INTO question_bank (${columns.join(", ")}) VALUES (${placeholders.join(", ")})`, values);
 }

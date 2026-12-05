@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 
 type QuestionRow = {
   id: string; revision: string; topicId: string; topicName: string; topicTags: string[];
-  prompt: string; promptRich: unknown | null; hasPromptImage: boolean;
+  prompt: string; promptRich: unknown | null; hasPromptImage: boolean; promptImageIndex: number | null;
   a: string; b: string; c: string; d: string; e: string;
   richA: unknown | null; richB: unknown | null; richC: unknown | null; richD: unknown | null; richE: unknown | null;
   hasA: boolean; hasB: boolean; hasC: boolean; hasD: boolean; hasE: boolean;
@@ -47,7 +47,7 @@ export default async function QuestionsPage({
       ),
       pool.query<QuestionRow>(
         `SELECT q.id::text AS id, q.xmin::text AS revision, q.topic_id::text AS "topicId", t.name AS "topicName", t.tags AS "topicTags",
-         q.prompt_text AS prompt, q.prompt_rich AS "promptRich", q.prompt_image IS NOT NULL AS "hasPromptImage",
+         q.prompt_text AS prompt, q.prompt_rich AS "promptRich", q.prompt_image IS NOT NULL AS "hasPromptImage", q.prompt_image_index AS "promptImageIndex",
          q.option_a_text AS a, q.option_b_text AS b, q.option_c_text AS c, q.option_d_text AS d, q.option_e_text AS e,
          q.option_a_rich AS "richA", q.option_b_rich AS "richB", q.option_c_rich AS "richC", q.option_d_rich AS "richD", q.option_e_rich AS "richE",
          q.option_a_image IS NOT NULL AS "hasA", q.option_b_image IS NOT NULL AS "hasB", q.option_c_image IS NOT NULL AS "hasC",
@@ -58,7 +58,7 @@ export default async function QuestionsPage({
     topics = topicResult.rows;
     questions = questionResult.rows.map((row) => ({
       id: row.id, revision: row.revision, topicId: row.topicId, topicName: row.topicName, topicTags: row.topicTags ?? [],
-      prompt: row.prompt, promptRich: row.promptRich, hasPromptImage: row.hasPromptImage, correctOption: row.correctOption,
+      prompt: row.prompt, promptRich: row.promptRich, hasPromptImage: row.hasPromptImage, promptImageIndex: row.promptImageIndex, correctOption: row.correctOption,
       options: [
         { letter: "A", text: row.a, rich: row.richA, hasImage: row.hasA }, { letter: "B", text: row.b, rich: row.richB, hasImage: row.hasB },
         { letter: "C", text: row.c, rich: row.richC, hasImage: row.hasC }, { letter: "D", text: row.d, rich: row.richD, hasImage: row.hasD },

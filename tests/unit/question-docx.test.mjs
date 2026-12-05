@@ -430,3 +430,145 @@ test("paragraf daftar kosong di tengah atau sebelum paragraf biasa tidak menjadi
   assert.equal(ordered.content.length, 1, "no empty numbered item");
   assert.equal(ordered.content[0].content[0].content[0].text, "Wash the spinach.");
 });
+
+function textMarks(node, out = []) {
+  if (node.type === "text") out.push({ text: node.text, marks: (node.marks || []).map((mark) => mark.type) });
+  for (const child of node.content || []) textMarks(child, out);
+  return out;
+}
+function marksOfText(prompt, text) {
+  const matches = textMarks(prompt.rich).filter((item) => item.text === text);
+  assert.equal(matches.length, 1, `teks "${text}" muncul tepat sekali di isi soal`);
+  return matches[0].marks;
+}
+
+test("format bold dan italic dari style paragraf dan style karakter Word ikut dibaca", async () => {
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml,
+      '<w:p><w:pPr><w:pStyle w:val="JudulSoal"/></w:pPr><w:r><w:t>Judul tebal dari style</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:rPr><w:rStyle w:val="Miring"/></w:rPr><w:t>Miring dari style karakter</w:t></w:r></w:p>' +
+      '<w:p><w:pPr><w:pStyle w:val="JudulSoal"/></w:pPr><w:r><w:rPr><w:b w:val="0"/></w:rPr><w:t>Tidak tebal karena dinonaktifkan langsung</w:t></w:r></w:p>',
+    ));
+    const styles = strFromU8(entries["word/styles.xml"]);
+    entries["word/styles.xml"] = strToU8(styles.replace("</w:styles>",
+      '<w:style w:type="paragraph" w:styleId="JudulSoal"><w:name w:val="Judul Soal"/><w:rPr><w:b/></w:rPr></w:style>' +
+      '<w:style w:type="character" w:styleId="Miring"><w:name w:val="Miring"/><w:rPr><w:i/></w:rPr></w:style></w:styles>'));
+  });
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  assert.deepEqual(marksOfText(prompt, "Judul tebal dari style"), ["bold"]);
+  assert.deepEqual(marksOfText(prompt, "Miring dari style karakter"), ["italic"]);
+  assert.deepEqual(marksOfText(prompt, "Tidak tebal karena dinonaktifkan langsung"), []);
+});
+
+test("bCs dan iCs hanya berlaku untuk teks kompleks seperti Arab, bukan untuk teks Latin", async () => {
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml,
+      '<w:p><w:r><w:rPr><w:bCs/></w:rPr><w:t>Latin tanpa b</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:rPr><w:bCs/><w:iCs/></w:rPr><w:t>كِتَابٌ جَدِيدٌ</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t>قَلَمٌ طَوِيلٌ</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:rPr><w:b/><w:i/></w:rPr><w:t>Latin tebal miring</w:t></w:r></w:p>',
+    ));
+  });
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  assert.deepEqual(marksOfText(prompt, "Latin tanpa b"), []);
+  assert.deepEqual(marksOfText(prompt, "كِتَابٌ جَدِيدٌ"), ["bold", "italic"]);
+  assert.deepEqual(marksOfText(prompt, "قَلَمٌ طَوِيلٌ"), []);
+  assert.deepEqual(marksOfText(prompt, "Latin tebal miring"), ["bold", "italic"]);
+});
+
+test("run dengan teks Latin dan Arab campuran dipecah dan tiap bagian memakai format yang benar", async () => {
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml,
+      '<w:p><w:r><w:rPr><w:b/><w:bCs/></w:rPr><w:t xml:space="preserve">Soal tebal ورقة بيضاء</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:rPr><w:b/></w:rPr><w:t xml:space="preserve">Teks campur ورقة كبيرة</w:t></w:r></w:p>',
+    ));
+  });
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  assert.deepEqual(marksOfText(prompt, "Soal tebal ورقة بيضاء"), ["bold"]);
+  assert.deepEqual(marksOfText(prompt, "Teks campur "), ["bold"]);
+  assert.deepEqual(marksOfText(prompt, "ورقة كبيرة"), []);
+});
+
+test("bold dari paragraf dan karakter saling meniadakan (toggle), format langsung tetap mutlak", async () => {
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml,
+      '<w:p><w:pPr><w:pStyle w:val="JudulTebal"/></w:pPr><w:r><w:t>Paragraf tebal saja</w:t></w:r></w:p>' +
+      '<w:p><w:pPr><w:pStyle w:val="JudulTebal"/></w:pPr><w:r><w:rPr><w:rStyle w:val="TebalKarakter"/></w:rPr><w:t>Paragraf dan karakter tebal</w:t></w:r></w:p>' +
+      '<w:p><w:pPr><w:pStyle w:val="JudulTebal"/></w:pPr><w:r><w:rPr><w:rStyle w:val="TebalKarakter"/><w:b/></w:rPr><w:t>Langsung tebal</w:t></w:r></w:p>' +
+      '<w:p><w:r><w:rPr><w:rStyle w:val="TebalKarakter"/></w:rPr><w:t>Karakter tebal saja</w:t></w:r></w:p>',
+    ));
+    const styles = strFromU8(entries["word/styles.xml"]);
+    entries["word/styles.xml"] = strToU8(styles.replace("</w:styles>",
+      '<w:style w:type="paragraph" w:styleId="JudulTebal"><w:name w:val="Judul Tebal"/><w:rPr><w:b/></w:rPr></w:style>' +
+      '<w:style w:type="character" w:styleId="TebalKarakter"><w:name w:val="Tebal Karakter"/><w:rPr><w:b/></w:rPr></w:style></w:styles>'));
+  });
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  assert.deepEqual(marksOfText(prompt, "Paragraf tebal saja"), ["bold"]);
+  assert.deepEqual(marksOfText(prompt, "Paragraf dan karakter tebal"), []);
+  assert.deepEqual(marksOfText(prompt, "Langsung tebal"), ["bold"]);
+  assert.deepEqual(marksOfText(prompt, "Karakter tebal saja"), ["bold"]);
+});
+
+test("baris pertama tabel memakai bold dari style tabel saat tblLook menyalakannya, baik dari atribut maupun nilai hex", async () => {
+  const styledTable = (label, look) => `<w:tbl><w:tblPr><w:tblStyle w:val="TabelTebal"/>${look}</w:tblPr>` +
+    `<w:tr><w:tc><w:p><w:r><w:t>Kepala-${label}</w:t></w:r></w:p></w:tc></w:tr>` +
+    `<w:tr><w:tc><w:p><w:r><w:t>Badan-${label}</w:t></w:r></w:p></w:tc></w:tr></w:tbl>`;
+  const tables = styledTable("A", '<w:tblLook w:firstRow="1" w:val="0000"/>') +
+    styledTable("B", '<w:tblLook w:val="0020"/>') +
+    styledTable("C", '<w:tblLook w:firstRow="0" w:val="0020"/>');
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml, tables));
+    const styles = strFromU8(entries["word/styles.xml"]);
+    entries["word/styles.xml"] = strToU8(styles.replace("</w:styles>",
+      '<w:style w:type="table" w:styleId="TabelTebal"><w:name w:val="Tabel Tebal"/><w:tblStylePr w:type="firstRow"><w:rPr><w:b/></w:rPr></w:tblStylePr></w:style></w:styles>'));
+  });
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  assert.deepEqual(marksOfText(prompt, "Kepala-A"), ["bold"]);
+  assert.deepEqual(marksOfText(prompt, "Badan-A"), []);
+  assert.deepEqual(marksOfText(prompt, "Kepala-B"), ["bold"]);
+  assert.deepEqual(marksOfText(prompt, "Kepala-C"), []);
+});
+
+test("karakter netral seperti ZWJ di tengah kata Arab tidak memecah segmen kompleks", async () => {
+  const altered = alterArchive((entries) => {
+    const xml = strFromU8(entries["word/document.xml"]);
+    entries["word/document.xml"] = strToU8(afterFirstPrompt(xml,
+      '<w:p><w:r><w:rPr><w:bCs/><w:iCs/></w:rPr><w:t>كِتَابٌ\u200Dجَدِيدٌ</w:t></w:r></w:p>',
+    ));
+  });
+  const prompt = (await readQuestionDocx(altered))[0].prompt;
+  assert.deepEqual(marksOfText(prompt, "كِتَابٌ\u200Dجَدِيدٌ"), ["bold", "italic"]);
+});
+
+function promptImageFixture(xmlTransform) {
+  const entries = unzipSync(fixture);
+  const xml = strFromU8(entries["word/document.xml"]);
+  const drawing = xml.match(/<w:r><w:drawing>.*?<\/w:drawing><\/w:r>/s)?.[0];
+  assert.ok(drawing, "template has a drawing");
+  const start = xml.indexOf("لَوْنُ");
+  assert.notEqual(start, -1, "first prompt in template exists");
+  const paragraphStart = Math.max(xml.lastIndexOf("<w:p>", start), xml.lastIndexOf("<w:p ", start));
+  entries["word/document.xml"] = strToU8(xmlTransform(xml, paragraphStart, drawing));
+  return Buffer.from(zipSync(entries));
+}
+
+test("gambar soal mengikuti posisinya di DOCX: di atas teks (indeks 0) atau di antara dua teks (teks-gambar-teks)", async () => {
+  const before = (await readQuestionDocx(fixture))[0].prompt.rich.content.length;
+  const imageAbove = promptImageFixture((xml, at, drawing) => `${xml.slice(0, at)}<w:p>${drawing}</w:p>${xml.slice(at)}`);
+  const above = (await readQuestionDocx(imageAbove))[0].prompt;
+  assert.ok(above.image, "gambar terbaca");
+  assert.equal(above.imageIndex, 0);
+  assert.equal(above.rich.content.length, before, "paragraf yang hanya berisi gambar tidak menambah paragraf kosong");
+
+  const sandwich = promptImageFixture((xml, at, drawing) => `${xml.slice(0, at)}<w:p><w:r><w:t>Teks awal</w:t></w:r></w:p><w:p>${drawing}</w:p>${xml.slice(at)}`);
+  const middle = (await readQuestionDocx(sandwich))[0].prompt;
+  assert.ok(middle.image, "gambar terbaca");
+  assert.equal(middle.imageIndex, 1, "gambar berada setelah paragraf 'Teks awal' dan sebelum teks soal");
+  assert.equal(middle.rich.content[0].content[0].text, "Teks awal");
+  assert.equal(middle.rich.content.length, before + 1);
+});

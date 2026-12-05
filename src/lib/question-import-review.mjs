@@ -137,6 +137,11 @@ export function buildReviewedQuestionImport(raw, sourceQuestions, topicId) {
     const resolvedPromptRich = promptRich
       ? promptRich.doc
       : draft.value.prompt === source.prompt.text ? source.prompt.rich : legacyToRich(draft.value.prompt);
+    // Posisi gambar dihitung dari DOCX asli. Jika pengguna menambah atau menghapus blok di pratinjau, indeks dijepit ke jumlah blok yang ada.
+    const promptBlockCount = Array.isArray(resolvedPromptRich?.content) ? resolvedPromptRich.content.length : 0;
+    const promptImageIndex = promptImage && Number.isSafeInteger(source.prompt.imageIndex)
+      ? Math.min(source.prompt.imageIndex, promptBlockCount)
+      : null;
     const options = choices.map((choice, index) => {
       const sourcePart = choice.sourceIndex === null ? null : source.options[choice.sourceIndex];
       const text = draft.value.options[index];
@@ -147,7 +152,7 @@ export function buildReviewedQuestionImport(raw, sourceQuestions, topicId) {
     });
     questions.push({
       number: expectedNumber,
-      prompt: { text: draft.value.prompt, rich: resolvedPromptRich, image: promptImage },
+      prompt: { text: draft.value.prompt, rich: resolvedPromptRich, image: promptImage, imageIndex: promptImageIndex },
       options,
       correctOption: LETTERS[item.correctIndex],
     });

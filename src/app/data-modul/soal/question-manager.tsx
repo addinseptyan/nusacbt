@@ -23,7 +23,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { QUESTION_IMAGE_SLOTS, QUESTION_LETTERS, type Question, type QuestionImageSlot, type QuestionTopicOption } from "@/lib/question-types";
 import { formatTopicLabel, matchesMultiKeyword } from "@/lib/topic-validation.mjs";
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 25;
 // Batas yang sama dengan server (QUESTION_BATCH_MAX).
 const BATCH_DELETE_MAX = 500;
 // Pemeriksaan awal untuk pengalaman pengguna; server tetap memverifikasi ulang.
@@ -192,7 +192,8 @@ function QuestionDetail({ question, onClose }: { question: Question | null; onCl
             <Badge variant="secondary" className="max-w-full break-words">{question.topicName}</Badge>
             {(question.topicTags ?? []).map((tag) => <Badge key={tag} variant="outline" className="rounded-full border-amber-300 bg-amber-50 text-[10px] font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200">{tag}</Badge>)}
           </div>
-          <div><h3 className="text-sm font-bold">Isi soal</h3><div className="mt-2 text-sm">{question.prompt.trim() ? <QuestionRichDisplay document={question.promptRich} fallback={question.prompt} /> : null}</div>{question.hasPromptImage && <QuestionImage question={question} slot="prompt" alt="Gambar soal" />}</div>
+          <div><h3 className="text-sm font-bold">Isi soal</h3><div className="mt-2 text-sm"><QuestionRichDisplay document={question.prompt.trim() ? question.promptRich : null} fallback={question.prompt} imageIndex={question.promptImageIndex}
+            image={question.hasPromptImage ? <QuestionImage question={question} slot="prompt" alt="Gambar soal" /> : null} /></div></div>
           <div className="space-y-2"><h3 className="text-sm font-bold">Pilihan jawaban</h3>{question.options.map((option) => <div key={option.letter} className="rounded-xl border border-border p-3"><div className="flex items-center gap-2"><span className="text-sm font-bold">{option.letter}.</span>{option.letter === question.correctOption && <Badge className="rounded-full">Jawaban benar</Badge>}</div><div className="mt-1 text-sm"><QuestionRichDisplay document={option.rich} fallback={option.text} /></div>{option.hasImage && <QuestionImage question={question} slot={option.letter} alt={`Gambar pilihan ${option.letter}`} />}</div>)}</div>
         </div>}
         <DialogFooter className="rounded-b-2xl"><Button type="button" variant="outline" onClick={onClose}>Tutup</Button></DialogFooter>

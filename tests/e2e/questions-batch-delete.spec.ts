@@ -35,21 +35,21 @@ test("hapus banyak soal: pilih semua hasil filter lintas halaman dan lewati soal
     const topicId = await createTopic(client, `Batch Banyak ${tag}`);
     topics.push(topicId);
     const ids: string[] = [];
-    for (let index = 1; index <= 11; index += 1) ids.push((await createQuestion(client, topicId, `Soal banyak ${tag} ${index}`)).id);
+    for (let index = 1; index <= 26; index += 1) ids.push((await createQuestion(client, topicId, `Soal banyak ${tag} ${index}`)).id);
     const used = await usedInExamTest(client, topicId, `Soal dipakai ${tag}`, cleanup);
     await loginAsAdmin(page);
     await page.goto(`/data-modul/soal?topik=${topicId}`);
     await expect(page.getByRole("heading", { name: /Bank Soal/ })).toBeVisible();
-    await expect(page.getByRole("list", { name: "Daftar soal" }).locator("li[data-question-id]")).toHaveCount(10);
+    await expect(page.getByRole("list", { name: "Daftar soal" }).locator("li[data-question-id]")).toHaveCount(25);
     await expect(page.getByText("Halaman 1 dari 2", { exact: false })).toBeVisible();
 
-    await page.getByRole("checkbox", { name: /Pilih semua hasil filter \(12\)/ }).check();
-    await expect(page.getByText("12 soal dipilih", { exact: false })).toBeVisible();
-    await page.getByRole("button", { name: "Hapus yang dipilih (12)", exact: true }).click();
-    const dialog = page.getByRole("dialog", { name: "Hapus 12 soal terpilih?", exact: true });
+    await page.getByRole("checkbox", { name: /Pilih semua hasil filter \(27\)/ }).check();
+    await expect(page.getByText("27 soal dipilih", { exact: false })).toBeVisible();
+    await page.getByRole("button", { name: "Hapus yang dipilih (27)", exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Hapus 27 soal terpilih?", exact: true });
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Ya, hapus soal terpilih", exact: true }).click();
-    await expect(page.getByText("11 soal berhasil dihapus.", { exact: false })).toBeVisible();
+    await expect(page.getByText("26 soal berhasil dihapus.", { exact: false })).toBeVisible();
     await expect(page.getByText("1 soal dilewati karena masih dipakai", { exact: false })).toBeVisible();
     await expect(dialog).toBeHidden();
 

@@ -18,8 +18,8 @@ export async function snapshotExamQuestions(client: PoolClient, attemptId: strin
   // dari transaksi lain diselesaikan/dikomunikasikan melalui unique index.
   await client.query(
     `WITH created AS (
-       INSERT INTO exam_question_snapshots(source_question_id,source_revision,source_updated_at,prompt_text,prompt_rich,has_prompt_image,options,correct_option)
-       SELECT q.id,q.xmin::text,q.updated_at,q.prompt_text,q.prompt_rich,q.prompt_image IS NOT NULL,
+       INSERT INTO exam_question_snapshots(source_question_id,source_revision,source_updated_at,prompt_text,prompt_rich,has_prompt_image,prompt_image_index,options,correct_option)
+       SELECT q.id,q.xmin::text,q.updated_at,q.prompt_text,q.prompt_rich,q.prompt_image IS NOT NULL,q.prompt_image_index,
          jsonb_build_object(
            'A',jsonb_build_object('text',q.option_a_text,'rich',q.option_a_rich,'hasImage',q.option_a_image IS NOT NULL),
            'B',jsonb_build_object('text',q.option_b_text,'rich',q.option_b_rich,'hasImage',q.option_b_image IS NOT NULL),

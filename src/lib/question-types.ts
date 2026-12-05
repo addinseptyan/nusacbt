@@ -15,6 +15,8 @@ export type Question = {
   prompt: string;
   promptRich: unknown | null;
   hasPromptImage: boolean;
+  /** Jumlah blok isi soal sebelum gambar; null berarti gambar di bawah seluruh teks. */
+  promptImageIndex: number | null;
   options: QuestionOption[];
   correctOption: QuestionLetter;
 };

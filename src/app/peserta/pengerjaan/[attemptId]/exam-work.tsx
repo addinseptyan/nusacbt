@@ -226,8 +226,9 @@ export function ExamWork({ view }: { view: WorkingView }) {
             <span role="status" aria-live="polite" className={`text-xs font-semibold ${mode === "unsaved" || mode === "submit-unknown" ? "text-destructive" : "text-emerald-700 dark:text-emerald-300"}`}>
               {mode === "saving" ? pendingKind === "doubt" ? "Menyimpan tanda ragu…" : "Menyimpan jawaban…" : mode === "unsaved" ? "Belum dikonfirmasi tersimpan" : mode === "checking" ? "Memeriksa pengumpulan…" : mode === "submitting" ? "Menyelesaikan tes…" : mode === "submit-unknown" ? "Status perlu diperiksa" : mode === "navigating" ? "Memuat halaman…" : confirmed ? "Tersimpan di server" : confirmedDoubt ? "Tanda ragu tersimpan" : "Belum dijawab"}
             </span></div>
-          <div className="mt-3 text-[15px] leading-6"><QuestionRichDisplay document={view.question.promptRich} fallback={view.question.prompt} />
-            {view.question.hasPromptImage && <img src={image("prompt")} alt="Gambar soal" className="mt-3 h-auto max-h-[480px] max-w-full rounded-lg object-contain" />}</div>
+          <div className="mt-3 text-[15px] leading-6"><QuestionRichDisplay document={view.question.promptRich} fallback={view.question.prompt}
+              imageIndex={view.question.promptImageIndex}
+              image={view.question.hasPromptImage ? <img src={image("prompt")} alt="Gambar soal" className="mt-3 h-auto max-h-[480px] max-w-full rounded-lg object-contain" /> : null} /></div>
           <fieldset className="mt-3 space-y-2 sm:space-y-1.5" disabled={!hydrated || blocked || seconds === 0}>
             <legend className="mb-2 text-sm font-semibold">Pilih satu jawaban</legend>
             {view.question.options.map((option) => <label key={option.id} className={`flex min-w-0 cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-sm leading-5 transition-colors has-[:disabled]:cursor-not-allowed sm:gap-3 sm:py-2 ${selected === option.id ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/40" : "bg-background hover:bg-muted/40"}`}>

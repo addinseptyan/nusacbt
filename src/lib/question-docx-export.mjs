@@ -34,8 +34,8 @@ function paragraphXml(node) {
     if (child.type === "text") {
       const marks = new Set((child.marks || []).map((m) => m.type));
       const rPrParts = [];
-      if (marks.has("bold")) rPrParts.push("<w:b/>");
-      if (marks.has("italic")) rPrParts.push("<w:i/>");
+      if (marks.has("bold")) rPrParts.push("<w:b/><w:bCs/>");
+      if (marks.has("italic")) rPrParts.push("<w:i/><w:iCs/>");
       if (marks.has("underline")) rPrParts.push('<w:u w:val="single"/>');
       if (marks.has("subscript")) rPrParts.push('<w:vertAlign w:val="subscript"/>');
       else if (marks.has("superscript")) rPrParts.push('<w:vertAlign w:val="superscript"/>');
@@ -148,6 +148,19 @@ function innerTableXml(tableNode) {
   );
 }
 
+/** Bagi isi soal menjadi blok sebelum dan sesudah gambar; null bila isi tidak berformat rich. */
+function splitRichAt(rawRich, index) {
+  if (!rawRich) return null;
+  try {
+    const clean = sanitizeRichDocument(rawRich);
+    const blocks = clean.content || [];
+    const at = Math.min(Math.max(index, 0), blocks.length);
+    return { top: { type: "doc", content: blocks.slice(0, at) }, bottom: { type: "doc", content: blocks.slice(at) } };
+  } catch {
+    return null;
+  }
+}
+
 function richDocXml(rawRich, fallbackText) {
   let doc;
   try {
@@ -201,6 +214,7 @@ function drawingParagraphXml(rId, docPrId, name, cx, cy) {
  *   promptRich?: unknown,
  *   promptImage?: Buffer | null,
  *   promptImageMime?: string | null,
+ *   promptImageIndex?: number | null,
  *   options: Array<{ text: string, rich?: unknown, image?: Buffer | null, imageMime?: string | null }>,
  *   correctOption: 'A'|'B'|'C'|'D'|'E'
  * }>} questions
@@ -243,11 +257,15 @@ export async function buildQuestionDocx(questions, options = {}) {
     return entry;
   }
 
-  async function contentCellXml(rich, fallbackText, imageBytes, imageMime) {
-    const bodyXml = richDocXml(rich, fallbackText);
+  async function contentCellXml(rich, fallbackText, imageBytes, imageMime, imageIndex = null) {
     const img = await registerImage(imageBytes, imageMime);
     const imgXml = img ? drawingParagraphXml(img.rId, nextDocPrId++, img.filename.split("/")[1], img.cx, img.cy) : "";
-    return `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="5400"/></w:tcPr>${bodyXml}${imgXml}</w:tc>`;
+    // Gambar ditulis di antara blok teks sesuai posisinya; tanpa posisi, gambar di bawah seluruh teks.
+    const split = img && imageIndex !== null ? splitRichAt(rich, imageIndex) : null;
+    const bodyXml = split
+      ? (split.top ? richDocXml(split.top) : "") + imgXml + (split.bottom ? richDocXml(split.bottom) : "")
+      : richDocXml(rich, fallbackText) + imgXml;
+    return `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="5400"/></w:tcPr>${bodyXml}</w:tc>`;
   }
 
   const headerRow =
@@ -265,7 +283,7 @@ export async function buildQuestionDocx(questions, options = {}) {
     if (!q.options || q.options.length !== 5) {
       throw new QuestionDocxExportError(`Soal nomor ${idx + 1} tidak memiliki tepat lima pilihan.`);
     }
-    const promptCell = await contentCellXml(q.promptRich, q.promptText, q.promptImage, q.promptImageMime);
+    const promptCell = await contentCellXml(q.promptRich, q.promptText, q.promptImage, q.promptImageMime, q.promptImageIndex ?? null);
     bodyRows.push(
       "<w:tr>" +
       `<w:tc><w:tcPr><w:tcW w:type="dxa" w:w="900"/><w:vMerge w:val="restart"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:r><w:t>${idx + 1}</w:t></w:r></w:p></w:tc>` +

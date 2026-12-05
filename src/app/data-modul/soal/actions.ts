@@ -108,6 +108,8 @@ async function updateQuestion(client: PoolClient, id: string, revision: string, 
   for (const slot of QUESTION_IMAGE_SLOTS) {
     const prefix = imagePrefixes[slot];
     const change = changes[slot];
+    // Gambar baru atau gambar yang dihapus tidak punya posisi DOCX; kembali tampil di bawah teks.
+    if (slot === "prompt" && change.kind !== "keep") assignments.push("prompt_image_index = NULL");
     if (change.kind === "remove") assignments.push(`${prefix}_image = NULL`, `${prefix}_image_mime = NULL`);
     if (change.kind === "set") {
       values.push(change.data, change.mime);

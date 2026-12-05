@@ -108,8 +108,8 @@ function EditableRichPart({
   >
     {empty
       ? <p className="text-xs italic text-rose-700 dark:text-rose-300">{isPrompt ? "Klik untuk mengisi isi soal." : "Klik untuk mengisi pilihan."}</p>
-      : <QuestionRichDisplay document={doc} fallback={value} />}
-    {image}
+      : <QuestionRichDisplay document={doc} fallback={value} image={image} imageIndex={isPrompt ? (part.imageIndex ?? null) : null} />}
+    {empty ? image : null}
   </div>;
 }
 
@@ -383,7 +383,8 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
   }
 
   const isEdited = (question: QuestionImportQuestion) => question.included && baseline[question.number] !== undefined && questionSignature(question) !== baseline[question.number];
-  const importLabel = canSave ? `Import ${includedQuestions.length} Soal Valid` : "Import";
+  const topicName = topics.find((topic) => topic.id === topicId)?.name;
+  const importLabel = canSave ? `Import ${includedQuestions.length} Soal Valid${topicName ? ` ke ${topicName}` : ""}` : "Import";
   const hint = !preview
     ? ""
     : includedQuestions.length === 0
@@ -451,7 +452,7 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
         <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground" aria-live="polite">{hint}</p>
         <div className="flex shrink-0 items-center gap-2">
           <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={clearResult} className="h-9 rounded-xl font-semibold">Batal</Button>
-          <Button type="button" disabled={!canSave} onClick={() => setConfirmOpen(true)} className="h-9 rounded-xl font-semibold">{importLabel}</Button>
+          <Button type="button" disabled={!canSave} onClick={() => setConfirmOpen(true)} title={importLabel} className="h-9 max-w-full truncate rounded-xl font-semibold">{importLabel}</Button>
         </div>
       </div>
     </section>}

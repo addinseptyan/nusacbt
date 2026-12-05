@@ -19,7 +19,7 @@ async function previewFile(page: Page, topic: string) {
   await expect(page.getByRole("heading", { name: "Pratinjau soal" })).toBeVisible();
 }
 async function confirmSave(page: Page) {
-  await page.getByRole("button", { name: /^Import \d+ Soal Valid$/ }).click();
+  await page.getByRole("button", { name: /^Import \d+ Soal Valid( ke .+)?$/ }).click();
   const confirm = page.getByRole("dialog", { name: "Simpan hasil impor?" });
   await expect(confirm).toBeVisible();
   await confirm.getByRole("button", { name: "Ya, simpan impor" }).click();

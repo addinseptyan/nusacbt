@@ -6,6 +6,8 @@ export type QuestionImportPart = {
   text: string;
   rich: unknown;
   imageUrl: string | null;
+  /** Prompt only: number of top-level blocks before the image in the DOCX; null means below all text. */
+  imageIndex?: number | null;
 };
 
 export type QuestionImportIssue = { id: string; field: string; message: string };

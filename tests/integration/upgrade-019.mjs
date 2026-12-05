@@ -28,7 +28,8 @@ async function snapshot(tables, sequences) {
   for (const table of tables) {
     // Bandingkan seluruh kolom versi 018; kolom tambahan 019/024 diabaikan
     // hanya dalam hash lama dan diperiksa terpisah di bawah.
-    const object = table === "exam_attempt_questions"
+    const object = (table === "question_bank" || table === "exam_question_snapshots") ? "(to_jsonb(r)-'prompt_image_index')"
+      : table === "exam_attempt_questions"
       ? "(to_jsonb(r)-'is_doubtful'-'doubt_revision')"
       : table === "exam_periods"
       ? "(to_jsonb(r)-'academic_year_id'-'is_active')"
