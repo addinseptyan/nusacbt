@@ -323,19 +323,223 @@ function paragraphAttrs(paragraph, resolveList) {
   const dir = pr && isOn(child(pr, "bidi")) ? "rtl" : "auto";
   return { attrs: { dir, textAlign }, list: resolveList(paragraph) };
 }
-function marksOf(run) {
-  const pr = child(run, "rPr");
-  if (!pr) return [];
+// Word memakai b/i untuk teks non-kompleks dan bCs/iCs untuk teks kompleks (Arab, Ibrani, Thai, Indic, dan sejenisnya).
+const COMPLEX_SCRIPT_CHAR = /[\u0590-\u08FF\u0900-\u0DFF\u0E00-\u0EFF\u1000-\u109F\u1780-\u17FF\uFB1D-\uFDFF\uFE70-\uFEFF\u061C\u200F]/u;
+// Huruf non-kompleks dan LRM berskrip Latin. Karakter lain (spasi, tanda baca, angka Latin, tanda gabung, format) netral.
+const LATIN_STRONG_CHAR = /[\p{L}\u200E]/u;
+// Properti toggle (ECMA-376 §17.7.3): di antara tingkat style di-XOR, format langsung bersifat absolut.
+const TOGGLE_PROPERTIES = ["b", "bCs", "i", "iCs"];
+const CELL_SITES = new WeakMap();
+
+function isOnValue(value) { return !["false", "0", "off", "none"].includes(value); }
+
+/** Properti yang diatur langsung pada elemen rPr; properti yang tidak ada tidak dimasukkan. */
+function readRunProperties(rPr) {
+  const props = {};
+  if (!rPr) return props;
+  for (const name of ["b", "bCs", "i", "iCs", "u", "rtl", "cs"]) {
+    const node = child(rPr, name);
+    if (node) props[name] = isOn(node);
+  }
+  const vertical = child(rPr, "vertAlign");
+  if (vertical) props.vert = val(vertical) || "baseline";
+  return props;
+}
+
+function scriptOf(char) {
+  if (COMPLEX_SCRIPT_CHAR.test(char)) return "complex";
+  if (LATIN_STRONG_CHAR.test(char)) return "latin";
+  return null;
+}
+
+/**
+ * Memecah teks menjadi segmen Latin dan kompleks. Karakter netral mengikuti karakter kuat
+ * sebelumnya; di awal teks, mengikuti karakter kuat pertama.
+ */
+function splitByScript(text) {
+  const chars = [...text];
+  const resolved = [];
+  let previous = null;
+  for (const char of chars) {
+    const script = scriptOf(char);
+    if (script) previous = script;
+    resolved.push(script ?? previous);
+  }
+  const firstStrong = resolved.find(Boolean) ?? "latin";
+  const segments = [];
+  chars.forEach((char, index) => {
+    const complex = (resolved[index] ?? firstStrong) === "complex";
+    const last = segments[segments.length - 1];
+    if (last && last.complex === complex) last.text += char;
+    else segments.push({ text: char, complex });
+  });
+  return segments;
+}
+
+function marksFor(props, complex) {
   const marks = [];
-  if (isOn(child(pr, "b")) || isOn(child(pr, "bCs"))) marks.push({ type: "bold" });
-  if (isOn(child(pr, "i")) || isOn(child(pr, "iCs"))) marks.push({ type: "italic" });
-  if (isOn(child(pr, "u"))) marks.push({ type: "underline" });
-  const vertical = val(child(pr, "vertAlign"));
-  if (vertical === "subscript" || vertical === "superscript") marks.push({ type: vertical });
+  if (complex ? props.bCs : props.b) marks.push({ type: "bold" });
+  if (complex ? props.iCs : props.i) marks.push({ type: "italic" });
+  if (props.u) marks.push({ type: "underline" });
+  if (props.vert === "subscript" || props.vert === "superscript") marks.push({ type: props.vert });
   return marks;
 }
 
-/** @typedef {{ref:string, inTable:boolean}[]} ImageRefs */
+function tableLook(look) {
+  const bits = parseInt(val(look) || "0", 16) || 0;
+  const flag = (name, bit) => {
+    const explicit = look ? xmlAttr(look, name, W) : undefined;
+    return explicit !== undefined ? isOnValue(explicit) : (bits & bit) !== 0;
+  };
+  return {
+    firstRow: flag("firstRow", 0x0020),
+    lastRow: flag("lastRow", 0x0040),
+    firstColumn: flag("firstColumn", 0x0080),
+    lastColumn: flag("lastColumn", 0x0100),
+  };
+}
+
+/** Menandai setiap sel dengan style tabelnya dan posisinya (baris/kolom pertama atau terakhir). */
+function annotateTableCells(table) {
+  const tblPr = child(table, "tblPr");
+  const tableStyle = (tblPr && val(child(tblPr, "tblStyle"))) || null;
+  const look = tableLook(tblPr ? child(tblPr, "tblLook") : null);
+  const rows = children(table, "tr");
+  const width = rows.length ? cellsOf(rows[0]).reduce((sum, cell) => sum + cellSpan(cell), 0) : 0;
+  rows.forEach((row, rowIndex) => {
+    let col = 0;
+    for (const cell of cellsOf(row)) {
+      const span = cellSpan(cell);
+      CELL_SITES.set(cell, {
+        tableStyle,
+        look,
+        isFirstRow: rowIndex === 0,
+        isLastRow: rowIndex === rows.length - 1,
+        isFirstCol: col === 0,
+        isLastCol: col + span === width,
+      });
+      col += span;
+    }
+  });
+}
+
+/** Kondisi tblStylePr yang berlaku untuk sel, dari yang paling rendah prioritasnya ke yang paling tinggi. */
+function applicableConditionals(site) {
+  const { look, isFirstRow, isLastRow, isFirstCol, isLastCol } = site;
+  const firstRow = look.firstRow && isFirstRow;
+  const lastRow = look.lastRow && isLastRow;
+  const firstCol = look.firstColumn && isFirstCol;
+  const lastCol = look.lastColumn && isLastCol;
+  const types = ["wholeTable"];
+  if (lastCol) types.push("lastCol");
+  if (firstCol) types.push("firstCol");
+  if (lastRow) types.push("lastRow");
+  if (lastRow && lastCol) types.push("seCell");
+  if (lastRow && firstCol) types.push("swCell");
+  if (firstRow) types.push("firstRow");
+  if (firstRow && lastCol) types.push("neCell");
+  if (firstRow && firstCol) types.push("nwCell");
+  return types;
+}
+
+/** Nilai dari satu style dan rantai basedOn-nya; style yang paling dekat menang (ECMA-376 §17.7.1). */
+function styleOpinion(styles, styleId, prop, condition = null) {
+  const seen = new Set();
+  let id = styleId;
+  while (id && !seen.has(id)) {
+    seen.add(id);
+    const style = styles.get(id);
+    if (!style) return undefined;
+    const source = condition ? style.conditional.get(condition) ?? {} : style.props;
+    if (source[prop] !== undefined) return source[prop];
+    id = style.basedOn;
+  }
+  return undefined;
+}
+
+/** Toggle (ECMA-376 §17.7.3): tingkat style di-XOR. Jika docDefaults menyala, hanya tingkat yang mematikan dihitung (MS-OI29500 17.7.3a). */
+function toggleValue(layers, defaultOn) {
+  if (defaultOn) return layers.filter((value) => value === false).length % 2 === 0;
+  return layers.filter((value) => value === true).length % 2 === 1;
+}
+
+/**
+ * Menentukan format run sesuai urutan Word: docDefaults, style tabel, style paragraf (dengan basedOn),
+ * style karakter (rStyle), lalu format langsung pada rPr. Hanya properti yang dibaca parser yang diurus.
+ */
+function createWordRunFormatter(archive) {
+  let loaded = null;
+  function load() {
+    if (loaded) return loaded;
+    loaded = { defaults: {}, styles: new Map(), defaultParagraph: null, defaultCharacter: null };
+    const bytes = archive.get("word/styles.xml");
+    if (!bytes) return loaded;
+    const root = xmlFrom(bytes);
+    if (!is(root, "styles")) fail("Daftar style Word tidak valid.");
+    const docDefaults = child(root, "docDefaults");
+    const rPrDefault = docDefaults ? child(docDefaults, "rPrDefault") : null;
+    loaded.defaults = readRunProperties(rPrDefault ? child(rPrDefault, "rPr") : null);
+    for (const style of children(root, "style")) {
+      const id = xmlAttr(style, "styleId", W);
+      if (!id || loaded.styles.has(id)) continue;
+      const type = val(child(style, "type")) || "paragraph";
+      const conditional = new Map();
+      for (const part of children(style, "tblStylePr")) {
+        const condition = xmlAttr(part, "type", W);
+        if (condition && !conditional.has(condition)) conditional.set(condition, readRunProperties(child(part, "rPr")));
+      }
+      loaded.styles.set(id, { basedOn: val(child(style, "basedOn")) || null, props: readRunProperties(child(style, "rPr")), conditional });
+      if (xmlAttr(style, "default", W) === "1") {
+        if (type === "paragraph") loaded.defaultParagraph = id;
+        if (type === "character") loaded.defaultCharacter = id;
+      }
+    }
+    return loaded;
+  }
+  function tableOpinion(site, prop) {
+    if (!site?.tableStyle) return undefined;
+    const state = load();
+    let value = styleOpinion(state.styles, site.tableStyle, prop);
+    for (const condition of applicableConditionals(site)) {
+      const conditional = styleOpinion(state.styles, site.tableStyle, prop, condition);
+      if (conditional !== undefined) value = conditional;
+    }
+    return value;
+  }
+  function paragraphOpinion(paragraph, prop) {
+    const state = load();
+    const pPr = child(paragraph, "pPr");
+    const styleId = (pPr && val(child(pPr, "pStyle"))) || state.defaultParagraph;
+    return styleOpinion(state.styles, styleId, prop);
+  }
+  function characterOpinion(rPr, prop) {
+    const state = load();
+    const styleId = (rPr && val(child(rPr, "rStyle"))) || state.defaultCharacter;
+    return styleOpinion(state.styles, styleId, prop);
+  }
+  return {
+    resolveRun(paragraph, site, run) {
+      const state = load();
+      const rPr = child(run, "rPr");
+      const direct = readRunProperties(rPr);
+      const result = {};
+      for (const prop of TOGGLE_PROPERTIES) {
+        if (direct[prop] !== undefined) {
+          result[prop] = direct[prop];
+          continue;
+        }
+        const layers = [tableOpinion(site, prop), paragraphOpinion(paragraph, prop), characterOpinion(rPr, prop)];
+        result[prop] = toggleValue(layers, state.defaults[prop] === true);
+      }
+      for (const prop of ["u", "rtl", "cs", "vert"]) {
+        const value = [direct[prop], characterOpinion(rPr, prop), paragraphOpinion(paragraph, prop), tableOpinion(site, prop), state.defaults[prop]].find((item) => item !== undefined);
+        if (value !== undefined) result[prop] = value;
+      }
+      return result;
+    },
+  };
+}
+
 function drawingReference(node, images, inTable) {
   const drawing = descendants(node, (item) => is(item, "blip", A) || is(item, "imagedata", V));
   if (drawing.length !== 1) fail("Gambar Word tidak dapat dibaca; gunakan PNG/JPEG biasa.");
@@ -347,41 +551,54 @@ function drawingReference(node, images, inTable) {
   if (images.length > 1) fail("Maksimal satu gambar per isi soal atau pilihan jawaban.");
 }
 
-function parseParagraph(paragraph, images, inTable, resolveList) {
+function parseParagraph(paragraph, images, inTable, resolveList, site = null) {
   const content = [];
   const imagesBefore = images.length;
   const addText = (text, marks) => {
     if (!text) return;
     if (!text.isWellFormed() || /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f-\u009f]/.test(text)) fail("Teks Word mengandung karakter kontrol yang tidak didukung.");
+    // Teks bermark sama yang bersebelahan digabung, seperti editor rich text menyimpannya; ini menjaga struktur tetap kanonik.
+    const last = content[content.length - 1];
+    if (last?.type === "text" && JSON.stringify(last.marks ?? []) === JSON.stringify(marks)) {
+      last.text += text;
+      return;
+    }
     content.push({ type: "text", text, ...(marks.length ? { marks } : {}) });
   };
-  const parseInline = (node, marks = []) => {
+  const format = resolveList?.runFormat;
+  // Properti run berlaku per karakter: teks kompleks memakai bCs/iCs, teks lain memakai b/i.
+  const addRunText = (text, props) => {
+    if (!text) return;
+    const forced = Boolean(props.rtl || props.cs);
+    for (const segment of splitByScript(text)) addText(segment.text, marksFor(props, forced || segment.complex));
+  };
+  const parseInline = (node, props = {}) => {
     if (is(node, "r")) {
-      const nextMarks = marksOf(node);
-      for (const item of node.children) if (typeof item !== "string") parseInline(item, nextMarks);
+      const nextProps = format ? format.resolveRun(paragraph, site, node) : props;
+      for (const item of node.children) if (typeof item !== "string") parseInline(item, nextProps);
     } else if (is(node, "t")) {
       if (node.children.some((item) => typeof item !== "string")) fail("Teks Word mengandung struktur yang tidak valid.");
-      addText(xmlText(node), marks);
+      addRunText(xmlText(node), props);
     }
-    else if (is(node, "tab")) addText("\t", marks);
+    else if (is(node, "tab")) addRunText("\t", props);
     else if (is(node, "br") || is(node, "cr")) content.push({ type: "hardBreak" });
-    else if (is(node, "noBreakHyphen")) addText("‑", marks);
-    else if (is(node, "softHyphen")) addText("\u00ad", marks);
+    else if (is(node, "noBreakHyphen")) addRunText("‑", props);
+    else if (is(node, "softHyphen")) addRunText("\u00ad", props);
     else if (is(node, "oMath", OMML_NS) || is(node, "oMathPara", OMML_NS)) {
       try { content.push({ type: "mathFormula", attrs: { formula: convertOmml(node) } }); }
       catch { fail("Rumus Equation Word mengandung bentuk yang belum didukung; periksa pecahan, akar, atau pangkat dan coba lagi."); }
     } else if (is(node, "drawing") || is(node, "pict")) drawingReference(node, images, inTable);
     else if (is(node, "hyperlink") || is(node, "smartTag")) {
       if (is(node, "hyperlink") && xmlAttr(node, "id", R)) fail("Tautan dalam isi soal belum didukung. Hapus tautan dan coba lagi.");
-      for (const item of node.children) if (typeof item !== "string") parseInline(item, marks);
+      for (const item of node.children) if (typeof item !== "string") parseInline(item, props);
     } else if (is(node, "AlternateContent", MC)) {
       const selected = child(node, "Choice", MC) || child(node, "Fallback", MC);
       if (!selected) fail("Isi alternatif Word tidak didukung.");
-      for (const item of selected.children) if (typeof item !== "string") parseInline(item, marks);
+      for (const item of selected.children) if (typeof item !== "string") parseInline(item, props);
     } else if (is(node, "sdt")) {
       const inner = child(node, "sdtContent");
       if (!inner) fail("Kontrol isi Word tidak didukung.");
-      for (const item of inner.children) if (typeof item !== "string") parseInline(item, marks);
+      for (const item of inner.children) if (typeof item !== "string") parseInline(item, props);
     } else if (node.uri === W && ["pPr", "rPr", "proofErr", "bookmarkStart", "bookmarkEnd", "lastRenderedPageBreak", "commentRangeStart", "commentRangeEnd", "commentReference", "noProof"].includes(node.local)) {
       return;
     } else fail("Isi Word mengandung objek, revisi, atau elemen yang belum didukung. Sederhanakan dokumen dan coba lagi.");
@@ -471,22 +688,45 @@ function groupWordLists(entries) {
   }
   return blocks;
 }
-function parseBlockSequence(parts, images, inTable, resolveList) {
+/** Penanda posisi gambar: ditaruh setelah blok yang memuatnya, lalu dilepas oleh splitImageAnchors. */
+const IMAGE_ANCHOR = Object.freeze({ type: "imageAnchor" });
+
+function parseBlockSequence(parts, images, inTable, resolveList, site = null) {
   const entries = [];
   for (const part of parts) {
     if (typeof part === "string" || is(part, "tcPr")) continue;
-    if (is(part, "p")) entries.push(parseParagraph(part, images, inTable, resolveList));
-    else if (is(part, "tbl")) {
+    const imagesBefore = images.length;
+    if (is(part, "p")) {
+      const entry = parseParagraph(part, images, inTable, resolveList, site);
+      // Paragraf yang hanya berisi gambar tidak punya teks; gambarnya saja yang dicatat, tanpa paragraf kosong di isi soal.
+      const imageOnly = images.length > imagesBefore && !entry.list && entry.node.content === undefined;
+      if (imageOnly) entries.push({ node: null, list: null, empty: false, imageOnly: true });
+      else entries.push(entry);
+    } else if (is(part, "tbl")) {
       if (inTable) fail("Tabel di dalam tabel isi soal belum didukung.");
       entries.push({ node: parseInnerTable(part, images, resolveList), list: null });
     } else fail("Isi sel Word mengandung elemen yang belum didukung.");
+    if (images.length > imagesBefore) entries.push({ node: IMAGE_ANCHOR, list: null, empty: false });
   }
   // A list paragraph with no text or image is a Word artifact (Enter pressed on an empty item); drop it wherever it sits.
-  return groupWordLists(entries.filter((entry) => !(entry.list && entry.empty)));
+  const blocks = groupWordLists(entries.filter((entry) => !(entry.list && entry.empty) && !entry.imageOnly));
+  return blocks;
+}
+
+/** Lepas penanda gambar dan kembalikan jumlah blok sebelum gambar (null bila tidak ada gambar). */
+function splitImageAnchors(blocks) {
+  const content = [];
+  let imageIndex = null;
+  for (const block of blocks) {
+    if (block === IMAGE_ANCHOR) { imageIndex ??= content.length; continue; }
+    content.push(block);
+  }
+  return { blocks: content, imageIndex };
 }
 
 function parseInnerTable(table, images, resolveList) {
   checkTableStructure(table);
+  annotateTableCells(table);
   const rows = children(table, "tr");
   if (!rows.length || rows.length > 30) fail("Tabel dalam isi soal maksimal 30 baris.");
   const result = [];
@@ -508,7 +748,7 @@ function parseInnerTable(table, images, resolveList) {
         prior.attrs.rowspan++;
         for (let k = col; k < col + span; k++) next.set(k, prior);
       } else {
-        const blocks = parseBlockSequence(cell.children, images, true, resolveList);
+        const { blocks } = splitImageAnchors(parseBlockSequence(cell.children, images, true, resolveList, CELL_SITES.get(cell)));
         if (!blocks.length) blocks.push({ type: "paragraph" });
         if (blocks[0].type !== "paragraph") blocks.unshift({ type: "paragraph" });
         const item = { type: "tableCell", attrs: { colspan: span, rowspan: 1, colwidth: null, align: null }, content: blocks };
@@ -528,11 +768,13 @@ function parseInnerTable(table, images, resolveList) {
 function parseContentCell(cell, resolveList) {
   /** @type {ImageRefs} */
   const images = [];
-  const blocks = parseBlockSequence(cell.children, images, false, resolveList);
+  const split = splitImageAnchors(parseBlockSequence(cell.children, images, false, resolveList, CELL_SITES.get(cell)));
+  const blocks = split.blocks;
   if (!blocks.length) blocks.push({ type: "paragraph" });
   try {
     const rich = sanitizeRichDocument({ type: "doc", content: blocks });
-    return { rich, text: richToPlain(rich), imageRef: images[0]?.ref || null };
+    const imageIndex = images.length ? Math.min(split.imageIndex ?? blocks.length, rich.content.length) : null;
+    return { rich, text: richToPlain(rich), imageRef: images[0]?.ref || null, imageIndex };
   } catch { fail("Isi berformat atau tabel terlalu kompleks untuk disimpan."); }
 }
 
@@ -550,7 +792,7 @@ function fallbackCellText(cell) {
   return descendants(cell, (node) => is(node, "t") || is(node, "t", OMML_NS)).map(xmlText).join("").trim();
 }
 
-/** @typedef {{ rich: any, text: string, imageRef: string|null, image: {data: Buffer, mime: string}|null }} ImportDraftPart */
+/** @typedef {{ rich: any, text: string, imageRef: string|null, imageIndex: number|null, image: {data: Buffer, mime: string}|null }} ImportDraftPart */
 /** @typedef {{ number: number, prompt: ImportDraftPart, options: ImportDraftPart[], keys: string[], correctIndex: number|null, issues: {id: string, field: string, message: string}[] }} ImportQuestionDraft */
 
 /** @param {ImportQuestionDraft} question @param {string} field @param {string} message */
@@ -572,12 +814,12 @@ function safeImportMetadata(cell, resolveList, label, warnings) {
 function tolerantContentCell(cell, question, field, resolveList) {
   if (!cell) {
     addDraftIssue(question, field, "Bagian ini tidak ditemukan di dokumen. Isi atau lengkapi pada pratinjau.");
-    return { rich: null, text: "", imageRef: null, image: null };
+    return { rich: null, text: "", imageRef: null, imageIndex: null, image: null };
   }
   try { return { ...parseContentCell(cell, resolveList), image: null }; }
   catch (error) {
     addDraftIssue(question, field, `Format Word tidak seluruhnya terbaca (${error instanceof Error ? error.message : "format tidak didukung."}). Isi yang terbaca ditampilkan sebagai teks; periksa kembali sebelum impor.`);
-    return { rich: null, text: fallbackCellText(cell), imageRef: null, image: null };
+    return { rich: null, text: fallbackCellText(cell), imageRef: null, imageIndex: null, image: null };
   }
 }
 
@@ -585,7 +827,7 @@ function tolerantContentCell(cell, question, field, resolveList) {
 function newImportDraft(number) {
   return {
     number,
-    prompt: { rich: null, text: "", imageRef: null, image: null },
+    prompt: { rich: null, text: "", imageRef: null, imageIndex: null, image: null },
     options: [],
     keys: [],
     correctIndex: null,
@@ -696,6 +938,7 @@ async function parseQuestionDocx(bytes, tolerateQuestionIssues = false) {
   const archive = await readArchive(bytes);
   if (!archive.has("[Content_Types].xml")) fail("File bukan dokumen Word .docx yang lengkap.");
   const resolveList = createWordListResolver(archive);
+  resolveList.runFormat = createWordRunFormatter(archive);
   const document = xmlFrom(archive.get("word/document.xml"));
   if (!is(document, "document")) fail("Dokumen Word tidak menggunakan struktur yang didukung.");
   const body = child(document, "body");
@@ -710,6 +953,7 @@ async function parseQuestionDocx(bytes, tolerateQuestionIssues = false) {
   });
   if (tables.length !== 1) fail("Gunakan satu tabel utama dengan kolom No, Jenis, Isi, Jawaban seperti template.");
   checkTableStructure(tables[0]);
+  annotateTableCells(tables[0]);
   const headerCells = cellsOf(children(tables[0], "tr")[0]);
   if (headerCells.length !== 4 || headerCells.map((cell) => metadataText(cell, resolveList).toLowerCase()).join("|") !== "no|jenis|isi|jawaban") fail("Kolom judul tabel Word tidak valid.");
   const rels = imageRelationships(archive);
@@ -797,7 +1041,7 @@ async function parseQuestionDocx(bytes, tolerateQuestionIssues = false) {
     if (!draft.ok) fail(`Soal ke-${item.number}: ${draft.error}`);
     const complete = validateQuestionContent(draft.value, imageSlots.map(Boolean));
     if (!complete.ok) fail(`Soal ke-${item.number}: ${complete.error}`);
-    questions.push({ number: item.number, prompt: { rich: item.prompt.rich, text: draft.value.prompt, image: imageSlots[0] }, options: item.options.map((option, i) => ({ rich: option.rich, text: draft.value.options[i], image: imageSlots[i + 1] })), correctOption });
+    questions.push({ number: item.number, prompt: { rich: item.prompt.rich, text: draft.value.prompt, image: imageSlots[0], imageIndex: item.prompt.imageIndex ?? null }, options: item.options.map((option, i) => ({ rich: option.rich, text: draft.value.options[i], image: imageSlots[i + 1] })), correctOption });
   }
   return questions;
 }

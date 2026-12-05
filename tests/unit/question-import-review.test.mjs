@@ -125,3 +125,22 @@ test("dokumen rich yang tidak dapat dibaca ditolak dengan pesan Indonesia", () =
   assert.equal(result.ok, false);
   assert.match(result.error, /Format isi soal ke-1 tidak dapat dibaca/);
 });
+
+test("posisi gambar prompt dari DOCX dipertahankan, dan dijepit ke jumlah blok bila pratinjau mengubah isi", () => {
+  const image = { data: Buffer.from("fake-image"), mime: "image/png" };
+  const source = [sourceQuestion()];
+  source[0].prompt = { ...source[0].prompt, image, imageIndex: 0 };
+  let result = run([reviewQuestion(1)], source);
+  assert.equal(result.ok, true);
+  assert.equal(result.questions[0].prompt.imageIndex, 0);
+
+  // Satu blok teks saja: indeks yang lebih besar dari jumlah blok jatuh ke akhir soal.
+  source[0].prompt.imageIndex = 9;
+  result = run([reviewQuestion(1)], source);
+  assert.equal(result.questions[0].prompt.imageIndex, 1);
+
+  // Tanpa gambar, tidak ada posisi yang disimpan.
+  source[0].prompt = { ...source[0].prompt, image: null, imageIndex: 0 };
+  result = run([reviewQuestion(1)], source);
+  assert.equal(result.questions[0].prompt.imageIndex, null);
+});

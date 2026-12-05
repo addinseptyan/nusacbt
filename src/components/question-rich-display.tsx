@@ -37,10 +37,30 @@ function renderRich(node: RichNode, key: string): ReactNode {
   return null;
 }
 
-export function QuestionRichDisplay({ document, fallback }: { document: unknown; fallback: string }) {
-  if (document == null) return fallback ? <div dir="auto" className="whitespace-pre-wrap break-words">{fallback}</div> : null;
+/**
+ * Isi soal. `image` (opsional) ditampilkan setelah `imageIndex` blok teratas, sehingga urutan teks-gambar-teks sama dengan DOCX asli.
+ * `imageIndex` null berarti gambar di bawah seluruh teks.
+ */
+export function QuestionRichDisplay({ document, fallback, image = null, imageIndex = null }: {
+  document: unknown; fallback: string; image?: ReactNode; imageIndex?: number | null;
+}) {
+  if (document == null) {
+    if (!image) return fallback ? <div dir="auto" className="whitespace-pre-wrap break-words">{fallback}</div> : null;
+    return <>{fallback ? <div dir="auto" className="whitespace-pre-wrap break-words">{fallback}</div> : null}{image}</>;
+  }
   let clean: RichNode | null = null;
   try { clean = sanitizeRichDocument(document); } catch { /* fail closed */ }
   if (!clean) return <p role="alert" className="text-destructive">Isi berformat tidak dapat ditampilkan dengan aman. Periksa data soal.</p>;
-  return <div className="question-rich-content">{renderRich(clean, "root")}</div>;
+  if (!image) return <div className="question-rich-content">{renderRich(clean, "root")}</div>;
+  const blocks = clean.content || [];
+  const split = imageIndex === null ? blocks.length : Math.min(Math.max(imageIndex, 0), blocks.length);
+  const top = blocks.slice(0, split);
+  const bottom = blocks.slice(split);
+  return (
+    <div className="question-rich-content">
+      {top.length ? renderRich({ ...clean, content: top }, "top") : null}
+      {image}
+      {bottom.length ? renderRich({ ...clean, content: bottom }, "bottom") : null}
+    </div>
+  );
 }

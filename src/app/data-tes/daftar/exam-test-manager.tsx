@@ -101,7 +101,8 @@ function TestQuestionImage({ question, slot, alt }: { question: Question; slot: 
 }
 export function QuestionPreview({ question }: { question: Question }) {
   return <div className="mt-3 min-w-0 space-y-3 rounded-xl border border-border bg-background p-3 text-sm">
-    <div><p className="mb-1 text-xs font-bold">Isi soal</p><QuestionRichDisplay document={question.promptRich} fallback={question.prompt} />{question.hasPromptImage && <TestQuestionImage question={question} slot="prompt" alt={`Gambar soal ${question.id}`} />}</div>
+    <div><p className="mb-1 text-xs font-bold">Isi soal</p><QuestionRichDisplay document={question.promptRich} fallback={question.prompt} imageIndex={question.promptImageIndex}
+      image={question.hasPromptImage ? <TestQuestionImage question={question} slot="prompt" alt={`Gambar soal ${question.id}`} /> : null} /></div>
     <div className="space-y-2"><p className="text-xs font-bold">Pilihan dan kunci untuk admin</p>{question.options.map((option) => <div key={option.letter} className="rounded-lg border p-2"><p className="text-xs font-semibold">{option.letter}. {question.correctOption === option.letter && <span className="text-primary">Jawaban benar</span>}</p><QuestionRichDisplay document={option.rich} fallback={option.text} />{option.hasImage && <TestQuestionImage question={question} slot={option.letter} alt={`Gambar pilihan ${option.letter} soal ${question.id}`} />}</div>)}</div>
   </div>;
 }

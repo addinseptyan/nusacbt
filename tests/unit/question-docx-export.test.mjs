@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
+import { strFromU8, unzipSync } from "fflate";
 
 import { MAX_DOCX_QUESTIONS, readQuestionDocx } from "../../src/lib/question-docx.mjs";
 import { buildQuestionDocx, QuestionDocxExportError } from "../../src/lib/question-docx-export.mjs";
@@ -149,4 +150,67 @@ test("buildQuestionDocx menolak input kosong atau melebihi batas soal", async ()
     correctOption: "A",
   };
   await assert.rejects(buildQuestionDocx(Array(MAX_DOCX_QUESTIONS + 1).fill(one)), QuestionDocxExportError);
+});
+
+test("buildQuestionDocx menulis bCs dan iCs untuk tebal dan miring, lalu readQuestionDocx membacanya kembali per script", async () => {
+  const questions = [
+    {
+      topicName: "Bahasa",
+      promptText: "Latin tebal miring كِتَابٌ جَدِيدٌ",
+      promptRich: {
+        type: "doc",
+        content: [
+          {
+            type: "paragraph",
+            attrs: { textAlign: "left" },
+            content: [
+              { type: "text", text: "Latin tebal miring ", marks: [{ type: "bold" }, { type: "italic" }] },
+              { type: "text", text: "كِتَابٌ جَدِيدٌ", marks: [{ type: "bold" }, { type: "italic" }] },
+            ],
+          },
+        ],
+      },
+      options: [
+        { text: "Pilihan" },
+        { text: "Lainnya" },
+        { text: "Lainnya" },
+        { text: "Lainnya" },
+        { text: "Lainnya" },
+      ],
+      correctOption: "A",
+    },
+  ];
+  const buffer = await buildQuestionDocx(questions);
+  const xml = strFromU8(unzipSync(buffer)["word/document.xml"]);
+  assert.match(xml, /<w:b\/><w:bCs\/>/);
+  assert.match(xml, /<w:i\/><w:iCs\/>/);
+
+  const [question] = await readQuestionDocx(buffer);
+  const marks = new Map();
+  const walk = (node) => {
+    if (node.type === "text") marks.set(node.text, (node.marks || []).map((mark) => mark.type));
+    for (const child of node.content || []) walk(child);
+  };
+  walk(question.prompt.rich);
+  assert.deepEqual(marks.get("Latin tebal miring كِتَابٌ جَدِيدٌ"), ["bold", "italic"]);
+});
+
+test("posisi gambar soal ditulis di antara blok teks dan terbaca kembali sebagai teks-gambar-teks", async () => {
+  const png = await sharp({ create: { width: 40, height: 40, channels: 3, background: "#3366cc" } }).png().toBuffer();
+  const paragraph = (text) => ({ type: "paragraph", content: [{ type: "text", text }] });
+  const question = {
+    topicName: "Uji posisi gambar",
+    promptText: "Perhatikan teks pertama\nTeks kedua setelah gambar",
+    promptRich: { type: "doc", content: [paragraph("Perhatikan teks pertama"), paragraph("Teks kedua setelah gambar")] },
+    promptImage: png,
+    promptImageMime: "image/png",
+    promptImageIndex: 1,
+    options: ["A", "B", "C", "D", "E"].map((letter) => ({ text: `Pilihan ${letter}` })),
+    correctOption: "A",
+  };
+  const docx = Buffer.from(await buildQuestionDocx([question]));
+  const prompt = (await readQuestionDocx(docx))[0].prompt;
+  assert.ok(prompt.image, "gambar terbaca kembali");
+  assert.equal(prompt.imageIndex, 1);
+  assert.deepEqual(prompt.rich.content.map((block) => block.content[0].text), ["Perhatikan teks pertama", "Teks kedua setelah gambar"]);
 });

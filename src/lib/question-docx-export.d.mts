@@ -6,6 +6,7 @@ export type ExportQuestionInput = {
   promptRich?: unknown;
   promptImage?: Buffer | null;
   promptImageMime?: string | null;
+  promptImageIndex?: number | null;
   options: Array<{
     text: string;
     rich?: unknown;

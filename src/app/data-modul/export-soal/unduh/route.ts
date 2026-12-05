@@ -33,6 +33,7 @@ type ExportDbRow = {
   promptRich: unknown | null;
   promptImage: Buffer | null;
   promptImageMime: string | null;
+  promptImageIndex: number | null;
   aText: string;
   aRich: unknown | null;
   aImage: Buffer | null;
@@ -127,7 +128,7 @@ export async function POST(request: Request) {
       const result = await client.query<ExportDbRow>(
         `SELECT q.id::text AS id,
           t.name AS "topicName",
-          q.prompt_text AS "promptText", q.prompt_rich AS "promptRich", q.prompt_image AS "promptImage", q.prompt_image_mime AS "promptImageMime",
+          q.prompt_text AS "promptText", q.prompt_rich AS "promptRich", q.prompt_image AS "promptImage", q.prompt_image_mime AS "promptImageMime", q.prompt_image_index AS "promptImageIndex",
           q.option_a_text AS "aText", q.option_a_rich AS "aRich", q.option_a_image AS "aImage", q.option_a_image_mime AS "aImageMime",
           q.option_b_text AS "bText", q.option_b_rich AS "bRich", q.option_b_image AS "bImage", q.option_b_image_mime AS "bImageMime",
           q.option_c_text AS "cText", q.option_c_rich AS "cRich", q.option_c_image AS "cImage", q.option_c_image_mime AS "cImageMime",
@@ -169,6 +170,7 @@ export async function POST(request: Request) {
         promptRich: r.promptRich,
         promptImage: r.promptImage,
         promptImageMime: r.promptImageMime,
+        promptImageIndex: r.promptImageIndex,
         options: [
           { text: r.aText, rich: r.aRich, image: r.aImage, imageMime: r.aImageMime },
           { text: r.bText, rich: r.bRich, image: r.bImage, imageMime: r.bImageMime },

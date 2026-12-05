@@ -341,27 +341,27 @@ test("pencarian dan paginasi menangani lebih dari dua halaman serta filter kateg
     topics.push(await createTopic(client, topic));
     topics.push(await createTopic(client, second));
     await client.query(`INSERT INTO question_bank(topic_id,prompt_text,option_a_text,option_b_text,option_c_text,option_d_text,option_e_text,correct_option)
-      SELECT CASE WHEN i <= 13 THEN $1::bigint ELSE $2::bigint END,
-        'Pertanyaan ' || $3::text || ' ' || lpad(i::text,2,'0'), 'A','B','C','D','E','A' FROM generate_series(1,25) i`, [topics[0], topics[1], tag]);
+      SELECT CASE WHEN i <= 33 THEN $1::bigint ELSE $2::bigint END,
+        'Pertanyaan ' || $3::text || ' ' || lpad(i::text,2,'0'), 'A','B','C','D','E','A' FROM generate_series(1,60) i`, [topics[0], topics[1], tag]);
     await loginAsAdmin(page); await page.goto("/data-modul/soal");
     await page.getByLabel("Cari soal").fill(tag.toUpperCase());
-    await expect(page.getByText("25 soal ditemukan")).toBeVisible();
-    await expect(page.getByText("Halaman 1 dari 3 · 25 soal")).toBeVisible();
+    await expect(page.getByText("60 soal ditemukan")).toBeVisible();
+    await expect(page.getByText("Halaman 1 dari 3 · 60 soal")).toBeVisible();
     // Urutan daftar adalah urutan pembuatan (ID naik): halaman pertama dimulai dari soal 01.
     await expect(page.getByRole("listitem").filter({ hasText: `Pertanyaan ${tag} 01` })).toBeVisible();
     await page.getByRole("button", { name: "Halaman berikutnya" }).click();
-    await expect(page.getByText("Halaman 2 dari 3 · 25 soal")).toBeVisible();
+    await expect(page.getByText("Halaman 2 dari 3 · 60 soal")).toBeVisible();
     await page.getByRole("button", { name: "Halaman berikutnya" }).click();
-    await expect(page.getByText("Halaman 3 dari 3 · 25 soal")).toBeVisible();
-    await expect(page.getByRole("listitem").filter({ hasText: `Pertanyaan ${tag} 25` })).toBeVisible();
+    await expect(page.getByText("Halaman 3 dari 3 · 60 soal")).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: `Pertanyaan ${tag} 60` })).toBeVisible();
     await selectComboboxOption(page, "Filter mata pelajaran", topic);
-    await expect(page.getByText("13 soal ditemukan")).toBeVisible();
-    await expect(page.getByText("Halaman 1 dari 2 · 13 soal")).toBeVisible();
+    await expect(page.getByText("33 soal ditemukan")).toBeVisible();
+    await expect(page.getByText("Halaman 1 dari 2 · 33 soal")).toBeVisible();
     await page.getByRole("button", { name: "Halaman berikutnya" }).click();
-    await expect(page.getByText("Halaman 2 dari 2 · 13 soal")).toBeVisible();
+    await expect(page.getByText("Halaman 2 dari 2 · 33 soal")).toBeVisible();
     await selectComboboxOption(page, "Filter mata pelajaran", second);
-    await expect(page.getByText("12 soal ditemukan")).toBeVisible();
-    await expect(page.getByText("Halaman 1 dari 2 · 12 soal")).toBeVisible();
+    await expect(page.getByText("27 soal ditemukan")).toBeVisible();
+    await expect(page.getByText("Halaman 1 dari 2 · 27 soal")).toBeVisible();
   } finally { await cleanupTopics(client, topics); await client.end(); }
 });
 

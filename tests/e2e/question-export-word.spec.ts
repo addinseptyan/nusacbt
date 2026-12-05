@@ -27,7 +27,7 @@ test("ekspor soal Word menyertakan rumus, tabel, Arab, gambar, dan dapat diimpor
     await page.getByLabel("File Word").setInputFiles(templateDocx);
     await page.getByRole("button", { name: "Periksa pratinjau" }).click();
     await expect(page.getByRole("heading", { name: "Pratinjau soal" })).toBeVisible();
-    await page.getByRole("button", { name: /^Import \d+ Soal Valid$/ }).click();
+    await page.getByRole("button", { name: /^Import \d+ Soal Valid( ke .+)?$/ }).click();
     const confirm = page.getByRole("dialog", { name: "Simpan hasil impor?" });
     await confirm.getByRole("button", { name: "Ya, simpan impor" }).click();
     await expect(page.getByRole("status").filter({ hasText: "4 soal berhasil ditambahkan" })).toBeVisible();
@@ -71,7 +71,7 @@ test("ekspor soal Word menyertakan rumus, tabel, Arab, gambar, dan dapat diimpor
     });
     await page.getByRole("button", { name: "Periksa pratinjau" }).click();
     await expect(page.getByRole("heading", { name: "Pratinjau soal" })).toBeVisible();
-    await page.getByRole("button", { name: /^Import \d+ Soal Valid$/ }).click();
+    await page.getByRole("button", { name: /^Import \d+ Soal Valid( ke .+)?$/ }).click();
     await page.getByRole("dialog", { name: "Simpan hasil impor?" }).getByRole("button", { name: "Ya, simpan impor" }).click();
     await expect(page.getByRole("status").filter({ hasText: "4 soal berhasil ditambahkan" })).toBeVisible();
 
