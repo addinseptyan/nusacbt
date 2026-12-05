@@ -53,6 +53,7 @@ function TopicEditor({
   const [error, setError] = useState<TopicError>(null);
   const [pending, startTransition] = useTransition();
   const [tags, setTags] = useState<string[]>(() => topic?.tags ?? []);
+  const [tagSearch, setTagSearch] = useState("");
   const [tagDraft, setTagDraft] = useState("");
 
   function handleOpenChange(next: boolean) {
@@ -116,9 +117,11 @@ function TopicEditor({
     });
   }
 
+  const tagSearchKey = tagSearch.trim().toLowerCase();
   const unusedSuggestions = allExistingTags.filter(
-    (suggestion) => !tags.some((existing) => existing.toLowerCase() === suggestion.toLowerCase()),
-  ).slice(0, 8);
+    (suggestion) => !tags.some((existing) => existing.toLowerCase() === suggestion.toLowerCase())
+      && (!tagSearchKey || suggestion.toLowerCase().includes(tagSearchKey)),
+  );
 
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
@@ -184,8 +187,11 @@ function TopicEditor({
             )}
             {unusedSuggestions.length > 0 && (
               <div className="space-y-1 pt-1">
-                <p className="text-[11px] text-muted-foreground">Klik tag yang sudah ada untuk memakai ulang:</p>
-                <div className="flex flex-wrap gap-1.5">
+                <p className="text-[11px] text-muted-foreground">Klik tag yang sudah ada untuk memakai ulang ({allExistingTags.length} tag tersedia):</p>
+                {allExistingTags.length > 8 && (
+                  <Input aria-label="Cari tag yang sudah ada" value={tagSearch} onChange={(event) => setTagSearch(event.target.value)} placeholder="Cari tag" className="h-8 text-xs" />
+                )}
+                <div className="flex max-h-40 flex-wrap gap-1.5 overflow-y-auto pr-1">
                   {unusedSuggestions.map((suggestion) => (
                     <button
                       key={suggestion}

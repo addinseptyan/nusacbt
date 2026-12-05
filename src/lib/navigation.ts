@@ -39,6 +39,12 @@ export const navigation: NavigationSection[] = [
         permissions: ["topics.manage", "questions.manage"],
       },
       {
+        title: "Tag Mata Pelajaran",
+        href: "/data-modul/tag",
+        description: "Lihat, ubah nama, gabungkan, dan hapus tag mata pelajaran.",
+        permissions: ["topics.manage"],
+      },
+      {
         title: "Import Soal Word",
         href: "/data-modul/import-soal",
         description: "Tambahkan soal dari dokumen Word sesuai template yang disepakati.",
