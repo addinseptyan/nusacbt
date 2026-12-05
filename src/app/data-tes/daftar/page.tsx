@@ -8,6 +8,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { requireAdminAccess } from "@/lib/admin-auth";
 import { APP_TIME_ZONE_IANA, loadDefaultTimeZoneWithClient } from "@/lib/app-settings-service";
 import type { ExamPeriodOption, ExamTest, ExamTimeZone } from "@/lib/exam-test-types";
+import { summarizeTestSubjects } from "@/lib/exam-test-subjects.mjs";
 import { getPostgresPool } from "@/lib/postgres";
 import type { Question, QuestionLetter, QuestionTopicOption } from "@/lib/question-types";
 
@@ -125,6 +126,8 @@ export default async function ExamTestsPage() {
         { letter: "E", text: row.e, rich: row.richE, hasImage: row.hasE },
       ],
     }));
+    const topicNameById = new Map(questions.map((question) => [question.id, question.topicName]));
+    tests = tests.map((test) => ({ ...test, subjects: summarizeTestSubjects(test.questionIds, topicNameById) }));
   } catch {
     if (client) await client.query("ROLLBACK").catch(() => {});
     return (
