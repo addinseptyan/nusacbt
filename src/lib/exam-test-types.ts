@@ -6,6 +6,7 @@ export type ExamTestRunSummary = {
   makeup: ExamTestRunStatusSummary;
   remedial: ExamTestRunStatusSummary;
 };
+export type ExamTestSubjectSummary = { name: string; count: number };
 export type ExamTest = {
   id: string;
   revision: string;
@@ -22,5 +23,6 @@ export type ExamTest = {
   shuffleQuestions: boolean;
   shuffleOptions: boolean;
   questionIds: string[];
+  subjects?: ExamTestSubjectSummary[];
   runSummary?: ExamTestRunSummary;
 };

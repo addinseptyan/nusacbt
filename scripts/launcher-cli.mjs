@@ -47,7 +47,7 @@ async function readAppVersion() {
   } catch {
     // Abaikan dan kembalikan fallback default.
   }
-  return "1.1.10";
+  return "1.1.11";
 }
 
 async function getMigrationFiles() {
