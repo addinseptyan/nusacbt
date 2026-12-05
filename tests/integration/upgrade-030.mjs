@@ -22,8 +22,10 @@ const quote = (s) => {
 async function snapshot(tables) {
   const out = {};
   for (const table of tables) {
+    // Kolom posisi gambar ditambahkan migrasi 031; nilainya NULL untuk semua soal lama.
+    const expr = (table === "question_bank" || table === "exam_question_snapshots") ? "(to_jsonb(r)-'prompt_image_index')" : "to_jsonb(r)";
     const data = await client.query(
-      `SELECT COALESCE(jsonb_agg(to_jsonb(r) ORDER BY to_jsonb(r)::text),'[]'::jsonb) AS rows FROM ${quote(table)} r`,
+      `SELECT COALESCE(jsonb_agg(${expr} ORDER BY ${expr}::text),'[]'::jsonb) AS rows FROM ${quote(table)} r`,
     );
     out[table] = createHash("sha256").update(JSON.stringify(data.rows[0].rows)).digest("hex");
   }

@@ -22,7 +22,8 @@ const quote = (s) => {
 async function snapshot(tables) {
   const out = {};
   for (const table of tables) {
-    const expr = table === "app_settings"
+    const expr = (table === "question_bank" || table === "exam_question_snapshots") ? "(to_jsonb(r)-'prompt_image_index')"
+      : table === "app_settings"
       ? "(to_jsonb(r)-'default_time_zone'-'timeline_default_days'-'letterhead_image'-'letterhead_image_mime')"
       : table === "exam_tests"
         ? "(to_jsonb(r)-'tags'-'tags_signature')"

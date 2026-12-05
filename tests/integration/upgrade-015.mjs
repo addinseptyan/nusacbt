@@ -44,7 +44,8 @@ function encodeIdentifier(value) {
 async function snapshot(tables, sequences) {
   const result = {};
   for (const table of tables) {
-    const object = table === "exam_periods"
+    const object = (table === "question_bank" || table === "exam_question_snapshots") ? "(to_jsonb(r)-'prompt_image_index')"
+      : table === "exam_periods"
       ? "(to_jsonb(r)-'academic_year_id'-'is_active')"
       : table === "question_topics" || table === "exam_tests"
         ? "(to_jsonb(r)-'tags'-'tags_signature')"
@@ -151,6 +152,8 @@ try {
   assert.deepEqual(await snapshot(tables, sequences), before);
   assert.equal((await client.query("SELECT count(*)::int AS n FROM admin_users WHERE NOT (is_superuser AND is_active AND full_name = username AND role_id IS NULL)")).rows[0].n, 0);
   assert.equal((await client.query("SELECT count(*)::int AS n FROM nusacbt_schema_migrations")).rows[0].n, files.length);
+  // Kolom posisi gambar (031) tidak mengubah soal lama: nilainya NULL dan tidak ikut perbandingan snapshot di atas.
+  assert.equal((await client.query("SELECT count(*)::int AS n FROM question_bank WHERE prompt_image_index IS NOT NULL")).rows[0].n, 0);
   assert.deepEqual((await client.query("SELECT id,period_id FROM participant_login_settings")).rows, [{ id: 1, period_id: null }]);
   assert.equal((await client.query("SELECT 1 FROM participant_sessions")).rowCount, 0); // Dihapus oleh migrasi 024 sampai periode dipetakan.
   assert.equal((await client.query("SELECT 1 FROM exam_periods WHERE academic_year_id IS NOT NULL")).rowCount, 0);

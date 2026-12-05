@@ -28,7 +28,8 @@ async function snapshot(tables, sequences) {
   for (const table of tables) {
     // Semua kolom versi 020, termasuk status ragu, harus identik;
     // academic_year_id ditambahkan pada migrasi 024 dan diperiksa terpisah.
-    const object = table === "exam_periods"
+    const object = (table === "question_bank" || table === "exam_question_snapshots") ? "(to_jsonb(r)-'prompt_image_index')"
+      : table === "exam_periods"
       ? "(to_jsonb(r)-'academic_year_id'-'is_active')"
       : table === "question_topics" || table === "exam_tests"
         ? "(to_jsonb(r)-'tags'-'tags_signature')"
