@@ -1,6 +1,6 @@
 # Panduan Import Soal Word
 
-Panduan ini berlaku untuk NusaCBT 1.1.11. Import Soal Word membaca tabel `.docx`, menampilkan semua draf yang dapat dikenali, lalu meminta admin memeriksa dan menyunting sebelum soal ditambahkan.
+Panduan ini berlaku untuk NusaCBT 1.1.12. Import Soal Word membaca tabel `.docx`, menampilkan semua draf yang dapat dikenali, lalu meminta admin memeriksa dan menyunting sebelum soal ditambahkan.
 
 ## Format dokumen
 

@@ -856,6 +856,7 @@ const RESET_DATABASE_TABLES = [
   "school_students",
   "school_majors",
   "question_topics",
+  "topic_tags",
   "academic_years",
   "participant_login_attempts",
   "participant_password_key_binding",

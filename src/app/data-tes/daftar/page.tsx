@@ -126,8 +126,8 @@ export default async function ExamTestsPage() {
         { letter: "E", text: row.e, rich: row.richE, hasImage: row.hasE },
       ],
     }));
-    const topicNameById = new Map(questions.map((question) => [question.id, question.topicName]));
-    tests = tests.map((test) => ({ ...test, subjects: summarizeTestSubjects(test.questionIds, topicNameById) }));
+    const topicByQuestionId = new Map(questions.map((question) => [question.id, { topicId: question.topicId, name: question.topicName, tags: question.topicTags }]));
+    tests = tests.map((test) => ({ ...test, subjects: summarizeTestSubjects(test.questionIds, topicByQuestionId) }));
   } catch {
     if (client) await client.query("ROLLBACK").catch(() => {});
     return (
