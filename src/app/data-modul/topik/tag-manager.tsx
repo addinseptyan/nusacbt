@@ -2,10 +2,10 @@
 
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { Pencil, Tags } from "lucide-react";
+import { Pencil, Tags, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { renameTopicTag } from "@/app/data-modul/topik/tag-actions";
+import { deleteTopicTag, renameTopicTag } from "@/app/data-modul/topik/tag-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -14,7 +14,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { TagUsage } from "@/lib/topic-tags-types";
 
-type Target = { tag: string; count: number };
+type Target = { tag: string; count: number; mode: "rename" | "delete" };
 
 export function TagManager({ usage, canManage }: { usage: TagUsage[]; canManage: boolean }) {
   const router = useRouter();
@@ -25,13 +25,14 @@ export function TagManager({ usage, canManage }: { usage: TagUsage[]; canManage:
 
   // Tag baru yang sama dengan tag lain (tanpa memperhatikan huruf besar-kecil) akan digabung.
   const mergeTarget = useMemo(() => {
-    if (!target) return null;
+    if (!target || target.mode !== "rename") return null;
     const next = draft.trim().toLowerCase();
     if (!next || next === target.tag.toLowerCase()) return null;
     return usage.find((item) => item.tag.toLowerCase() === next) ?? null;
   }, [draft, target, usage]);
 
-  function openRename(item: TagUsage) { setTarget({ tag: item.tag, count: item.count }); setDraft(item.tag); setError(null); }
+  function openRename(item: TagUsage) { setTarget({ tag: item.tag, count: item.count, mode: "rename" }); setDraft(item.tag); setError(null); }
+  function openDelete(item: TagUsage) { setTarget({ tag: item.tag, count: item.count, mode: "delete" }); setError(null); }
   function close() { if (!pending) { setTarget(null); setError(null); } }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -39,11 +40,11 @@ export function TagManager({ usage, canManage }: { usage: TagUsage[]; canManage:
     if (!target) return;
     const data = new FormData();
     data.set("from", target.tag);
-    data.set("to", draft.trim());
+    if (target.mode === "rename") data.set("to", draft.trim());
     setError(null);
     startTransition(async () => {
       try {
-        const result = await renameTopicTag(data);
+        const result = target.mode === "rename" ? await renameTopicTag(data) : await deleteTopicTag(data);
         if (!result.ok) return setError(result.error);
         setTarget(null);
         toast.success(result.message);
@@ -63,7 +64,7 @@ export function TagManager({ usage, canManage }: { usage: TagUsage[]; canManage:
             <Badge variant="secondary" className="rounded-full text-[10px]">{usage.length} tag</Badge>
           </div>
           <p className="mt-1 text-[12px] text-muted-foreground">
-            Ubah nama tag berlaku ke semua mata pelajaran yang memakainya. Jika nama baru sudah ada, keduanya digabung.
+            Ubah nama tag berlaku ke semua mata pelajaran yang memakainya. Jika nama baru sudah ada, keduanya digabung. Tag yang tidak dipakai mata pelajaran mana pun bisa dihapus.
           </p>
         </div>
       </div>
@@ -78,7 +79,12 @@ export function TagManager({ usage, canManage }: { usage: TagUsage[]; canManage:
                 <span className="text-xs text-muted-foreground">{item.count} mata pelajaran</span>
               </div>
               {canManage && (
-                <Button type="button" variant="outline" size="sm" aria-label={`Ubah tag ${item.tag}`} onClick={() => openRename(item)}><Pencil className="size-3.5" /> Ubah nama</Button>
+                <div className="flex gap-2">
+                  <Button type="button" variant="outline" size="sm" aria-label={`Ubah tag ${item.tag}`} onClick={() => openRename(item)}><Pencil className="size-3.5" /> Ubah nama</Button>
+                  {item.count === 0 && (
+                    <Button type="button" variant="outline" size="sm" aria-label={`Hapus tag ${item.tag}`} onClick={() => openDelete(item)}><Trash2 className="size-3.5" /> Hapus</Button>
+                  )}
+                </div>
               )}
             </li>
           ))}
@@ -90,21 +96,25 @@ export function TagManager({ usage, canManage }: { usage: TagUsage[]; canManage:
           <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-md" showCloseButton={!pending}>
             <form onSubmit={submit} className="space-y-4">
               <DialogHeader>
-                <DialogTitle className="flex items-center gap-2"><Tags className="size-4" aria-hidden="true" /> Ubah nama tag</DialogTitle>
+                <DialogTitle className="flex items-center gap-2"><Tags className="size-4" aria-hidden="true" /> {target.mode === "rename" ? "Ubah nama tag" : "Hapus tag?"}</DialogTitle>
                 <DialogDescription>
-                  Tag <strong className="break-words text-foreground">{target.tag}</strong> dipakai oleh {target.count} mata pelajaran.
+                  {target.mode === "rename"
+                    ? <>Tag <strong className="break-words text-foreground">{target.tag}</strong> dipakai oleh {target.count} mata pelajaran.</>
+                    : <>Tag <strong className="break-words text-foreground">{target.tag}</strong> tidak dipakai mata pelajaran mana pun dan akan dihapus dari daftar.</>}
                 </DialogDescription>
               </DialogHeader>
-              <div className="space-y-2">
-                <label htmlFor="tag-new-name" className="text-xs font-semibold">Nama tag baru</label>
-                <Input id="tag-new-name" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={30} disabled={pending} autoFocus />
-                {mergeTarget && <p className="text-xs text-amber-700 dark:text-amber-300">Tag &quot;{mergeTarget.tag}&quot; sudah ada. Keduanya akan digabung.</p>}
-              </div>
+              {target.mode === "rename" && (
+                <div className="space-y-2">
+                  <label htmlFor="tag-new-name" className="text-xs font-semibold">Nama tag baru</label>
+                  <Input id="tag-new-name" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={30} disabled={pending} autoFocus />
+                  {mergeTarget && <p className="text-xs text-amber-700 dark:text-amber-300">Tag &quot;{mergeTarget.tag}&quot; sudah ada. Keduanya akan digabung.</p>}
+                </div>
+              )}
               {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
               <DialogFooter className="flex-wrap gap-2">
                 <Button type="button" variant="outline" disabled={pending} onClick={close}>Batal</Button>
-                <Button type="submit" disabled={pending || !draft.trim()}>
-                  {pending ? <><Spinner aria-hidden="true" /> Menyimpan...</> : "Simpan nama tag"}
+                <Button type="submit" variant={target.mode === "delete" ? "destructive" : "default"} disabled={pending || (target.mode === "rename" && !draft.trim())}>
+                  {pending ? <><Spinner aria-hidden="true" /> Menyimpan...</> : target.mode === "rename" ? "Simpan nama tag" : "Ya, hapus tag"}
                 </Button>
               </DialogFooter>
             </form>

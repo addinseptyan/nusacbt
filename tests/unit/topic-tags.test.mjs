@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { replaceTagInList, summarizeTagUsage } from "../../src/lib/topic-tags.mjs";
+import { mergeTagRegistry, replaceTagInList, summarizeTagUsage } from "../../src/lib/topic-tags.mjs";
 
 test("rekap tag menghitung pemakaian tanpa memperhatikan huruf besar-kecil", () => {
   const usage = summarizeTagUsage([
@@ -39,4 +39,19 @@ test("tag pengganti yang tidak valid ditolak", () => {
   const tooLong = "x".repeat(31);
   const result = replaceTagInList(["Kelas X"], "Kelas X", tooLong);
   assert.equal(result.ok, false);
+});
+
+test("daftar tag menggabungkan registri dengan pemakaian; tag tanpa pemakaian tetap tampil dengan nol", () => {
+  const usage = [{ tag: "kelas x", count: 2 }, { tag: "Semester 1", count: 1 }];
+  const merged = mergeTagRegistry(["Kelas X", "Tidak Dipakai", "kelas x"], usage);
+  assert.deepEqual(merged, [
+    { tag: "Kelas X", count: 2 },
+    { tag: "Semester 1", count: 1 },
+    { tag: "Tidak Dipakai", count: 0 },
+  ]);
+});
+
+test("tag yang dipakai mata pelajaran tetapi belum ada di registri tetap masuk daftar", () => {
+  const merged = mergeTagRegistry([], [{ tag: "Lama", count: 3 }]);
+  assert.deepEqual(merged, [{ tag: "Lama", count: 3 }]);
 });

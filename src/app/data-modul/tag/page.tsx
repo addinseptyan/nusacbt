@@ -6,7 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { requireAdminAccess } from "@/lib/admin-auth";
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
 import { getPostgresPool } from "@/lib/postgres";
-import { summarizeTagUsage } from "@/lib/topic-tags.mjs";
+import { mergeTagRegistry, summarizeTagUsage } from "@/lib/topic-tags.mjs";
 
 export const metadata = { title: "Tag Mata Pelajaran" };
 export const dynamic = "force-dynamic";
@@ -20,10 +20,10 @@ export default async function TopicTagsPage() {
 
   let usage;
   try {
-    const result = await getPostgresPool().query<{ name: string; tags: string[] }>(
-      `SELECT name, tags FROM question_topics ORDER BY lower(name), tags_signature, name, id`,
-    );
-    usage = summarizeTagUsage(result.rows);
+    const pool = getPostgresPool();
+    const registry = await pool.query<{ name: string }>("SELECT name FROM topic_tags ORDER BY lower(name), name");
+    const topics = await pool.query<{ name: string; tags: string[] }>("SELECT name, tags FROM question_topics ORDER BY lower(name), tags_signature, name, id");
+    usage = mergeTagRegistry(registry.rows.map((row) => row.name), summarizeTagUsage(topics.rows));
   } catch {
     return (
       <div className="mx-auto w-full max-w-[1500px] px-4 py-8 sm:px-7 lg:px-9">

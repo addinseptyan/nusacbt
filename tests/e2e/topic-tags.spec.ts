@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import pg from "pg";
 
 import { loginAsAdmin } from "./helpers";
@@ -87,6 +87,63 @@ test("ubah nama tag ditolak dan tidak mengubah data jika membuat dua mapel sama"
     expect(rows.map((r) => r.tags)).toEqual([[tagA], [tagB]]);
   } finally {
     await cleanupTopics(client, topics);
+    await client.end();
+  }
+});
+
+async function openEditor(page: Page, name?: string): Promise<Locator> {
+  if (name) await page.getByRole("button", { name: `Ubah mata pelajaran ${name}`, exact: true }).click();
+  else await page.getByRole("button", { name: "Tambah mata pelajaran", exact: true }).click();
+  const dialog = page.getByRole("dialog", { name: name ? "Ubah mata pelajaran" : "Tambah mata pelajaran" });
+  await expect(dialog).toBeVisible();
+  return dialog;
+}
+
+test("registri tag: tag yang tidak lagi dipakai tetap ada dan bisa dihapus, tag yang masih dipakai tidak bisa", async ({ page }) => {
+  test.setTimeout(120_000);
+  const client = testDatabase(); await client.connect(); const tag = suffix(); const topics: string[] = [];
+  const subject = `Mapel Registri ${tag}`, tagLife = `Tag Hidup ${tag}`, tagKeep = `Tag Pakai ${tag}`;
+  try {
+    await loginAsAdmin(page);
+    await page.goto("/data-modul/topik");
+
+    // 1. Tambah mata pelajaran dengan dua tag.
+    let editor = await openEditor(page);
+    await editor.getByLabel("Nama mata pelajaran").fill(subject);
+    await editor.getByLabel("Tag pengelompokan (opsional)").fill(`${tagLife}, ${tagKeep}`);
+    await editor.getByRole("button", { name: "Tambah tag" }).click();
+    await editor.getByRole("button", { name: "Simpan mata pelajaran" }).click();
+    await expect(editor).toBeHidden();
+    topics.push((await client.query<{ id: string }>("SELECT id::text AS id FROM question_topics WHERE name=$1", [subject])).rows[0].id);
+
+    // 2. Lepas tagLife dari mata pelajaran tersebut.
+    editor = await openEditor(page, subject);
+    await editor.getByRole("button", { name: `Hapus tag ${tagLife}`, exact: true }).click();
+    await editor.getByRole("button", { name: "Simpan mata pelajaran" }).click();
+    await expect(editor).toBeHidden();
+
+    // 3. tagLife tetap ada di daftar dengan nol pemakaian dan bisa dihapus; tagKeep tidak.
+    await page.getByRole("link", { name: "Tag Mata Pelajaran", exact: true }).click();
+    await expect(page).toHaveURL(/\/data-modul\/tag$/);
+    const rowOf = (text: string) => page.getByRole("list", { name: "Daftar tag mata pelajaran" }).getByRole("listitem").filter({ has: page.getByText(text, { exact: true }) });
+    await expect(rowOf(tagLife)).toContainText("0 mata pelajaran");
+    await expect(rowOf(tagKeep)).toContainText("1 mata pelajaran");
+    await expect(page.getByRole("button", { name: `Hapus tag ${tagKeep}`, exact: true })).toHaveCount(0);
+
+    // 4. Hapus tag yang tidak dipakai.
+    await page.getByRole("button", { name: `Hapus tag ${tagLife}`, exact: true }).click();
+    const dialog = page.getByRole("dialog", { name: "Hapus tag?", exact: true });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole("button", { name: "Ya, hapus tag", exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect(rowOf(tagLife)).toHaveCount(0);
+    const left = await client.query<{ n: string }>("SELECT count(*)::text AS n FROM topic_tags WHERE lower(name)=lower($1)", [tagLife]);
+    expect(left.rows[0].n).toBe("0");
+    // tagKeep tetap ada di registri dan di mata pelajaran.
+    await expect(rowOf(tagKeep)).toContainText("1 mata pelajaran");
+  } finally {
+    await cleanupTopics(client, topics);
+    await client.query("DELETE FROM topic_tags WHERE lower(name)=lower($1) OR lower(name)=lower($2)", [tagLife, tagKeep]);
     await client.end();
   }
 });

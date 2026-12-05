@@ -23,6 +23,7 @@ export const BACKUP_DOMAIN_TABLES = Object.freeze([
   "participant_login_global_limit",
   "participant_password_key_binding",
   "question_topics",
+  "topic_tags",
   "school_majors",
   "school_students",
   "academic_year_settings",
