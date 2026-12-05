@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpenCheck, ChevronLeft, ChevronRight, Eye, ImageIcon, Info, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { deleteQuestion, saveQuestion } from "@/app/data-modul/soal/actions";
+import { deleteQuestion, deleteQuestions, deleteTopicQuestions, saveQuestion } from "@/app/data-modul/soal/actions";
 import { useCanDevCascadeDelete } from "@/components/admin-user-context";
 import { DevCascadeDeleteDialog } from "@/components/dev-cascade-delete-dialog";
 import { QuestionRichDisplay } from "@/components/question-rich-display";
@@ -24,6 +24,8 @@ import { QUESTION_IMAGE_SLOTS, QUESTION_LETTERS, type Question, type QuestionIma
 import { formatTopicLabel, matchesMultiKeyword } from "@/lib/topic-validation.mjs";
 
 const PAGE_SIZE = 10;
+// Batas yang sama dengan server (QUESTION_BATCH_MAX).
+const BATCH_DELETE_MAX = 500;
 // Pemeriksaan awal untuk pengalaman pengguna; server tetap memverifikasi ulang.
 const IMAGE_MAX_BYTES = 1024 * 1024;
 const dialogClass = "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-3xl";
@@ -190,7 +192,7 @@ function QuestionDetail({ question, onClose }: { question: Question | null; onCl
             <Badge variant="secondary" className="max-w-full break-words">{question.topicName}</Badge>
             {(question.topicTags ?? []).map((tag) => <Badge key={tag} variant="outline" className="rounded-full border-amber-300 bg-amber-50 text-[10px] font-medium text-amber-900 dark:border-amber-700 dark:bg-amber-950/60 dark:text-amber-200">{tag}</Badge>)}
           </div>
-          <div><h3 className="text-sm font-bold">Isi soal</h3><div className="mt-2 text-sm"><QuestionRichDisplay document={question.promptRich} fallback={question.prompt} /></div>{question.hasPromptImage && <QuestionImage question={question} slot="prompt" alt="Gambar soal" />}</div>
+          <div><h3 className="text-sm font-bold">Isi soal</h3><div className="mt-2 text-sm">{question.prompt.trim() ? <QuestionRichDisplay document={question.promptRich} fallback={question.prompt} /> : null}</div>{question.hasPromptImage && <QuestionImage question={question} slot="prompt" alt="Gambar soal" />}</div>
           <div className="space-y-2"><h3 className="text-sm font-bold">Pilihan jawaban</h3>{question.options.map((option) => <div key={option.letter} className="rounded-xl border border-border p-3"><div className="flex items-center gap-2"><span className="text-sm font-bold">{option.letter}.</span>{option.letter === question.correctOption && <Badge className="rounded-full">Jawaban benar</Badge>}</div><div className="mt-1 text-sm"><QuestionRichDisplay document={option.rich} fallback={option.text} /></div>{option.hasImage && <QuestionImage question={question} slot={option.letter} alt={`Gambar pilihan ${option.letter}`} />}</div>)}</div>
         </div>}
         <DialogFooter className="rounded-b-2xl"><Button type="button" variant="outline" onClick={onClose}>Tutup</Button></DialogFooter>
@@ -258,6 +260,103 @@ function DeleteQuestionDialog({
   );
 }
 
+function BatchDeleteDialog({ items, onClose, onDeleted }: { items: { id: string; revision: string }[] | null; onClose: () => void; onDeleted: () => void }) {
+  const router = useRouter();
+  const canRelease = useCanDevCascadeDelete();
+  const [release, setRelease] = useState(false);
+  const [error, setError] = useState<QuestionError>(null);
+  const [pending, startTransition] = useTransition();
+  function close() { if (!pending) { setRelease(false); setError(null); onClose(); } }
+  function reload() { setRelease(false); setError(null); onClose(); router.refresh(); }
+  function remove() {
+    if (!items) return;
+    const data = new FormData();
+    for (const item of items) { data.append("id", item.id); data.append("revision", item.revision); }
+    if (release) data.set("releaseExamLinks", "1");
+    setError(null);
+    startTransition(async () => {
+      try {
+        const result = await deleteQuestions(data);
+        if (!result.ok) return setError({ message: result.error, reload: result.reload });
+        setRelease(false); onClose(); onDeleted(); toast.success(result.message); router.refresh();
+      } catch { setError({ message: "Hasil penghapusan belum dapat dipastikan. Periksa sesi dan koneksi, lalu muat ulang daftar sebelum mencoba lagi.", reload: true }); }
+    });
+  }
+  return (
+    <Dialog open={items !== null} onOpenChange={(next) => { if (!next) close(); }}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-md" showCloseButton={!pending} onEscapeKeyDown={(event) => { if (pending) event.preventDefault(); }} onInteractOutside={(event) => { if (pending) event.preventDefault(); }}>
+        <DialogHeader><DialogTitle className="text-lg font-bold">Hapus {items?.length ?? 0} soal terpilih?</DialogTitle><DialogDescription>{release ? "Soal yang dipilih beserta gambarnya akan dihapus permanen, termasuk yang masih dipakai. Relasi di tes dan jadwal dilepas; riwayat pengerjaan siswa tetap tersimpan. Tindakan ini tidak dapat dibatalkan." : "Soal yang dipilih beserta gambarnya akan dihapus permanen. Soal yang masih dipakai di tes atau jadwal ujian akan dilewati."}</DialogDescription></DialogHeader>
+        {canRelease && (
+          <label className="flex items-start gap-2 rounded-lg border border-amber-400 p-3 text-sm dark:border-amber-700">
+            <input type="checkbox" className="mt-1 size-4" checked={release} disabled={pending} onChange={(event) => setRelease(event.target.checked)} />
+            <span>Mode Dev: lepaskan juga soal yang masih dipakai tes atau jadwal, lalu hapus</span>
+          </label>
+        )}
+        {error && <ErrorNotice error={error} onReload={reload} />}
+        <DialogFooter className="flex-wrap gap-2 rounded-b-2xl">
+          <Button type="button" variant="outline" disabled={pending} onClick={close}>Batal</Button>
+          <Button type="button" variant="destructive" disabled={pending} onClick={remove}>
+            {pending && <Spinner aria-hidden="true" />}
+            {pending ? "Menghapus..." : "Ya, hapus soal terpilih"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function TopicDeleteDialog({ topic, total, onClose, onDeleted }: { topic: { id: string; name: string } | null; total: number; onClose: () => void; onDeleted: () => void }) {
+  const router = useRouter();
+  const canRelease = useCanDevCascadeDelete();
+  const [release, setRelease] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [error, setError] = useState<QuestionError>(null);
+  const [pending, startTransition] = useTransition();
+  const matches = topic !== null && typed.trim() === topic.name;
+  function close() { if (!pending) { setTyped(""); setRelease(false); setError(null); onClose(); } }
+  function reload() { setTyped(""); setRelease(false); setError(null); onClose(); router.refresh(); }
+  function remove() {
+    if (!topic || !matches) return;
+    const data = new FormData();
+    data.set("topicId", topic.id);
+    data.set("confirmName", typed.trim());
+    if (release) data.set("releaseExamLinks", "1");
+    setError(null);
+    startTransition(async () => {
+      try {
+        const result = await deleteTopicQuestions(data);
+        if (!result.ok) return setError({ message: result.error, reload: result.reload });
+        setTyped(""); setRelease(false); onClose(); onDeleted(); toast.success(result.message); router.refresh();
+      } catch { setError({ message: "Hasil penghapusan belum dapat dipastikan. Periksa sesi dan koneksi, lalu muat ulang daftar sebelum mencoba lagi.", reload: true }); }
+    });
+  }
+  return (
+    <Dialog open={topic !== null} onOpenChange={(next) => { if (!next) close(); }}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-md" showCloseButton={!pending} onEscapeKeyDown={(event) => { if (pending) event.preventDefault(); }} onInteractOutside={(event) => { if (pending) event.preventDefault(); }}>
+        <DialogHeader><DialogTitle className="text-lg font-bold">Hapus semua soal mata pelajaran?</DialogTitle><DialogDescription>{release ? `Hingga ${total} soal di ${topic?.name} akan dihapus permanen, termasuk yang masih dipakai. Relasi di tes dan jadwal dilepas; riwayat pengerjaan siswa tetap tersimpan. Tindakan ini tidak dapat dibatalkan.` : `Hingga ${total} soal di ${topic?.name} akan dihapus permanen beserta gambarnya. Soal yang masih dipakai di tes atau jadwal ujian akan dilewati.`}</DialogDescription></DialogHeader>
+        <div className="space-y-2">
+          <label htmlFor="confirm-topic-name" className="text-sm font-semibold">Ketik “{topic?.name}” untuk konfirmasi</label>
+          <Input id="confirm-topic-name" value={typed} onChange={(event) => setTyped(event.target.value)} disabled={pending} autoComplete="off" />
+        </div>
+        {canRelease && (
+          <label className="flex items-start gap-2 rounded-lg border border-amber-400 p-3 text-sm dark:border-amber-700">
+            <input type="checkbox" className="mt-1 size-4" checked={release} disabled={pending} onChange={(event) => setRelease(event.target.checked)} />
+            <span>Mode Dev: lepaskan juga soal yang masih dipakai tes atau jadwal, lalu hapus</span>
+          </label>
+        )}
+        {error && <ErrorNotice error={error} onReload={reload} />}
+        <DialogFooter className="flex-wrap gap-2 rounded-b-2xl">
+          <Button type="button" variant="outline" disabled={pending} onClick={close}>Batal</Button>
+          <Button type="button" variant="destructive" disabled={pending || !matches} onClick={remove}>
+            {pending && <Spinner aria-hidden="true" />}
+            {pending ? "Menghapus..." : "Hapus semua soal"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 export function QuestionManager({
   topics,
   questions,
@@ -276,6 +375,9 @@ export function QuestionManager({
   const [viewing, setViewing] = useState<Question | null>(null);
   const [deleting, setDeleting] = useState<Question | null>(null);
   const [cascadeTarget, setCascadeTarget] = useState<Question | null>(null);
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  const [batchItems, setBatchItems] = useState<{ id: string; revision: string }[] | null>(null);
+  const [topicDeleting, setTopicDeleting] = useState(false);
 
   const topicCounts = useMemo(() => {
     const counts = new Map<string, number>();
@@ -325,6 +427,18 @@ export function QuestionManager({
     : `${filtered.length}${topicId ? ` dari ${questions.length}` : ""} soal`;
 
   function openEditor(question: Question | null) { setEditing(question); setEditorOpen(true); }
+  const selectedCount = selectedIds.size;
+  const overBatchLimit = selectedCount > BATCH_DELETE_MAX;
+  const allFilteredSelected = filtered.length > 0 && filtered.every((question) => selectedIds.has(question.id));
+  function toggleQuestion(id: string) {
+    setSelectedIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }
+  function toggleFiltered() {
+    setSelectedIds((prev) => { const next = new Set(prev); for (const question of filtered) { if (allFilteredSelected) next.delete(question.id); else next.add(question.id); } return next; });
+  }
+  function openBatchDelete() {
+    setBatchItems(questions.filter((question) => selectedIds.has(question.id)).map((question) => ({ id: question.id, revision: question.revision })));
+  }
 
   return (
     <>
@@ -348,7 +462,7 @@ export function QuestionManager({
       <Card className="max-w-5xl gap-0 overflow-visible overflow-x-clip rounded-[18px] bg-card py-0 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:px-6">
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2.5"><h2 className="text-[15px] font-bold">Daftar soal</h2><Badge variant="secondary" className="rounded-full text-[10px]">{headerTotalBadge}</Badge></div><p className="mt-1 text-[12px] text-muted-foreground">Kelola soal pilihan ganda untuk rancangan dan pelaksanaan tes.</p></div>
-          <Button onClick={() => openEditor(null)} disabled={topics.length === 0} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah soal</Button>
+          <div className="flex flex-wrap items-center gap-2">{isTopicScoped && scopedQuestions.length > 0 && <Button variant="outline" onClick={() => setTopicDeleting(true)} className="h-10 rounded-xl px-4 font-semibold text-destructive"><Trash2 className="size-4" /> Hapus semua soal</Button>}<Button onClick={() => openEditor(null)} disabled={topics.length === 0} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah soal</Button></div>
         </div>
         <div className={isTopicScoped ? "grid gap-4 border-b border-border px-5 py-4 sm:px-6" : "grid gap-4 border-b border-border px-5 py-4 sm:grid-cols-2 sm:px-6"}>
           <div><label htmlFor="question-search" className="mb-2 block text-[12px] font-semibold">Cari soal</label><div className="relative"><Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" /><Input id="question-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari teks soal, pilihan, atau tag (multi kata)" className="h-11 rounded-xl pl-9" /></div></div>
@@ -369,13 +483,27 @@ export function QuestionManager({
           )}
           {(query || (!isTopicScoped && topicId)) && <p aria-live="polite" className={`text-[11px] text-muted-foreground${isTopicScoped ? "" : " sm:col-span-2"}`}>{filtered.length} soal ditemukan</p>}
         </div>
+        {isTopicScoped && scopedQuestions.length > 0 && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3 text-[12px] sm:px-6">
+            <div className="flex flex-wrap items-center gap-4">
+              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="size-4 accent-primary" checked={allFilteredSelected} disabled={filtered.length === 0} onChange={toggleFiltered} /> Pilih semua hasil filter ({filtered.length})</label>
+              {selectedCount > 0 && <span aria-live="polite" className="text-muted-foreground">{selectedCount} soal dipilih{overBatchLimit ? ` · maksimal ${BATCH_DELETE_MAX} soal per penghapusan` : ""}</span>}
+            </div>
+            {selectedCount > 0 && (
+              <div className="flex flex-wrap gap-2">
+                <Button variant="outline" size="sm" onClick={() => setSelectedIds(new Set())} className="rounded-lg">Batal pilih</Button>
+                <Button variant="destructive" size="sm" disabled={overBatchLimit} onClick={openBatchDelete} className="rounded-lg"><Trash2 className="size-3.5" /> Hapus yang dipilih ({selectedCount})</Button>
+              </div>
+            )}
+          </div>
+        )}
         {visible.length === 0 ? <div className="flex flex-col items-center px-6 py-12 text-center"><BookOpenCheck className="size-7 text-muted-foreground" /><h3 className="mt-4 text-sm font-bold">{scopedQuestions.length === 0 ? "Belum ada soal" : "Soal tidak ditemukan"}</h3><p className="mt-1.5 text-[12px] leading-6 text-muted-foreground">{scopedQuestions.length === 0 ? "Tambahkan soal pilihan ganda pertama." : isTopicScoped ? "Coba kata kunci lain." : "Coba kata kunci atau mata pelajaran lain."}</p></div> : (
           <ul aria-label="Daftar soal" className="divide-y divide-border">
             {visible.map((question, idx) => {
               const rowNumber = currentPage * PAGE_SIZE + idx + 1;
               return (
                 <li key={question.id} data-question-id={question.id} className="flex min-w-0 flex-col gap-3 p-5 sm:flex-row sm:items-start sm:gap-5 sm:px-6">
-                  <div className="flex min-w-0 flex-1 items-start gap-3">
+                  <div className="flex min-w-0 flex-1 items-start gap-3">{isTopicScoped && <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" checked={selectedIds.has(question.id)} onChange={() => toggleQuestion(question.id)} aria-label={`Pilih soal ${question.id}`} />}
                     <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-xs font-bold tabular-nums text-white shadow-xs dark:bg-emerald-500 dark:text-slate-950" aria-label={`Nomor ${rowNumber}`}>
                       {rowNumber}.
                     </span>
@@ -387,7 +515,7 @@ export function QuestionManager({
                         ))}
                         {question.hasPromptImage && <span className="flex items-center gap-1 text-[11px] text-muted-foreground"><ImageIcon className="size-3.5" /> Bergambar</span>}
                       </div>
-                      <p className="mt-2 line-clamp-3 whitespace-pre-wrap break-words text-[13px] leading-6 font-semibold">{question.prompt || "Soal bergambar tanpa teks"}</p>
+                      <div className="mt-2 max-h-[4.5rem] overflow-hidden break-words text-sm font-semibold">{question.prompt.trim() ? <QuestionRichDisplay document={question.promptRich} fallback={question.prompt} /> : "Soal bergambar tanpa teks"}</div>
                       <p className="mt-1 text-[11px] text-muted-foreground">Kunci: {question.correctOption}</p>
                     </div>
                   </div>
@@ -402,6 +530,8 @@ export function QuestionManager({
       <QuestionEditor key={`${editing?.id ?? "new"}-${activeTopicId}-${editorOpen}`} question={editing} defaultTopicId={activeTopicId} lockedTopicId={initialTopicId} topicOptions={topicOptions} open={editorOpen} onOpenChange={setEditorOpen} />
       <QuestionDetail question={viewing} onClose={() => setViewing(null)} />
       <DeleteQuestionDialog question={deleting} onClose={() => setDeleting(null)} onRequestCascade={(item) => setCascadeTarget(item)} />
+      <BatchDeleteDialog items={batchItems} onClose={() => setBatchItems(null)} onDeleted={() => setSelectedIds(new Set())} />
+      <TopicDeleteDialog topic={topicDeleting && selectedTopic ? { id: selectedTopic.id, name: selectedTopic.name } : null} total={scopedQuestions.length} onClose={() => setTopicDeleting(false)} onDeleted={() => setSelectedIds(new Set())} />
       <DevCascadeDeleteDialog
         open={cascadeTarget !== null}
         onOpenChange={(open) => { if (!open) setCascadeTarget(null); }}

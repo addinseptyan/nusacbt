@@ -228,3 +228,122 @@ export async function deleteQuestion(formData: FormData): Promise<QuestionAction
   if (!id || !revision) return { ok: false, error: "Identitas atau versi soal tidak valid. Muat ulang daftar.", reload: true };
   return applyQuestionMutation({ kind: "delete", id, revision });
 }
+
+// Soal yang masih dipakai tes atau jadwal ujian dilewati; tidak ada yang dihapus diam-diam.
+const QUESTION_BATCH_MAX = 500;
+const USED_BY_EXAM = `(EXISTS (SELECT 1 FROM exam_test_questions etq WHERE etq.question_id = q.id) OR EXISTS (SELECT 1 FROM exam_schedule_custom_questions esq WHERE esq.question_id = q.id))`;
+type BatchTarget =
+  | { kind: "ids"; items: { id: string; revision: string }[] }
+  | { kind: "topic"; topicId: string; confirmName: string };
+type BatchRow = { id: string; revision: string; used: boolean };
+
+async function applyQuestionBatchDelete(target: BatchTarget, releaseExamLinks: boolean): Promise<QuestionActionResult> {
+  let client: PoolClient | undefined;
+  try {
+    client = await getPostgresPool().connect();
+    await client.query("BEGIN");
+    const admin = await lockActiveAdminSession(client);
+    if (!admin) throw new QuestionProblem("Sesi admin sudah berakhir. Masuk kembali sebelum melanjutkan.");
+    if (!adminHasPermission(admin, "questions.manage")) throw new QuestionProblem(PERMISSION_DENIED_MESSAGE);
+    if (releaseExamLinks) {
+      // Pelepasan relasi tes hanya untuk Superadmin pada Mode Dev, diperiksa ulang di server.
+      if (!admin.isSuperuser) throw new QuestionProblem("Hanya Superadmin yang dapat melepas soal dari tes pada Mode Dev.");
+      const mode = (await client.query<{ appMode: string }>('SELECT app_mode AS "appMode" FROM app_settings WHERE id = 1 FOR SHARE')).rows[0];
+      if (mode?.appMode !== "dev") throw new QuestionProblem("Pelepasan soal dari tes hanya diizinkan saat Mode Aplikasi diatur ke Dev.");
+    }
+    const stale = "Sebagian soal sudah berubah atau dihapus. Muat ulang daftar sebelum mencoba lagi.";
+    let rows: BatchRow[];
+    if (target.kind === "ids") {
+      const ids = target.items.map((item) => item.id);
+      rows = (await client.query<BatchRow>(
+        `SELECT q.id::text AS id, q.xmin::text AS revision, ${USED_BY_EXAM} AS used FROM question_bank q WHERE q.id = ANY($1::bigint[]) FOR UPDATE`, [ids],
+      )).rows;
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      if (rows.length !== ids.length || target.items.some((item) => byId.get(item.id)?.revision !== item.revision)) throw new QuestionProblem(stale, true);
+    } else {
+      const topic = (await client.query<{ name: string }>("SELECT name FROM question_topics WHERE id=$1::bigint FOR SHARE", [target.topicId])).rows[0];
+      if (!topic) throw new QuestionProblem("Mata pelajaran tidak ditemukan atau sudah dihapus. Muat ulang daftar.", true);
+      if (topic.name.trim() !== target.confirmName) throw new QuestionProblem("Nama mata pelajaran tidak cocok. Tidak ada soal yang dihapus.");
+      rows = (await client.query<BatchRow>(
+        `SELECT q.id::text AS id, q.xmin::text AS revision, ${USED_BY_EXAM} AS used FROM question_bank q WHERE q.topic_id = $1::bigint FOR UPDATE`, [target.topicId],
+      )).rows;
+    }
+    const usedRows = rows.filter((row) => row.used);
+    const released = { tests: 0, schedules: 0 };
+    let deletable: string[];
+    if (releaseExamLinks) {
+      deletable = rows.map((row) => row.id);
+      if (deletable.length) {
+        // Pengerjaan yang sedang berlangsung memblokir pelepasan, sama seperti penghapusan berdependensi.
+        const running = (await client.query<{ count: number }>(
+          `SELECT count(*)::int AS count FROM exam_attempts a
+           WHERE a.completed_at IS NULL AND a.deadline > clock_timestamp()
+             AND EXISTS (SELECT 1 FROM exam_attempt_questions aq JOIN exam_question_snapshots qs ON qs.id = aq.snapshot_id
+                         WHERE aq.attempt_id = a.id AND qs.source_question_id = ANY($1::bigint[]))`,
+          [deletable],
+        )).rows[0].count;
+        if (running > 0) throw new QuestionProblem(`Penghapusan ditolak: ada ${running} pengerjaan ujian yang masih berlangsung. Tunggu hingga ujian selesai atau waktu habis.`);
+      }
+      if (usedRows.length) {
+        // Riwayat pengerjaan memakai snapshot, jadi cukup melepas relasi tes dan jadwal.
+        const usedIds = usedRows.map((row) => row.id);
+        released.tests = (await client.query("DELETE FROM exam_test_questions WHERE question_id = ANY($1::bigint[])", [usedIds])).rowCount ?? 0;
+        released.schedules = (await client.query("DELETE FROM exam_schedule_custom_questions WHERE question_id = ANY($1::bigint[])", [usedIds])).rowCount ?? 0;
+      }
+    } else {
+      deletable = rows.filter((row) => !row.used).map((row) => row.id);
+    }
+    const skipped = rows.length - deletable.length;
+    if (deletable.length) {
+      const deleted = await client.query("DELETE FROM question_bank WHERE id = ANY($1::bigint[]) RETURNING id", [deletable]);
+      if (deleted.rowCount !== deletable.length) throw new QuestionProblem(stale, true);
+    }
+    const active = await lockActiveAdminSession(client);
+    if (!active || active.id !== admin.id) throw new QuestionProblem("Sesi admin sudah berakhir. Masuk kembali sebelum melanjutkan.");
+    await client.query("COMMIT");
+    const message = [
+      deletable.length ? `${deletable.length} soal berhasil dihapus.` : "Tidak ada soal yang dihapus.",
+      releaseExamLinks && usedRows.length ? `${usedRows.length} di antaranya masih dipakai; ${released.tests} relasi tes dan ${released.schedules} relasi jadwal dilepas. Riwayat pengerjaan siswa tetap tersimpan.` : "",
+      !releaseExamLinks && skipped ? `${skipped} soal dilewati karena masih dipakai di tes atau jadwal ujian.` : "",
+    ].filter(Boolean).join(" ");
+    revalidatePath("/data-modul/soal");
+    return { ok: true, message };
+  } catch (error) {
+    if (client) await client.query("ROLLBACK").catch(() => {});
+    if (error instanceof QuestionProblem) return { ok: false, error: error.message, reload: error.reload };
+    // Soal yang baru dipakai di antara pengecekan dan penghapusan membatalkan seluruh perubahan.
+    if (hasSqlState(error, "23503", "23001")) return { ok: false, error: "Sebagian soal baru saja dipakai oleh tes atau jadwal. Tidak ada perubahan. Muat ulang daftar.", reload: true };
+    return { ok: false, error: "Hasil penghapusan belum dapat dipastikan. Periksa koneksi dan migrasi, lalu muat ulang daftar sebelum mencoba lagi.", reload: true };
+  } finally { client?.release(); }
+}
+
+export async function deleteQuestions(formData: FormData): Promise<QuestionActionResult> {
+  const { allowed } = await requireAdminAccess("questions.manage");
+  if (!allowed) return { ok: false, error: PERMISSION_DENIED_MESSAGE };
+  const invalid = { ok: false as const, error: "Pilihan soal tidak valid. Muat ulang daftar.", reload: true };
+  const ids = formData.getAll("id");
+  const revisions = formData.getAll("revision");
+  if (ids.length === 0 || ids.length > QUESTION_BATCH_MAX || ids.length !== revisions.length) return invalid;
+  const items: { id: string; revision: string }[] = [];
+  for (let index = 0; index < ids.length; index += 1) {
+    const id = validDataId(ids[index]);
+    const revision = validTopicRevision(revisions[index]);
+    if (!id || !revision) return invalid;
+    items.push({ id, revision });
+  }
+  if (new Set(items.map((item) => item.id)).size !== items.length) return invalid;
+  const release = formData.get("releaseExamLinks");
+  if (release !== null && release !== "1") return invalid;
+  return applyQuestionBatchDelete({ kind: "ids", items }, release === "1");
+}
+
+export async function deleteTopicQuestions(formData: FormData): Promise<QuestionActionResult> {
+  const { allowed } = await requireAdminAccess("questions.manage");
+  if (!allowed) return { ok: false, error: PERMISSION_DENIED_MESSAGE };
+  const topicId = validDataId(formData.get("topicId"));
+  const confirmName = formData.get("confirmName");
+  if (!topicId || typeof confirmName !== "string" || !confirmName.trim()) return { ok: false, error: "Mata pelajaran tidak valid. Muat ulang daftar.", reload: true };
+  const release = formData.get("releaseExamLinks");
+  if (release !== null && release !== "1") return { ok: false, error: "Pilihan tidak valid. Muat ulang daftar.", reload: true };
+  return applyQuestionBatchDelete({ kind: "topic", topicId, confirmName: confirmName.trim() }, release === "1");
+}

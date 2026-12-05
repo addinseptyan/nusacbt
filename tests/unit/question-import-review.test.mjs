@@ -110,3 +110,18 @@ test("malformed or oversized review payloads are rejected", () => {
   assert.match(buildReviewedQuestionImport("x".repeat(6 * 1024 * 1024 + 1), [sourceQuestion()], "17").error, /terlalu besar/);
   assert.match(buildReviewedQuestionImport(JSON.stringify([reviewQuestion(2)]), [sourceQuestion()], "17").error, /tidak valid/);
 });
+
+test("dokumen rich hasil penyuntingan dipakai dan teks diturunkan dari dokumen, bukan dari klien", () => {
+  const boldPrompt = { type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: "Halo dunia", marks: [{ type: "bold" }] }] }] };
+  const input = reviewQuestion(1, { prompt: "teks palsu dari klien", promptRich: boldPrompt });
+  const result = run([input]);
+  assert.equal(result.ok, true, result.error);
+  assert.equal(result.questions[0].prompt.text, "Halo dunia");
+  assert.deepEqual(result.questions[0].prompt.rich.content[0].content[0].marks, [{ type: "bold" }]);
+});
+
+test("dokumen rich yang tidak dapat dibaca ditolak dengan pesan Indonesia", () => {
+  const result = run([reviewQuestion(1, { promptRich: "bukan dokumen" })]);
+  assert.equal(result.ok, false);
+  assert.match(result.error, /Format isi soal ke-1 tidak dapat dibaca/);
+});

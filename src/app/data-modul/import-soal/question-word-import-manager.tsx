@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -8,6 +8,8 @@ import { ArrowDownToLine, CheckCircle2, CircleAlert, FileText, Info, ListChecks,
 
 import { previewQuestionWord, saveQuestionWord } from "@/app/data-modul/import-soal/actions";
 import { QuestionRichDisplay } from "@/components/question-rich-display";
+import { QuestionRichEditor } from "@/components/question-rich-editor";
+import { sanitizeRichDocument } from "@/lib/question-rich.mjs";
 import { SearchableCombobox, type ComboboxOption } from "@/components/searchable-combobox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -15,7 +17,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { Textarea } from "@/components/ui/textarea";
 import { Spinner } from "@/components/ui/spinner";
 import type { QuestionImportPart, QuestionImportPreview, QuestionImportQuestion, QuestionImportReviewQuestion } from "@/lib/question-import-types";
 import type { QuestionTopicOption } from "@/lib/question-types";
@@ -26,45 +27,67 @@ function choiceLabel(index: number) {
   return index < 26 ? String.fromCharCode(65 + index) : String(index + 1);
 }
 
-function EditablePart({
+/**
+ * Tampilan saat tidak diedit memakai renderer yang sama dengan daftar dan detail soal.
+ * Editor rich text hanya muncul saat kotak difokuskan, dan keluar saat fokus pindah.
+ */
+function EditableRichPart({
   part,
   value,
+  doc,
   label,
   imageLabel,
   onChange,
   disabled,
-  rows,
 }: {
   part: QuestionImportPart;
   value: string;
+  doc: unknown;
   label: string;
   imageLabel: string;
-  onChange: (value: string) => void;
+  onChange: (doc: unknown, text: string) => void;
   disabled: boolean;
-  rows: number;
 }) {
   const [editing, setEditing] = useState(false);
-  const unchanged = value === part.text;
+  const pointerDown = useRef(false);
   const isPrompt = label === "Isi soal";
+  useEffect(() => {
+    const down = () => { pointerDown.current = true; };
+    const up = () => { pointerDown.current = false; };
+    window.addEventListener("pointerdown", down, true);
+    window.addEventListener("pointerup", up, true);
+    return () => {
+      window.removeEventListener("pointerdown", down, true);
+      window.removeEventListener("pointerup", up, true);
+    };
+  }, []);
+  function leaveEditor(event: FocusEvent<HTMLDivElement>) {
+    if (event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    if (pointerDown.current) {
+      // A click elsewhere: close only after the pointer is released, so the click reaches its target before the box shrinks.
+      window.addEventListener("pointerup", () => { window.setTimeout(() => setEditing(false), 0); }, { once: true });
+    } else {
+      setEditing(false);
+    }
+  }
   const image = part.imageUrl
     ? <Image unoptimized loading="lazy" decoding="async" src={part.imageUrl} width={360} height={220} alt={imageLabel} className="mt-2 h-auto max-h-36 w-auto max-w-full rounded-md border border-border object-contain" />
     : null;
 
   if (editing && !disabled) {
-    return <div className="min-w-0 space-y-2">
-      <Textarea
+    return <div
+      className="import-rich-edit min-w-0 space-y-2"
+      onBlur={leaveEditor}
+      onKeyDown={(event) => { if (event.key === "Escape") setEditing(false); }}
+    >
+      <QuestionRichEditor
         id={part.id}
+        label={label}
+        initialText={value}
+        initialDocument={doc}
+        disabled={false}
         autoFocus
-        value={value}
-        onChange={(event) => onChange(event.currentTarget.value)}
-        onBlur={() => setEditing(false)}
-        onKeyDown={(event) => { if (event.key === "Escape") event.currentTarget.blur(); }}
-        disabled={disabled}
-        rows={rows}
-        maxLength={isPrompt ? 5000 : 2000}
-        className="min-h-11 w-full min-w-0 resize-y rounded-lg bg-background text-sm leading-6"
-        placeholder={isPrompt ? "Tulis isi soal…" : "Tulis isi pilihan…"}
-        aria-label={label}
+        onRichChange={onChange}
       />
       {image}
     </div>;
@@ -76,7 +99,8 @@ function EditablePart({
     tabIndex={disabled ? -1 : 0}
     aria-disabled={disabled}
     aria-label={`Edit ${label}`}
-    onClick={() => { if (!disabled) setEditing(true); }}
+    // Open on mousedown: closing another editor shifts the layout before a click would complete.
+    onMouseDown={(event) => { if (!disabled && event.button === 0) setEditing(true); }}
     onKeyDown={(event) => { if (!disabled && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setEditing(true); } }}
     className={disabled
       ? "min-w-0 overflow-hidden rounded-lg bg-muted/30 px-3 py-2.5 text-sm leading-6 text-muted-foreground ring-1 ring-border/70"
@@ -84,7 +108,7 @@ function EditablePart({
   >
     {empty
       ? <p className="text-xs italic text-rose-700 dark:text-rose-300">{isPrompt ? "Klik untuk mengisi isi soal." : "Klik untuk mengisi pilihan."}</p>
-      : <QuestionRichDisplay document={unchanged ? part.rich : null} fallback={value} />}
+      : <QuestionRichDisplay document={doc} fallback={value} />}
     {image}
   </div>;
 }
@@ -104,18 +128,24 @@ function validationMessages(question: QuestionImportQuestion): string[] {
   return messages;
 }
 
-function questionSignature(question: QuestionImportQuestion): string {
-  return JSON.stringify([question.prompt.text, question.options.map((option) => option.text), question.correctIndex]);
+/** Compare rich documents after sanitizing, so a reverted edit matches the original preview. */
+function normalizedRich(doc: unknown): unknown {
+  if (doc == null) return null;
+  try { return sanitizeRichDocument(doc); } catch { return doc; }
 }
 
-function AnswerPart({ part, value, index, correct, questionNumber, disabled, onTextChange, onKeyChange, onRemove }: {
+function questionSignature(question: QuestionImportQuestion): string {
+  return JSON.stringify([question.prompt.text, normalizedRich(question.prompt.rich), question.options.map((option) => [option.text, normalizedRich(option.rich)]), question.correctIndex]);
+}
+
+function AnswerPart({ part, value, index, correct, questionNumber, disabled, onPartChange, onKeyChange, onRemove }: {
   part: QuestionImportPart;
   value: string;
   index: number;
   correct: boolean;
   questionNumber: number;
   disabled: boolean;
-  onTextChange: (value: string) => void;
+  onPartChange: (doc: unknown, text: string) => void;
   onKeyChange: () => void;
   onRemove: () => void;
 }) {
@@ -133,14 +163,14 @@ function AnswerPart({ part, value, index, correct, questionNumber, disabled, onT
         : "mt-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted text-xs font-extrabold text-foreground hover:border-emerald-400 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"}
     >{letter}</button>
     <div className="min-w-0 flex-1">
-      <EditablePart
+      <EditableRichPart
         part={part}
         value={value}
+        doc={part.rich}
         label={`Pilihan ${letter}`}
         imageLabel={`Gambar pilihan ${letter} soal ${questionNumber}`}
-        onChange={onTextChange}
+        onChange={onPartChange}
         disabled={disabled}
-        rows={2}
       />
     </div>
     <div className="flex shrink-0 flex-col items-end gap-1">
@@ -201,14 +231,14 @@ function QuestionCard({ question, busy, edited, onChange, onAddOption, onRemoveO
       </div>}
 
       <section aria-label={`Isi soal ${question.number}`} className="min-w-0">
-        <EditablePart
+        <EditableRichPart
           part={question.prompt}
           value={question.prompt.text}
+          doc={question.prompt.rich}
           label="Isi soal"
           imageLabel={`Gambar soal ${question.number}`}
-          onChange={(value) => onChange((current) => ({ ...current, prompt: { ...current.prompt, text: value } }))}
+          onChange={(doc, text) => onChange((current) => ({ ...current, prompt: { ...current.prompt, rich: doc, text } }))}
           disabled={busy || !question.included}
-          rows={3}
         />
       </section>
 
@@ -221,7 +251,7 @@ function QuestionCard({ question, busy, edited, onChange, onAddOption, onRemoveO
           correct={question.correctIndex === index}
           questionNumber={question.number}
           disabled={busy || !question.included}
-          onTextChange={(value) => onChange((current) => ({ ...current, options: current.options.map((part) => part.id === option.id ? { ...part, text: value } : part) }))}
+          onPartChange={(doc, text) => onChange((current) => ({ ...current, options: current.options.map((part) => part.id === option.id ? { ...part, rich: doc, text } : part) }))}
           onKeyChange={() => onChange((current) => ({ ...current, correctIndex: current.correctIndex === index ? null : index }))}
           onRemove={() => onRemoveOption(index)}
         />)}
@@ -242,7 +272,8 @@ function toReviewPayload(questions: QuestionImportQuestion[]): QuestionImportRev
     included: question.included,
     reviewed: question.reviewed,
     prompt: question.prompt.text,
-    options: question.options.map((option) => ({ sourceIndex: option.sourceIndex, text: option.text })),
+    promptRich: question.prompt.rich,
+    options: question.options.map((option) => ({ sourceIndex: option.sourceIndex, text: option.text, rich: option.rich })),
     correctIndex: question.correctIndex,
   }));
 }

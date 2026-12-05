@@ -138,7 +138,7 @@ test("formulir usang tidak menimpa, menghapus, atau membuat kembali soal yang be
     await expect(questionRow(second, row.id)).toContainText(`Pemenang ${tag}`);
 
     const staleDelete = await deletion(second, row.id);
-    await client.query("UPDATE question_bank SET prompt_text=$1 WHERE id=$2", [`Perubahan kedua ${tag}`, row.id]);
+    await client.query("UPDATE question_bank SET prompt_text=$1, prompt_rich=$2::jsonb WHERE id=$3", [`Perubahan kedua ${tag}`, JSON.stringify({ type: "doc", content: [{ type: "paragraph", content: [{ type: "text", text: `Perubahan kedua ${tag}` }] }] }), row.id]);
     await staleDelete.getByRole("button", { name: "Ya, hapus soal" }).click();
     await expect(staleDelete.getByRole("alert")).toContainText("Soal sudah berubah atau dihapus");
     await staleDelete.getByRole("button", { name: "Muat ulang daftar" }).click();

@@ -347,12 +347,13 @@ test("pencarian dan paginasi menangani lebih dari dua halaman serta filter kateg
     await page.getByLabel("Cari soal").fill(tag.toUpperCase());
     await expect(page.getByText("25 soal ditemukan")).toBeVisible();
     await expect(page.getByText("Halaman 1 dari 3 · 25 soal")).toBeVisible();
-    await expect(page.getByRole("listitem").filter({ hasText: `Pertanyaan ${tag} 25` })).toBeVisible();
+    // Urutan daftar adalah urutan pembuatan (ID naik): halaman pertama dimulai dari soal 01.
+    await expect(page.getByRole("listitem").filter({ hasText: `Pertanyaan ${tag} 01` })).toBeVisible();
     await page.getByRole("button", { name: "Halaman berikutnya" }).click();
     await expect(page.getByText("Halaman 2 dari 3 · 25 soal")).toBeVisible();
     await page.getByRole("button", { name: "Halaman berikutnya" }).click();
     await expect(page.getByText("Halaman 3 dari 3 · 25 soal")).toBeVisible();
-    await expect(page.getByRole("listitem").filter({ hasText: `Pertanyaan ${tag} 01` })).toBeVisible();
+    await expect(page.getByRole("listitem").filter({ hasText: `Pertanyaan ${tag} 25` })).toBeVisible();
     await selectComboboxOption(page, "Filter mata pelajaran", topic);
     await expect(page.getByText("13 soal ditemukan")).toBeVisible();
     await expect(page.getByText("Halaman 1 dari 2 · 13 soal")).toBeVisible();

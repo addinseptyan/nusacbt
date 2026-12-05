@@ -52,7 +52,7 @@ export default async function QuestionsPage({
          q.option_a_rich AS "richA", q.option_b_rich AS "richB", q.option_c_rich AS "richC", q.option_d_rich AS "richD", q.option_e_rich AS "richE",
          q.option_a_image IS NOT NULL AS "hasA", q.option_b_image IS NOT NULL AS "hasB", q.option_c_image IS NOT NULL AS "hasC",
          q.option_d_image IS NOT NULL AS "hasD", q.option_e_image IS NOT NULL AS "hasE", q.correct_option AS "correctOption"
-         FROM question_bank q JOIN question_topics t ON t.id=q.topic_id ORDER BY q.updated_at DESC, q.id DESC`,
+         FROM question_bank q JOIN question_topics t ON t.id=q.topic_id ORDER BY q.id ASC`,
       ),
     ]);
     topics = topicResult.rows;
