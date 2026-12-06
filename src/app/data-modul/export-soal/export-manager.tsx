@@ -3,9 +3,10 @@
 import { CheckSquare, CircleAlert, Download, FileText, Image as ImageIcon, Info, Search, Square } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useTransition } from "react";
 import { toast } from "sonner";
 
+import { loadExportQuestionIds } from "@/app/data-modul/export-soal/actions";
 import { SearchableCombobox, type ComboboxOption } from "@/components/searchable-combobox";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -27,24 +28,32 @@ export type ExportQuestionSummary = {
 };
 
 const MAX_EXPORT_PER_FILE = 100;
+const LIST_PAGE_SIZE = 25;
 const inputClass = "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm";
 
 export function ExportWordManager({
   topics,
   questions,
+  total,
+  page,
+  initialSelectedIds,
   initialTopicId,
   initialSearch,
 }: {
   topics: QuestionTopicOption[];
   questions: ExportQuestionSummary[];
+  total: number;
+  page: number;
+  initialSelectedIds: string[];
   initialTopicId: string;
   initialSearch: string;
 }) {
   const router = useRouter();
   const [filterTopicId, setFilterTopicId] = useState(initialTopicId);
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    questions.slice(0, MAX_EXPORT_PER_FILE).map((q) => q.id),
-  );
+  // Pilihan lintas halaman disimpan di sini; halaman berganti tanpa mengubah pilihan.
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => initialSelectedIds);
+  const [selecting, startSelecting] = useTransition();
+  const [navigating, startNavigation] = useTransition();
   const [includeKeys, setIncludeKeys] = useState(true);
   const [title, setTitle] = useState(() => {
     const topic = topics.find((t) => t.id === initialTopicId);
@@ -68,7 +77,20 @@ export function ExportWordManager({
   );
 
   const selectedSet = new Set(selectedIds);
-  const batchCount = Math.max(1, Math.ceil(questions.length / MAX_EXPORT_PER_FILE));
+  const listPageCount = Math.max(1, Math.ceil(total / LIST_PAGE_SIZE));
+  const currentListPage = Math.min(page, listPageCount - 1);
+  const listStart = currentListPage * LIST_PAGE_SIZE;
+  const batchCount = Math.max(1, Math.ceil(total / MAX_EXPORT_PER_FILE));
+
+  // Pindah halaman mempertahankan filter dan pilihan; hanya parameter halaman di URL yang berubah.
+  function goToPage(next: number) {
+    const params = new URLSearchParams();
+    if (initialTopicId) params.set("topik", initialTopicId);
+    if (initialSearch) params.set("cari", initialSearch);
+    if (next > 0) params.set("halaman", String(next + 1));
+    const query = params.toString();
+    startNavigation(() => router.replace(`/data-modul/export-soal${query ? `?${query}` : ""}`, { scroll: false }));
+  }
 
   function toggleQuestion(id: string) {
     setError("");
@@ -85,7 +107,14 @@ export function ExportWordManager({
   function selectBatch(batchIndex: number) {
     setError("");
     const start = batchIndex * MAX_EXPORT_PER_FILE;
-    setSelectedIds(questions.slice(start, start + MAX_EXPORT_PER_FILE).map((q) => q.id));
+    startSelecting(async () => {
+      const result = await loadExportQuestionIds(initialTopicId, initialSearch, start, MAX_EXPORT_PER_FILE);
+      if (!result.ok) {
+        setError(result.error);
+        return;
+      }
+      setSelectedIds(result.ids);
+    });
   }
 
   function clearSelection() {
@@ -203,7 +232,7 @@ export function ExportWordManager({
           <div className="flex flex-wrap items-center justify-between gap-3 border-b p-5">
             <div>
               <h2 className="font-bold">
-                Daftar soal cocok <Badge variant="secondary">{questions.length}</Badge>
+                Daftar soal cocok <Badge variant="secondary">{total}</Badge>
               </h2>
               <p className="mt-1 text-xs text-muted-foreground">
                 Terpilih <strong>{selectedIds.length}</strong> dari maksimal {MAX_EXPORT_PER_FILE} soal per file.
@@ -212,8 +241,8 @@ export function ExportWordManager({
             <div className="flex flex-wrap gap-2">
               {Array.from({ length: batchCount }, (_, i) => {
                 const start = i * MAX_EXPORT_PER_FILE + 1;
-                const end = Math.min((i + 1) * MAX_EXPORT_PER_FILE, questions.length);
-                if (questions.length === 0) return null;
+                const end = Math.min((i + 1) * MAX_EXPORT_PER_FILE, total);
+                if (total === 0) return null;
                 return (
                   <Button
                     key={i}
@@ -221,7 +250,7 @@ export function ExportWordManager({
                     variant="outline"
                     size="sm"
                     onClick={() => selectBatch(i)}
-                    disabled={pending}
+                    disabled={pending || selecting}
                     className="rounded-lg text-xs"
                   >
                     <CheckSquare className="size-3.5" /> Pilih {start}–{end}
@@ -241,7 +270,7 @@ export function ExportWordManager({
             </div>
           </div>
 
-          {questions.length === 0 ? (
+          {total === 0 ? (
             <div className="p-10 text-center text-sm text-muted-foreground">
               Tidak ada soal yang cocok dengan filter. Tambah soal di{" "}
               <Link href="/data-modul/soal" className="font-semibold text-primary underline">
@@ -250,8 +279,9 @@ export function ExportWordManager({
               .
             </div>
           ) : (
-            <ul aria-label="Daftar soal untuk diekspor" className="max-h-[620px] divide-y divide-border overflow-y-auto">
-              {questions.map((item, idx) => {
+            <ul aria-label="Daftar soal untuk diekspor" aria-busy={navigating} className={`max-h-[620px] divide-y divide-border overflow-y-auto transition-opacity ${navigating ? "opacity-60" : ""}`}>
+              {questions.map((item, offset) => {
+                const idx = listStart + offset;
                 const checked = selectedSet.has(item.id);
                 const imgCount = (item.hasPromptImage ? 1 : 0) + item.optionImageCount;
                 return (
@@ -286,6 +316,15 @@ export function ExportWordManager({
                 );
               })}
             </ul>
+          )}
+          {total > LIST_PAGE_SIZE && (
+            <nav aria-label="Halaman daftar soal" className="flex items-center justify-between gap-3 border-t border-border px-5 py-3 text-xs">
+              <span className="text-muted-foreground">Halaman {currentListPage + 1} dari {listPageCount} · {total} soal</span>
+              <div className="flex gap-2">
+                <Button type="button" variant="outline" size="sm" className="rounded-lg" disabled={navigating || currentListPage === 0} onClick={() => goToPage(currentListPage - 1)}>Sebelumnya</Button>
+                <Button type="button" variant="outline" size="sm" className="rounded-lg" disabled={navigating || currentListPage >= listPageCount - 1} onClick={() => goToPage(currentListPage + 1)}>Berikutnya</Button>
+              </div>
+            </nav>
           )}
         </Card>
 

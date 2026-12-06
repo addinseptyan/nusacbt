@@ -122,7 +122,7 @@ test("admin membuat, mencari, melihat, mengubah, memfilter, dan menghapus soal m
     let started = () => {};
     const gate = new Promise<void>((resolve) => { release = resolve; });
     const waiting = new Promise<void>((resolve) => { started = resolve; });
-    await page.route("**/data-modul/soal", async (route) => {
+    await page.route("**/data-modul/soal*", async (route) => {
       if (route.request().method() === "POST") { started(); await gate; }
       await route.continue();
     });
@@ -134,7 +134,7 @@ test("admin membuat, mencari, melihat, mengubah, memfilter, dan menghapus soal m
       await page.keyboard.press("Escape");
       await expect(confirm).toBeVisible();
       expect((await client.query("SELECT id FROM question_bank WHERE id=$1", [id])).rowCount).toBe(1);
-    } finally { release(); await response.catch(() => {}); await page.unroute("**/data-modul/soal"); }
+    } finally { release(); await response.catch(() => {}); await page.unroute("**/data-modul/soal*"); }
     await expect(confirm).toBeHidden();
     await expect(questionRow(page, id)).toHaveCount(0);
     expect((await client.query("SELECT id FROM question_bank WHERE id=$1", [id])).rowCount).toBe(0);

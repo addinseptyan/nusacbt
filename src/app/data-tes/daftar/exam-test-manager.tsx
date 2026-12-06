@@ -9,6 +9,8 @@ import { toast } from "sonner";
 
 import { ExamTimeline, type TimelineClock, type TimelineItem } from "@/app/data-tes/daftar/exam-timeline";
 import { deleteExamTest, saveExamTest } from "@/app/data-tes/daftar/actions";
+import { QuestionBankNotice } from "@/app/data-tes/daftar/question-bank-notice";
+import { useQuestionBank } from "@/app/data-tes/daftar/use-question-bank";
 import { useCanDevCascadeDelete } from "@/components/admin-user-context";
 import { DevCascadeDeleteDialog } from "@/components/dev-cascade-delete-dialog";
 import { QuestionRichDisplay } from "@/components/question-rich-display";
@@ -115,7 +117,6 @@ function ExamTestEditor({
   test,
   periods,
   topics,
-  questions,
   defaultTimeZone,
   allExistingTags,
   onClose,
@@ -123,7 +124,6 @@ function ExamTestEditor({
   test: ExamTest | null;
   periods: ExamPeriodOption[];
   topics: QuestionTopicOption[];
-  questions: Question[];
   defaultTimeZone: ExamTimeZone;
   allExistingTags: string[];
   onClose: () => void;
@@ -131,7 +131,8 @@ function ExamTestEditor({
   const router = useRouter();
   // Pertahankan snapshot yang dilihat ketika dialog dibuka; server tetap
   // memeriksa revisi setiap soal sebelum menyimpan.
-  const [bank] = useState(questions);
+  // Bank dimuat saat editor dibuka; snapshot ini tetap dipakai selama editor terbuka.
+  const { questions: bank, status: bankStatus, error: bankError, retry: retryBank } = useQuestionBank(true);
   const byId = useMemo(() => new Map(bank.map((question) => [question.id, question])), [bank]);
   const [selected, setSelected] = useState<string[]>(test?.questionIds ?? []);
   const selectedSet = useMemo(() => new Set(selected), [selected]);
@@ -346,7 +347,7 @@ function ExamTestEditor({
           <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><label htmlFor="test-question-search" className="text-xs font-semibold">Cari soal bank</label><Input id="test-question-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); setPreviewId(null); }} placeholder="Cari nama, tag, atau isi soal (multi kata)" className="h-10" /></div><div className="space-y-1"><label htmlFor="test-topic" className="text-xs font-semibold">Filter mata pelajaran</label><SearchableCombobox id="test-topic" options={topicOptions} value={topicId} onChange={(nextValue) => { setTopicId(nextValue); setPage(0); setPreviewId(null); }} placeholder={`Semua mata pelajaran (${bank.length} soal)`} searchPlaceholder="Cari nama atau tag (mis. matematika kelas x)..." emptyOptionLabel={`Semua mata pelajaran (${bank.length} soal)`} disabled={pending} /></div></div>
           <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{filtered.length} soal cocok · {selected.length} terpilih</p><Button type="button" variant="outline" size="sm" onClick={selectAll} disabled={!filtered.length}>Pilih semua hasil</Button></div>
           {selectionError && <p role="alert" className="text-xs text-destructive">{selectionError}</p>}
-          {!bank.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Belum ada soal. <Link href="/data-modul/soal" className="font-semibold text-primary underline">Buka Bank Soal</Link>.</p> : !filtered.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Tidak ada soal yang cocok dengan filter.</p> : <ul aria-label="Hasil soal bank" className="divide-y divide-border rounded-xl border border-border">{visible.map((question, idx) => <li key={question.id} className="min-w-0 p-3"><div className="flex items-start gap-2"><label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2"><input type="checkbox" aria-label={`Pilih soal ${question.id}`} checked={selectedSet.has(question.id)} onChange={() => toggle(question.id)} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0 text-xs leading-5"><span className="font-bold">{currentPage * PAGE_SIZE + idx + 1}. {question.topicName}</span>{(question.topicTags ?? []).length > 0 && <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">{(question.topicTags ?? []).map((tag) => <Badge key={tag} variant="outline" className="px-1.5 py-0 text-[10px] font-medium">{tag}</Badge>)}</span>}<span className="block break-words text-muted-foreground">{excerpt(question)}</span></span></label><Button type="button" variant="ghost" size="sm" aria-label={`Lihat isi soal ${question.id}`} aria-expanded={previewId === question.id} onClick={() => setPreviewId(previewId === question.id ? null : question.id)}><Eye className="size-4" /> Lihat</Button></div>{previewId === question.id && <QuestionPreview key={question.id} question={question} />}</li>)}</ul>}
+          {bankStatus!=="ready" ? <QuestionBankNotice status={bankStatus} error={bankError} onRetry={retryBank} /> : !bank.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Belum ada soal. <Link href="/data-modul/soal" className="font-semibold text-primary underline">Buka Bank Soal</Link>.</p> : !filtered.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Tidak ada soal yang cocok dengan filter.</p> : <ul aria-label="Hasil soal bank" className="divide-y divide-border rounded-xl border border-border">{visible.map((question, idx) => <li key={question.id} className="min-w-0 p-3"><div className="flex items-start gap-2"><label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2"><input type="checkbox" aria-label={`Pilih soal ${question.id}`} checked={selectedSet.has(question.id)} onChange={() => toggle(question.id)} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0 text-xs leading-5"><span className="font-bold">{currentPage * PAGE_SIZE + idx + 1}. {question.topicName}</span>{(question.topicTags ?? []).length > 0 && <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">{(question.topicTags ?? []).map((tag) => <Badge key={tag} variant="outline" className="px-1.5 py-0 text-[10px] font-medium">{tag}</Badge>)}</span>}<span className="block break-words text-muted-foreground">{excerpt(question)}</span></span></label><Button type="button" variant="ghost" size="sm" aria-label={`Lihat isi soal ${question.id}`} aria-expanded={previewId === question.id} onClick={() => setPreviewId(previewId === question.id ? null : question.id)}><Eye className="size-4" /> Lihat</Button></div>{previewId === question.id && <QuestionPreview key={question.id} question={question} />}</li>)}</ul>}
           {filtered.length > PAGE_SIZE && <div className="flex items-center justify-between gap-2 text-xs"><span>Halaman {currentPage + 1} dari {pageCount}</span><div className="flex gap-2"><Button type="button" variant="outline" size="sm" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setPreviewId(null); }}><ChevronLeft className="size-4" /> Sebelumnya</Button><Button type="button" variant="outline" size="sm" disabled={currentPage + 1 >= pageCount} onClick={() => { setPage(currentPage + 1); setPreviewId(null); }}>Berikutnya <ChevronRight className="size-4" /></Button></div></div>}
           <div className="space-y-2 border-t border-border pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold">Urutan soal terpilih ({selected.length})</p><Button type="button" variant="ghost" size="sm" disabled={!selected.length} onClick={() => { setSelected([]); setSelectionError(""); }}>Lepas semua</Button></div>
             {selectedSubjects.length > 0 && <div className="flex flex-wrap items-center gap-1.5" aria-label="Mata pelajaran soal terpilih"><span className="text-xs font-semibold text-muted-foreground">Soal terpilih berasal dari:</span>{selectedSubjects.map((subject) => <SubjectChip key={subject.topicId} subject={subject} />)}</div>}
@@ -401,7 +402,6 @@ export function ExamTestManager({
   periods,
   tests,
   topics,
-  questions,
   timeline,
   clock,
   defaultTimeZone = "WIB",
@@ -409,7 +409,6 @@ export function ExamTestManager({
   periods: ExamPeriodOption[];
   tests: ExamTest[];
   topics: QuestionTopicOption[];
-  questions: Question[];
   timeline: TimelineItem[];
   clock: TimelineClock;
   defaultTimeZone?: ExamTimeZone;
@@ -533,7 +532,7 @@ export function ExamTestManager({
       })}</ul>}
       {filtered.length > PAGE_SIZE && <div className="flex items-center justify-between gap-2 border-t border-border p-5 text-xs sm:px-6"><span>Halaman {currentPage + 1} dari {pages}</span><div className="flex gap-2"><Button type="button" variant="outline" size="sm" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)}><ChevronLeft className="size-4" /> Sebelumnya</Button><Button type="button" variant="outline" size="sm" disabled={currentPage + 1 >= pages} onClick={() => setPage(currentPage + 1)}>Berikutnya <ChevronRight className="size-4" /></Button></div></div>}
     </Card>
-    {editorOpen && <ExamTestEditor test={editing} periods={periods} topics={topics} questions={questions} defaultTimeZone={defaultTimeZone} allExistingTags={allTestTags} onClose={() => setEditorOpen(false)} />}
+    {editorOpen && <ExamTestEditor test={editing} periods={periods} topics={topics} defaultTimeZone={defaultTimeZone} allExistingTags={allTestTags} onClose={() => setEditorOpen(false)} />}
     {deleting && <DeleteTestDialog test={deleting} onClose={() => setDeleting(null)} onRequestCascade={(item) => setCascadeTest(item)} />}
     <DevCascadeDeleteDialog
       open={cascadeTest !== null}

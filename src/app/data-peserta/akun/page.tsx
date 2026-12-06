@@ -13,7 +13,15 @@ import type { AccountPageData } from "@/lib/participant-account-types";
 export const metadata = { title: "Akun Peserta" };
 export const dynamic = "force-dynamic";
 
-export default async function AccountPage({ searchParams }: { searchParams: Promise<{ periode?: string | string[] }> }) {
+function firstParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+}
+
+export default async function AccountPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ periode?: string | string[]; cari?: string | string[]; halaman?: string | string[] }>;
+}) {
   const { admin, allowed } = await requireAdminAccess("participant_accounts.manage", "participant_passwords.manage");
   if (!allowed) return <AccessDenied section="Data peserta" title="Akun Peserta" />;
   const canManageAccounts = adminHasPermission(admin, "participant_accounts.manage");
@@ -23,7 +31,9 @@ export default async function AccountPage({ searchParams }: { searchParams: Prom
   const periodId = validDataId(params.periode);
   let data: AccountPageData;
   try {
-    data = await loadAccountPage(periodId, { defaultToFirst: !supplied });
+    const search = firstParam(params.cari).slice(0, 100);
+    const requestedPage = Number.parseInt(firstParam(params.halaman) || "1", 10);
+    data = await loadAccountPage(periodId, { defaultToFirst: !supplied }, { query: search, page: Number.isFinite(requestedPage) ? requestedPage - 1 : 0 });
     if (supplied && !periodId) data.identities.selectionMissing = true;
   } catch {
     return <div className="mx-auto w-full max-w-[1500px] px-4 py-8 sm:px-7 lg:px-9">

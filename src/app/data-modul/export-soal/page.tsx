@@ -6,6 +6,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { requireAdminAccess } from "@/lib/admin-auth";
 import { getPostgresPool } from "@/lib/postgres";
 import type { QuestionLetter, QuestionTopicOption } from "@/lib/question-types";
+import { buildExportFilter, countExportQuestions, EXPORT_BATCH_SIZE, EXPORT_LIST_PAGE_SIZE, EXPORT_ORDER_SQL } from "@/lib/question-export-query";
 
 export const metadata = { title: "Export Soal Word" };
 export const dynamic = "force-dynamic";
@@ -27,22 +28,18 @@ export default async function ExportWordPage({ searchParams }: { searchParams: P
 
   let topics: QuestionTopicOption[];
   let questions: ExportQuestionSummary[];
+  let total = 0;
+  let page = 0;
+  let initialSelectedIds: string[] = [];
 
   try {
     const pool = getPostgresPool();
-    const values: string[] = [];
-    const where: string[] = [];
-    if (topicId) {
-      values.push(topicId);
-      where.push(`q.topic_id = $${values.length}::bigint`);
-    }
-    if (search) {
-      values.push(`%${search.replace(/[%_\\]/g, "\\$&")}%`);
-      where.push(`(q.prompt_text ILIKE $${values.length} ESCAPE '\\' OR t.name ILIKE $${values.length} ESCAPE '\\' OR array_to_string(t.tags, ' ') ILIKE $${values.length} ESCAPE '\\')`);
-    }
-    const whereSql = where.length ? `WHERE ${where.join(" AND ")}` : "";
-
-    const [topicResult, questionResult] = await Promise.all([
+    const { whereSql, values } = buildExportFilter(topicId, search);
+    total = await countExportQuestions(pool, topicId, search);
+    const pageCount = Math.max(1, Math.ceil(total / EXPORT_LIST_PAGE_SIZE));
+    const requestedPage = Number.parseInt(singleParam(params.halaman) || "1", 10);
+    page = Math.min(Math.max(0, (Number.isFinite(requestedPage) ? requestedPage : 1) - 1), pageCount - 1);
+    const [topicResult, questionResult, idResult] = await Promise.all([
       pool.query<QuestionTopicOption>(
         `SELECT t.id::text AS id, t.name, COALESCE(t.tags, ARRAY[]::text[]) AS tags, count(q.id)::int AS "questionCount"
          FROM question_topics t
@@ -71,13 +68,25 @@ export default async function ExportWordPage({ searchParams }: { searchParams: P
          FROM question_bank q
          JOIN question_topics t ON t.id = q.topic_id
          ${whereSql}
-         ORDER BY q.updated_at DESC, q.id DESC`,
+         ${EXPORT_ORDER_SQL}
+         LIMIT $${values.length + 1} OFFSET $${values.length + 2}`,
+        [...values, EXPORT_LIST_PAGE_SIZE, page * EXPORT_LIST_PAGE_SIZE],
+      ),
+      // Pilihan awal sama dengan batch pertama; sisanya diambil saat batch dipilih.
+      pool.query<{ id: string }>(
+        `SELECT q.id::text AS id
+         FROM question_bank q
+         JOIN question_topics t ON t.id = q.topic_id
+         ${whereSql}
+         ${EXPORT_ORDER_SQL}
+         LIMIT ${EXPORT_BATCH_SIZE}`,
         values,
       ),
     ]);
 
     topics = topicResult.rows;
     questions = questionResult.rows;
+    initialSelectedIds = idResult.rows.map((row) => row.id);
   } catch {
     return (
       <div className="mx-auto w-full max-w-[1500px] px-4 py-8 sm:px-7 lg:px-9">
@@ -108,9 +117,12 @@ export default async function ExportWordPage({ searchParams }: { searchParams: P
       </div>
 
       <ExportWordManager
-        key={`${topicId}:${search}:${questions.map((q) => q.id).join(",")}`}
+        key={`${topicId}:${search}:${total}`}
         topics={topics}
         questions={questions}
+        total={total}
+        page={page}
+        initialSelectedIds={initialSelectedIds}
         initialTopicId={topicId}
         initialSearch={search}
       />
