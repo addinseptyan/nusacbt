@@ -36,7 +36,8 @@ function buildWhere(topicId: string | null, tokens: string[]) {
   }
   for (const token of tokens) {
     values.push(token);
-    parts.push(`strpos(lower(${HAYSTACK}), $${values.length}) > 0`);
+    // ICU collation: database berlokal C hanya mengubah huruf ASCII, sedangkan toLocaleLowerCase("id-ID") mengubah semua huruf.
+    parts.push(`strpos(lower((${HAYSTACK}) COLLATE "und-x-icu"), $${values.length}) > 0`);
   }
   return { where: parts.length ? `WHERE ${parts.join(" AND ")}` : "", values };
 }
