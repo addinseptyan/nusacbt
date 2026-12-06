@@ -4,10 +4,17 @@ import { lockActiveAdminSession, PERMISSION_DENIED_MESSAGE } from "@/lib/admin-a
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
 import { validDataId } from "@/lib/class-validation.mjs";
 import type { AccountPageData, LoginLock } from "@/lib/participant-account-types";
-import { loadIdentityPageWithClient } from "@/lib/participant-identity-service";
+import { loadIdentityListPageWithClient } from "@/lib/participant-identity-service";
 import { validateParticipantUsername } from "@/lib/participant-identity-validation.mjs";
 import { participantAttemptBucket } from "@/lib/participant-login-validation.mjs";
-import { loadPasswordPageWithClient } from "@/lib/participant-password-service";
+import { PARTICIPANT_PASSWORD_BATCH_SIZE } from "@/lib/participant-password-constants.mjs";
+import {
+  loadPasswordAuditWithClient,
+  makeDisplayRow,
+  pageKeyStatus,
+  type PasswordPageRow,
+} from "@/lib/participant-password-service";
+import type { PasswordDisplayRow, PasswordPageData } from "@/lib/participant-password-types";
 import { getPostgresPool } from "@/lib/postgres";
 import { validTopicRevision as validRowRevision } from "@/lib/topic-validation.mjs";
 
@@ -16,26 +23,74 @@ const BUCKET_PREFIX = Buffer.from("NusaCBT participant login v1\0", "utf8");
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 
 /** Identitas, sandi tersamarkan, dan status kunci diambil dari satu snapshot. */
+const PASSWORD_ROW_SQL = `SELECT i.id::text AS "identityId", s.id::text AS "studentId", s.name AS "studentName", s.nisn,
+      to_char(s.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "studentVersion",
+      p.id::text AS "placementId", p.class_id::text AS "classId",
+      CASE WHEN p.id IS NULL THEN NULL ELSE c.level || ' ' || m.name END AS "classLabel",
+      i.participant_number AS "participantNumber", i.username,
+      to_char(i.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "identityVersion",
+      to_char(pw.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "passwordVersion",
+      pw.xmin::text AS "passwordRevision"
+     FROM participant_identities i JOIN school_students s ON s.id = i.student_id
+     LEFT JOIN student_class_placements p ON p.student_id = s.id AND p.period_id = i.period_id AND p.ended_at IS NULL
+     LEFT JOIN school_classes c ON c.id = p.class_id LEFT JOIN school_majors m ON m.id = c.major_id
+     LEFT JOIN participant_passwords pw ON pw.participant_identity_id = i.id`;
+
+const PASSWORD_MISSING_SQL = `i.period_id = $1::bigint AND p.id IS NOT NULL AND pw.participant_identity_id IS NULL`;
+const PASSWORD_ORDER_SQL = `ORDER BY lower(s.name), s.nisn, s.id`;
+
+/**
+ * Daftar identitas, sandi, dan kunci login diambil dalam satu snapshot. Daftar hanya
+ * memuat halaman aktif; ringkasan dan batch dihitung di basis data.
+ */
 export async function loadAccountPage(
   periodId: string | null,
-  options?: { defaultToFirst?: boolean },
+  options: { defaultToFirst?: boolean } | undefined,
+  request: { query: string; page: number },
 ): Promise<AccountPageData> {
   const client = await getPostgresPool().connect();
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
-    const identities = await loadIdentityPageWithClient(client, periodId, options);
-    const passwords = await loadPasswordPageWithClient(client, periodId, options);
-    if (identities.selected?.id !== passwords.selected?.id) throw new Error("Snapshot periode tidak konsisten.");
-    const passwordRows = new Map(passwords.rows.map((row) => [row.identityId, row]));
-    const identitiesWithAccount = identities.rows.filter((row) => row.identityId);
-    if (identitiesWithAccount.length !== passwords.rows.length || identitiesWithAccount.some((row) => {
-      const password = passwordRows.get(row.identityId!);
-      return !password || password.studentId !== row.studentId || password.username !== row.username ||
-        password.participantNumber !== row.participantNumber || password.identityVersion !== row.identityVersion ||
-        password.studentVersion !== row.studentVersion || password.placementId !== row.placementId;
-    })) throw new Error("Snapshot akun tidak konsisten.");
+    const identities = await loadIdentityListPageWithClient(client, periodId, options, request);
+    const keyStatus = await pageKeyStatus(client);
+    const selected = identities.selected;
+    let passwordRows: PasswordDisplayRow[] = [];
+    let batch: PasswordPageData["batch"] = null;
+    let audit: PasswordPageData["audit"] = [];
+    let withPassword = 0;
     let locks: LoginLock[] = [];
-    if (identities.selected) {
+    if (selected) {
+      const pageIds = identities.rows.map((row) => row.identityId).filter((id): id is string => id !== null);
+      if (pageIds.length) {
+        const result = await client.query<PasswordPageRow>(
+          `${PASSWORD_ROW_SQL} WHERE i.period_id = $1::bigint AND i.id = ANY($2::bigint[])`,
+          [selected.id, pageIds],
+        );
+        passwordRows = result.rows.map((row) => makeDisplayRow(selected, row));
+      }
+      const missing = await client.query<PasswordPageRow>(
+        `${PASSWORD_ROW_SQL} WHERE ${PASSWORD_MISSING_SQL} ${PASSWORD_ORDER_SQL} LIMIT $2`,
+        [selected.id, PARTICIPANT_PASSWORD_BATCH_SIZE],
+      );
+      const totalMissing = (await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM participant_identities i JOIN school_students s ON s.id = i.student_id
+         LEFT JOIN student_class_placements p ON p.student_id = s.id AND p.period_id = i.period_id AND p.ended_at IS NULL
+         LEFT JOIN participant_passwords pw ON pw.participant_identity_id = i.id WHERE ${PASSWORD_MISSING_SQL}`,
+        [selected.id],
+      )).rows[0].n;
+      if (totalMissing) {
+        batch = {
+          candidates: missing.rows.map((row) => makeDisplayRow(selected, row).candidate),
+          totalMissing,
+        };
+      }
+      withPassword = (await client.query<{ n: number }>(
+        `SELECT count(*)::int AS n FROM participant_identities i
+         JOIN student_class_placements p ON p.student_id = i.student_id AND p.period_id = i.period_id AND p.ended_at IS NULL
+         JOIN participant_passwords pw ON pw.participant_identity_id = i.id WHERE i.period_id = $1::bigint`,
+        [selected.id],
+      )).rows[0].n;
+      audit = await loadPasswordAuditWithClient(client, selected.id);
       // Bentuk digest identik dengan participantAttemptBucket; tidak memuat
       // sandi, hash sandi, ciphertext, token sesi, atau isi kunci ke halaman.
       const result = await client.query<LoginLock>(
@@ -48,12 +103,16 @@ export async function loadAccountPage(
            $2::bytea || convert_to(i.period_id::text, 'UTF8') || decode('00','hex') || convert_to(lower(i.username COLLATE "C"), 'UTF8')
          )
          WHERE i.period_id = $1::bigint AND a.locked_until > statement_timestamp()`,
-        [identities.selected.id, BUCKET_PREFIX],
+        [selected.id, BUCKET_PREFIX],
       );
       locks = result.rows;
     }
     await client.query("COMMIT");
-    return { identities, passwords, locks };
+    const passwords: PasswordPageData = {
+      periods: identities.periods, selected, rows: passwordRows, batch, audit, keyStatus,
+      selectionMissing: identities.selectionMissing,
+    };
+    return { identities, passwords, locks, withPassword };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     throw error;

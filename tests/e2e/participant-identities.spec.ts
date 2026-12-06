@@ -254,6 +254,9 @@ test("otomatis hanya untuk siswa aktif tanpa identitas, menghindari tabrakan dan
     expect(made.every((row) => /^CBT202607\d{3}$/.test(row.participant_number) && row.participant_number === row.username)).toBe(true);
     expect(made.every((row) => !["CBT202607001", "CBT202607002"].includes(row.participant_number))).toBe(true);
     expect(after.some((row) => row.student_id === inactiveWithoutIdentity.id)).toBe(false);
+    // Pencarian disimpan di URL dan ikut dimuat ulang; kosongkan dulu agar daftar penuh tampil.
+    await page.getByLabel("Cari identitas").fill("");
+    await page.waitForURL((url) => !url.search.includes("cari="));
     await page.reload();
     await expect(page.getByRole("button", { name: "Buat otomatis", exact: true })).toBeDisabled();
     await expect(identityRow(page, inactive.nisn)).toContainText("Identitas tetap disimpan");

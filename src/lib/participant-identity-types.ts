@@ -34,3 +34,20 @@ export type IdentityPageData = {
 };
 
 export type IdentityActionResult = { ok: true; message: string } | { ok: false; error: string };
+
+export const IDENTITY_LIST_PAGE_SIZE = 25;
+
+export type IdentityListTiles = { active: number; assigned: number; missing: number; inactive: number };
+
+export type IdentityListPageData = {
+  periods: IdentityPeriod[];
+  selected: IdentityPeriod | null;
+  rows: ParticipantIdentityRow[];
+  total: number;
+  matching: number;
+  page: number;
+  tiles: IdentityListTiles;
+  query: string;
+  batch: IdentityBatch | null;
+  selectionMissing: boolean;
+};

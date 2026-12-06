@@ -6,20 +6,30 @@ import { AccessDenied } from "@/components/access-denied";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { requireAdminAccess } from "@/lib/admin-auth";
 import { validDataId } from "@/lib/class-validation.mjs";
-import { loadIdentityPage } from "@/lib/participant-identity-service";
-import type { IdentityPageData } from "@/lib/participant-identity-types";
+import { loadIdentityListPage } from "@/lib/participant-identity-service";
+import type { IdentityListPageData } from "@/lib/participant-identity-types";
 
 export const metadata = { title: "Identitas Peserta" };
 
-export default async function IdentityPage({ searchParams }: { searchParams: Promise<{ periode?: string | string[] }> }) {
+function firstParam(value: string | string[] | undefined) {
+  return Array.isArray(value) ? (value[0] ?? "") : (value ?? "");
+}
+
+export default async function IdentityPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ periode?: string | string[]; cari?: string | string[]; halaman?: string | string[] }>;
+}) {
   const { allowed } = await requireAdminAccess("participant_accounts.manage");
   if (!allowed) return <AccessDenied section="Data peserta" title="Identitas Peserta" />;
   const params = await searchParams;
   const supplied = params.periode !== undefined;
   const periodId = validDataId(params.periode);
-  let data: IdentityPageData;
+  const search = firstParam(params.cari).slice(0, 100);
+  const requestedPage = Number.parseInt(firstParam(params.halaman) || "1", 10);
+  let data: IdentityListPageData;
   try {
-    data = await loadIdentityPage(periodId, { defaultToFirst: !supplied });
+    data = await loadIdentityListPage(periodId, { defaultToFirst: !supplied }, { query: search, page: Number.isFinite(requestedPage) ? requestedPage - 1 : 0 });
     if (supplied && !periodId) data.selectionMissing = true;
   } catch {
     return (

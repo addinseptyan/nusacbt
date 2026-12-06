@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useRef, useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert, IdCard, Info, Pencil, Search, Sparkles, UsersRound } from "lucide-react";
@@ -16,9 +16,15 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { DEFAULT_IDENTITY_PATTERN } from "@/lib/participant-identity-constants.mjs";
-import type { IdentityBatch, IdentityPageData, IdentityPeriod, ParticipantIdentityRow } from "@/lib/participant-identity-types";
+import {
+  IDENTITY_LIST_PAGE_SIZE,
+  type IdentityBatch,
+  type IdentityListPageData,
+  type IdentityPeriod,
+  type ParticipantIdentityRow,
+} from "@/lib/participant-identity-types";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = IDENTITY_LIST_PAGE_SIZE;
 const dialogClass = "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-lg";
 
 function IdentityEditor({ row, period, onClose }: { row: ParticipantIdentityRow | null; period: IdentityPeriod | null; onClose: () => void }) {
@@ -141,23 +147,41 @@ function GenerateDialog({ open, onClose, period, batch }: { open: boolean; onClo
   );
 }
 
-export function IdentityManager({ data }: { data: IdentityPageData }) {
+export function IdentityManager({ data }: { data: IdentityListPageData }) {
   const router = useRouter();
   const [changingPeriod, startChangingPeriod] = useTransition();
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const [listPending, startListTransition] = useTransition();
+  const [query, setQuery] = useState(data.query);
   const [editing, setEditing] = useState<ParticipantIdentityRow | null>(null);
   const [generateOpen, setGenerateOpen] = useState(false);
-  const { selected, rows, batch } = data;
-  const normalized = query.trim().toLowerCase();
-  const visible = rows.filter((row) => !normalized || [row.studentName, row.nisn, row.classLabel ?? "", row.participantNumber ?? "", row.username ?? ""].some((value) => value.toLowerCase().includes(normalized)));
-  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount - 1);
-  const current = visible.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
-  const active = rows.filter((row) => row.placementId).length;
-  const assigned = rows.filter((row) => row.placementId && row.identityId).length;
-  const missing = rows.filter((row) => row.placementId && !row.identityId).length;
-  const inactive = rows.filter((row) => !row.placementId && row.identityId).length;
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const { selected, batch } = data;
+  const current = data.rows;
+  const safePage = data.page;
+  const pageCount = Math.max(1, Math.ceil(data.matching / PAGE_SIZE));
+  const { active, assigned, missing, inactive } = data.tiles;
+
+  useEffect(() => () => { if (searchTimer.current) clearTimeout(searchTimer.current); }, []);
+
+  // Pencarian dan halaman berada di URL agar hasil yang sama tetap tampil setelah muat ulang.
+  function listUrl(nextQuery: string, nextPage: number) {
+    const params = new URLSearchParams();
+    if (selected) params.set("periode", selected.id);
+    const trimmed = nextQuery.trim().slice(0, 100);
+    if (trimmed) params.set("cari", trimmed);
+    if (nextPage > 0) params.set("halaman", String(nextPage + 1));
+    return `/data-peserta/identitas?${params.toString()}`;
+  }
+  function changeQuery(value: string) {
+    setQuery(value);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      startListTransition(() => router.replace(listUrl(value, 0), { scroll: false }));
+    }, 300);
+  }
+  function goToPage(nextPage: number) {
+    startListTransition(() => router.replace(listUrl(query, nextPage), { scroll: false }));
+  }
 
   return (
     <div className="max-w-6xl space-y-5">
@@ -175,9 +199,9 @@ export function IdentityManager({ data }: { data: IdentityPageData }) {
           {[{ label: "Siswa kelas aktif", value: active }, { label: "Sudah diatur", value: assigned }, { label: "Belum diatur", value: missing }, { label: "Tanpa kelas aktif", value: inactive }].map((tile) => <div key={tile.label} className="min-w-0 rounded-2xl border border-border bg-card px-4 py-3"><p className="text-[10px] font-semibold text-muted-foreground">{tile.label}</p><p className="mt-1 text-lg font-bold tabular-nums">{tile.value}</p></div>)}
         </div>
         <Card className="min-w-0 gap-0 overflow-hidden rounded-[18px] ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
-          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border p-5 sm:px-6"><div><h2 className="text-[15px] font-bold">Daftar identitas</h2><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Periode <strong>{selected.name}</strong> · mulai {selected.startDate}</p></div><div className="w-full max-w-xs space-y-2"><label htmlFor="identity-search" className="block text-[11px] font-semibold">Cari identitas</label><div className="relative"><Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" /><Input id="identity-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Nama, NISN, kelas, nomor, username" className="h-10 rounded-xl pl-9 text-xs" /></div></div></div>
-          {current.length === 0 ? <div className="flex flex-col items-center px-6 py-12 text-center"><UsersRound className="size-7 text-muted-foreground" /><h3 className="mt-4 text-sm font-bold">{rows.length ? "Identitas tidak ditemukan" : "Belum ada siswa pada periode ini"}</h3><p className="mt-1.5 text-[12px] leading-6 text-muted-foreground">{rows.length ? "Coba kata kunci lain." : <>Atur kelas siswa pada <Link href="/data-peserta/siswa" className="font-semibold text-primary underline">Data Siswa</Link> atau gunakan impor Excel.</>}</p></div> : <ul aria-label="Daftar identitas peserta" className="divide-y divide-border">{current.map((row) => <li key={row.studentId} className="flex min-w-0 flex-col gap-3 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:gap-5"><div className="flex min-w-0 flex-1 items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><IdCard className="size-[18px]" /></span><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words text-[13px] font-bold">{row.studentName}</h3><Badge variant={row.placementId ? "secondary" : "destructive"} className="rounded-full text-[10px]">{row.placementId ? (row.identityId ? "Sudah diatur" : "Belum diatur") : "Kelas tidak aktif"}</Badge></div><p className="mt-1 break-words text-[11px] text-muted-foreground">NISN {row.nisn} · {row.classLabel ?? "Tidak ada kelas aktif"}</p><p className="mt-1 break-words text-[11px] leading-5 text-muted-foreground">Nomor: <strong className="text-foreground">{row.participantNumber ?? "—"}</strong> · Username: <strong className="text-foreground">{row.username ?? "—"}</strong></p>{!row.placementId && <p className="mt-1 text-[11px] leading-5 text-muted-foreground">Identitas tetap disimpan dan tidak dihapus otomatis. Tempatkan kembali siswa untuk mengubahnya.</p>}</div></div><Button type="button" variant="outline" size="sm" disabled={changingPeriod || !row.placementId} aria-label={`${row.identityId ? "Ubah" : "Atur"} identitas ${row.studentName} ${row.nisn}`} onClick={() => setEditing(row)} className="w-full rounded-lg sm:w-auto"><Pencil className="size-3.5" /> {row.identityId ? "Ubah identitas" : "Atur identitas"}</Button></li>)}</ul>}
-          {visible.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6"><p className="text-[11px] text-muted-foreground">Menampilkan {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, visible.length)} dari {visible.length} siswa</p><div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Sebelumnya</Button><Button type="button" size="sm" variant="outline" disabled={safePage + 1 >= pageCount} onClick={() => setPage(safePage + 1)}>Berikutnya</Button></div></div>}
+          <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border p-5 sm:px-6"><div><h2 className="text-[15px] font-bold">Daftar identitas</h2><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Periode <strong>{selected.name}</strong> · mulai {selected.startDate}</p></div><div className="w-full max-w-xs space-y-2"><label htmlFor="identity-search" className="block text-[11px] font-semibold">Cari identitas</label><div className="relative"><Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" /><Input id="identity-search" value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="Nama, NISN, kelas, nomor, username" className="h-10 rounded-xl pl-9 text-xs" /></div></div></div>
+          {current.length === 0 ? <div className="flex flex-col items-center px-6 py-12 text-center"><UsersRound className="size-7 text-muted-foreground" /><h3 className="mt-4 text-sm font-bold">{data.total ? "Identitas tidak ditemukan" : "Belum ada siswa pada periode ini"}</h3><p className="mt-1.5 text-[12px] leading-6 text-muted-foreground">{data.total ? "Coba kata kunci lain." : <>Atur kelas siswa pada <Link href="/data-peserta/siswa" className="font-semibold text-primary underline">Data Siswa</Link> atau gunakan impor Excel.</>}</p></div> : <ul aria-label="Daftar identitas peserta" className={`divide-y divide-border transition-opacity${listPending ? " opacity-60" : ""}`}>{current.map((row) => <li key={row.studentId} className="flex min-w-0 flex-col gap-3 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:gap-5"><div className="flex min-w-0 flex-1 items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><IdCard className="size-[18px]" /></span><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h3 className="break-words text-[13px] font-bold">{row.studentName}</h3><Badge variant={row.placementId ? "secondary" : "destructive"} className="rounded-full text-[10px]">{row.placementId ? (row.identityId ? "Sudah diatur" : "Belum diatur") : "Kelas tidak aktif"}</Badge></div><p className="mt-1 break-words text-[11px] text-muted-foreground">NISN {row.nisn} · {row.classLabel ?? "Tidak ada kelas aktif"}</p><p className="mt-1 break-words text-[11px] leading-5 text-muted-foreground">Nomor: <strong className="text-foreground">{row.participantNumber ?? "—"}</strong> · Username: <strong className="text-foreground">{row.username ?? "—"}</strong></p>{!row.placementId && <p className="mt-1 text-[11px] leading-5 text-muted-foreground">Identitas tetap disimpan dan tidak dihapus otomatis. Tempatkan kembali siswa untuk mengubahnya.</p>}</div></div><Button type="button" variant="outline" size="sm" disabled={changingPeriod || !row.placementId} aria-label={`${row.identityId ? "Ubah" : "Atur"} identitas ${row.studentName} ${row.nisn}`} onClick={() => setEditing(row)} className="w-full rounded-lg sm:w-auto"><Pencil className="size-3.5" /> {row.identityId ? "Ubah identitas" : "Atur identitas"}</Button></li>)}</ul>}
+          {data.matching > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6"><p className="text-[11px] text-muted-foreground" aria-live="polite">{listPending ? "Memuat…" : <>Menampilkan {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, data.matching)} dari {data.matching} siswa</>}</p><div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={listPending || safePage === 0} onClick={() => goToPage(safePage - 1)}>Sebelumnya</Button><Button type="button" size="sm" variant="outline" disabled={listPending || safePage + 1 >= pageCount} onClick={() => goToPage(safePage + 1)}>Berikutnya</Button></div></div>}
         </Card>
       </>}
       <IdentityEditor row={editing} period={selected} onClose={() => setEditing(null)} />

@@ -2,10 +2,15 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { CircleAlert, Info, Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
-import { saveManagedYearStudent, saveYearStudent } from "@/app/data-peserta/siswa/year-actions";
+import {
+  loadAvailableYearStudents,
+  saveManagedYearStudent,
+  saveYearStudent,
+  type AvailableYearStudent,
+} from "@/app/data-peserta/siswa/year-actions";
 import { useCanDevCascadeDelete } from "@/components/admin-user-context";
 import { DevCascadeDeleteDialog } from "@/components/dev-cascade-delete-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -14,7 +19,6 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
-import type { Student } from "@/lib/student-types";
 
 export type YearEnrollment = {
   id: string;
@@ -34,31 +38,95 @@ type Props = {
   selectedYearId: string | null;
   activeYearId: string | null;
   classes: Array<{ id: string; label: string }>;
-  students: Student[];
   enrollments: YearEnrollment[];
+  matching: number;
+  page: number;
+  availableCount: number;
+  initialSearch: string;
+  initialClassId: string;
 };
+
+const PAGE_SIZE = 25;
 
 const field = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm";
 const statusName = { active: "Aktif", graduated: "Lulus", left: "Keluar" } as const;
 
-export function YearStudentManager({ years, selectedYearId, activeYearId, classes, students, enrollments }: Props) {
+export function YearStudentManager({
+  years, selectedYearId, activeYearId, classes, enrollments, matching, page, availableCount, initialSearch, initialClassId,
+}: Props) {
   const router = useRouter();
   const canDevCascade = useCanDevCascadeDelete();
   const [pending, start] = useTransition();
-  const [search, setSearch] = useState("");
-  const [classFilter, setClassFilter] = useState("");
+  const [navigating, startNavigation] = useTransition();
+  const [search, setSearch] = useState(initialSearch);
+  const [classFilter, setClassFilter] = useState(initialClassId);
   const [dialog, setDialog] = useState<"new" | "existing" | YearEnrollment | null>(null);
   const [cascadeStudent, setCascadeStudent] = useState<YearEnrollment | null>(null);
   const [error, setError] = useState("");
+  const [candidates, setCandidates] = useState<AvailableYearStudent[]>([]);
+  const [candidateSearch, setCandidateSearch] = useState("");
+  const [candidateError, setCandidateError] = useState("");
+  const [candidatesLoading, setCandidatesLoading] = useState(false);
+  const [existingId, setExistingId] = useState("");
 
   const year = years.find((y) => y.id === selectedYearId);
-  const inYear = new Set(enrollments.map((r) => r.studentId));
-  const available = students.filter((s) => !inYear.has(s.id));
-  const q = search.trim().toLocaleLowerCase("id-ID");
-  const rows = enrollments.filter(
-    (r) => (!classFilter || r.classId === classFilter) && (!q || `${r.name} ${r.nisn}`.toLocaleLowerCase("id-ID").includes(q)),
-  );
+  const pageCount = Math.max(1, Math.ceil(matching / PAGE_SIZE));
   const editing = typeof dialog === "object" && dialog !== null ? dialog : null;
+
+  function navigate(cari: string, kelas: string, halaman: number) {
+    const params = new URLSearchParams();
+    if (selectedYearId) params.set("tahun", selectedYearId);
+    if (cari) params.set("cari", cari);
+    if (kelas) params.set("kelas", kelas);
+    if (halaman > 1) params.set("halaman", String(halaman));
+    const query = params.toString();
+    startNavigation(() => router.replace(`/data-peserta/siswa${query ? `?${query}` : ""}`, { scroll: false }));
+  }
+
+  // Pencarian nama/NISN diterapkan di server setelah pengguna berhenti mengetik.
+  useEffect(() => {
+    const next = search.trim();
+    if (next === initialSearch.trim()) return;
+    const timer = setTimeout(() => navigate(next, classFilter, 1), 300);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search]);
+
+  // Kandidat siswa untuk dialog "sudah ada" diambil dari server, tidak dari daftar penuh.
+  useEffect(() => {
+    if (dialog !== "existing" || !selectedYearId) return;
+    let active = true;
+    const timer = setTimeout(async () => {
+      setCandidatesLoading(true);
+      try {
+        const result = await loadAvailableYearStudents(selectedYearId, candidateSearch);
+        if (!active) return;
+        if (result.ok) {
+          setCandidates(result.students);
+          setCandidateError("");
+        } else {
+          setCandidateError(result.error);
+        }
+      } catch {
+        if (active) setCandidateError("Daftar siswa belum dapat dimuat. Coba lagi.");
+      } finally {
+        if (active) setCandidatesLoading(false);
+      }
+    }, candidateSearch ? 300 : 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [dialog, selectedYearId, candidateSearch]);
+
+  function openExisting() {
+    setError("");
+    setCandidates([]);
+    setCandidateSearch("");
+    setCandidateError("");
+    setExistingId("");
+    setDialog("existing");
+  }
 
   function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -139,7 +207,15 @@ export function YearStudentManager({ years, selectedYearId, activeYearId, classe
           </div>
           <div>
             <label htmlFor="student-class-filter" className="mb-1 block text-xs font-semibold">Kelas / rombel</label>
-            <select id="student-class-filter" className={field} value={classFilter} onChange={(e) => setClassFilter(e.target.value)}>
+            <select
+              id="student-class-filter"
+              className={field}
+              value={classFilter}
+              onChange={(e) => {
+                setClassFilter(e.target.value);
+                navigate(search.trim(), e.target.value, 1);
+              }}
+            >
               <option value="">Semua kelas</option>
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>{c.label}</option>
@@ -167,7 +243,7 @@ export function YearStudentManager({ years, selectedYearId, activeYearId, classe
             <Button disabled={!classes.length} onClick={() => { setError(""); setDialog("new"); }}>
               Tambah siswa baru
             </Button>
-            <Button variant="outline" disabled={!classes.length || !available.length} onClick={() => { setError(""); setDialog("existing"); }}>
+            <Button variant="outline" disabled={!classes.length || availableCount === 0} onClick={openExisting}>
               Tambahkan siswa yang sudah ada
             </Button>
             <Button asChild variant="outline">
@@ -184,16 +260,16 @@ export function YearStudentManager({ years, selectedYearId, activeYearId, classe
         <Card className="gap-0 overflow-hidden rounded-[20px] py-0">
           <div className="border-b p-5">
             <h2 className="font-bold">
-              Siswa · {year.name} <Badge variant="secondary">{rows.length}</Badge>
+              Siswa · {year.name} <Badge variant="secondary">{matching}</Badge>
             </h2>
             <p className="mt-1 text-xs text-muted-foreground">
               Siswa lulus atau keluar tetap tercatat dan tidak memiliki penempatan aktif di periode tahun ini.
             </p>
           </div>
-          {!rows.length ? (
+          {!enrollments.length ? (
             <p className="p-8 text-sm text-muted-foreground">Tidak ada siswa pada pilihan ini.</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className={`overflow-x-auto transition-opacity ${navigating ? "opacity-60" : ""}`} aria-busy={navigating}>
               <table className="w-full min-w-[700px] text-left text-sm">
                 <thead className="bg-muted/40 text-xs text-muted-foreground">
                   <tr>
@@ -205,7 +281,7 @@ export function YearStudentManager({ years, selectedYearId, activeYearId, classe
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((r) => (
+                  {enrollments.map((r) => (
                     <tr key={r.id} className="border-t">
                       <td className="p-3 font-semibold">{r.name}</td>
                       <td className="p-3 tabular-nums">{r.nisn}</td>
@@ -243,6 +319,19 @@ export function YearStudentManager({ years, selectedYearId, activeYearId, classe
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {matching > PAGE_SIZE && (
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t p-4 text-sm">
+              <span className="text-muted-foreground">Halaman {page + 1} dari {pageCount}</span>
+              <div className="flex gap-2">
+                <Button variant="outline" size="sm" disabled={navigating || page === 0} onClick={() => navigate(search.trim(), classFilter, page)}>
+                  Sebelumnya
+                </Button>
+                <Button variant="outline" size="sm" disabled={navigating || page + 1 >= pageCount} onClick={() => navigate(search.trim(), classFilter, page + 2)}>
+                  Berikutnya
+                </Button>
+              </div>
             </div>
           )}
         </Card>
@@ -320,16 +409,48 @@ export function YearStudentManager({ years, selectedYearId, activeYearId, classe
               </>
             )}
             {dialog === "existing" && (
-              <div>
+              <div className="space-y-2">
+                <div>
+                  <label htmlFor="existing-student-search" className="mb-1 block text-sm font-semibold">Cari nama atau NISN</label>
+                  <input
+                    id="existing-student-search"
+                    type="search"
+                    maxLength={100}
+                    autoComplete="off"
+                    value={candidateSearch}
+                    onChange={(e) => setCandidateSearch(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") e.preventDefault();
+                    }}
+                    disabled={pending}
+                    placeholder="Ketik untuk mencari"
+                    className={field}
+                  />
+                </div>
                 <label htmlFor="existing-student" className="mb-1 block text-sm font-semibold">Siswa</label>
-                <select id="existing-student" name="studentId" required defaultValue="" disabled={pending} className={field}>
-                  <option value="">Pilih siswa</option>
-                  {available.map((s) => (
+                <select
+                  id="existing-student"
+                  name="studentId"
+                  required
+                  value={existingId}
+                  onChange={(e) => setExistingId(e.target.value)}
+                  disabled={pending || candidatesLoading}
+                  className={field}
+                >
+                  <option value="">{candidatesLoading ? "Memuat..." : "Pilih siswa"}</option>
+                  {candidates.map((s) => (
                     <option key={s.id} value={s.id}>
                       {s.name} · {s.nisn}
                     </option>
                   ))}
                 </select>
+                {candidateError ? (
+                  <p role="alert" className="text-xs text-destructive">{candidateError}</p>
+                ) : candidates.length === 500 ? (
+                  <p className="text-xs text-muted-foreground">Menampilkan 500 siswa pertama. Persempit dengan pencarian.</p>
+                ) : !candidatesLoading && candidates.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">Tidak ada siswa yang cocok dengan pencarian.</p>
+                ) : null}
               </div>
             )}
             <div>

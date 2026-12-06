@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Eye, History, IdCard, Info, KeyRound, LockKeyhole, Pencil, RefreshCw, Search, Sparkles, UnlockKeyhole, UsersRound } from "lucide-react";
@@ -18,10 +18,10 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import type { AccountPageData, LoginLock } from "@/lib/participant-account-types";
-import type { IdentityPeriod, ParticipantIdentityRow } from "@/lib/participant-identity-types";
+import { IDENTITY_LIST_PAGE_SIZE, type IdentityPeriod, type ParticipantIdentityRow } from "@/lib/participant-identity-types";
 import type { PasswordDisplayRow } from "@/lib/participant-password-types";
 
-const PAGE_SIZE = 25;
+const PAGE_SIZE = IDENTITY_LIST_PAGE_SIZE;
 const AUDIT_PAGE_SIZE = 5;
 
 type UnlockSelection = { row: ParticipantIdentityRow; lock: LoginLock };
@@ -68,8 +68,9 @@ export function AccountManager({
 }) {
   const router = useRouter();
   const [changing, startChanging] = useTransition();
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(0);
+  const [listPending, startListTransition] = useTransition();
+  const [query, setQuery] = useState(data.identities.query);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [auditPageState, setAuditPageState] = useState<{ periodId: string | null; page: number }>({ periodId: null, page: 0 });
   const [identityEditing, setIdentityEditing] = useState<ParticipantIdentityRow | null>(null);
   const [passwordEditing, setPasswordEditing] = useState<PasswordDisplayRow | null>(null);
@@ -78,18 +79,38 @@ export function AccountManager({
   const [identityGenerateOpen, setIdentityGenerateOpen] = useState(false);
   const [passwordGenerateOpen, setPasswordGenerateOpen] = useState(false);
   const { identities, passwords, locks } = data;
-  const { selected, rows } = identities;
-  const ready = passwords.keyStatus === "ready";
+  const selected = identities.selected;
   const passwordsById = new Map(passwords.rows.map((row) => [row.identityId, row]));
   const locksById = new Map(locks.map((lock) => [lock.identityId, lock]));
-  const normalized = query.trim().toLowerCase();
-  const visible = rows.filter((row) => !normalized || [row.studentName, row.nisn, row.classLabel ?? "", row.participantNumber ?? "", row.username ?? ""].some((value) => value.toLowerCase().includes(normalized)));
-  const pageCount = Math.max(1, Math.ceil(visible.length / PAGE_SIZE));
-  const safePage = Math.min(page, pageCount - 1);
-  const current = visible.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
-  const active = rows.filter((row) => row.placementId).length;
-  const assigned = rows.filter((row) => row.placementId && row.identityId).length;
-  const withPassword = passwords.rows.filter((row) => row.placementId && row.passwordVersion).length;
+  const current = identities.rows;
+  const safePage = identities.page;
+  const pageCount = Math.max(1, Math.ceil(identities.matching / PAGE_SIZE));
+  const { active, assigned } = identities.tiles;
+  const withPassword = data.withPassword;
+
+  useEffect(() => () => { if (searchTimer.current) clearTimeout(searchTimer.current); }, []);
+
+  // Pencarian dan halaman berada di URL agar hasil yang sama tetap tampil setelah muat ulang.
+  function listUrl(nextQuery: string, nextPage: number) {
+    const params = new URLSearchParams();
+    if (selected) params.set("periode", selected.id);
+    const trimmed = nextQuery.trim().slice(0, 100);
+    if (trimmed) params.set("cari", trimmed);
+    if (nextPage > 0) params.set("halaman", String(nextPage + 1));
+    return `/data-peserta/akun?${params.toString()}`;
+  }
+  function changeQuery(value: string) {
+    setQuery(value);
+    if (searchTimer.current) clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => {
+      startListTransition(() => router.replace(listUrl(value, 0), { scroll: false }));
+    }, 300);
+  }
+  function goToPage(nextPage: number) {
+    startListTransition(() => router.replace(listUrl(query, nextPage), { scroll: false }));
+  }
+
+  const ready = passwords.keyStatus === "ready";
   const auditPageCount = Math.max(1, Math.ceil(passwords.audit.length / AUDIT_PAGE_SIZE));
   const rawAuditPage = auditPageState.periodId === (selected?.id ?? null) ? auditPageState.page : 0;
   const safeAuditPage = Math.min(Math.max(0, rawAuditPage), auditPageCount - 1);
@@ -114,10 +135,10 @@ export function AccountManager({
       <Card className="min-w-0 gap-0 overflow-hidden rounded-[18px] ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border p-5 sm:px-6">
           <div><h2 className="text-[15px] font-bold">Daftar akun peserta</h2><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Periode <strong>{selected.name}</strong> · mulai {selected.startDate}</p></div>
-          <div className="flex w-full max-w-lg flex-wrap items-end gap-2"><div className="min-w-0 flex-1 space-y-2"><label htmlFor="account-search" className="block text-[11px] font-semibold">Cari peserta</label><div className="relative"><Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" /><Input id="account-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Nama, NISN, kelas, nomor, username" className="h-10 rounded-xl pl-9 text-xs" /></div></div><Button type="button" variant="outline" disabled={changing} onClick={() => startChanging(() => router.refresh())} className="h-10 rounded-xl"><RefreshCw className="size-4" /> Muat ulang</Button></div>
+          <div className="flex w-full max-w-lg flex-wrap items-end gap-2"><div className="min-w-0 flex-1 space-y-2"><label htmlFor="account-search" className="block text-[11px] font-semibold">Cari peserta</label><div className="relative"><Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" /><Input id="account-search" value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="Nama, NISN, kelas, nomor, username" className="h-10 rounded-xl pl-9 text-xs" /></div></div><Button type="button" variant="outline" disabled={changing} onClick={() => startChanging(() => router.refresh())} className="h-10 rounded-xl"><RefreshCw className="size-4" /> Muat ulang</Button></div>
         </div>
         <p className="border-b border-border px-5 py-3 text-[11px] leading-5 text-muted-foreground sm:px-6">Status penguncian diperbarui saat daftar dimuat ulang. Sandi tersamarkan; pembukaan dan perubahan sandi tetap dicatat.</p>
-        {current.length === 0 ? <div className="flex flex-col items-center px-6 py-12 text-center"><UsersRound className="size-7 text-muted-foreground" /><h3 className="mt-4 text-sm font-bold">{rows.length ? "Peserta tidak ditemukan" : "Belum ada siswa pada periode ini"}</h3><p className="mt-1.5 text-[12px] leading-6 text-muted-foreground">{rows.length ? "Coba kata kunci lain." : <>Atur kelas siswa pada <Link href="/data-peserta/siswa" className="font-semibold text-primary underline">Data Siswa</Link> atau gunakan impor Excel.</>}</p></div> : <ul aria-label="Daftar akun peserta" className="divide-y divide-border">{current.map((row) => {
+        {current.length === 0 ? <div className="flex flex-col items-center px-6 py-12 text-center"><UsersRound className="size-7 text-muted-foreground" /><h3 className="mt-4 text-sm font-bold">{identities.total ? "Peserta tidak ditemukan" : "Belum ada siswa pada periode ini"}</h3><p className="mt-1.5 text-[12px] leading-6 text-muted-foreground">{identities.total ? "Coba kata kunci lain." : <>Atur kelas siswa pada <Link href="/data-peserta/siswa" className="font-semibold text-primary underline">Data Siswa</Link> atau gunakan impor Excel.</>}</p></div> : <ul aria-label="Daftar akun peserta" className={`divide-y divide-border transition-opacity${listPending ? " opacity-60" : ""}`}>{current.map((row) => {
           const password = row.identityId ? passwordsById.get(row.identityId) : undefined;
           const lock = row.identityId ? locksById.get(row.identityId) : undefined;
           return <li key={row.studentId} className="flex min-w-0 flex-col gap-3 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:gap-5">
@@ -135,7 +156,7 @@ export function AccountManager({
             </div>
           </li>;
         })}</ul>}
-        {visible.length > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6"><p className="text-[11px] text-muted-foreground">Menampilkan {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, visible.length)} dari {visible.length} peserta</p><div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={safePage === 0} onClick={() => setPage(safePage - 1)}>Sebelumnya</Button><Button type="button" size="sm" variant="outline" disabled={safePage + 1 >= pageCount} onClick={() => setPage(safePage + 1)}>Berikutnya</Button></div></div>}
+        {identities.matching > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 sm:px-6"><p className="text-[11px] text-muted-foreground">{listPending ? "Memuat…" : <>Menampilkan {safePage * PAGE_SIZE + 1}–{Math.min((safePage + 1) * PAGE_SIZE, identities.matching)} dari {identities.matching} peserta</>}</p><div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={listPending || safePage === 0} onClick={() => goToPage(safePage - 1)}>Sebelumnya</Button><Button type="button" size="sm" variant="outline" disabled={listPending || safePage + 1 >= pageCount} onClick={() => goToPage(safePage + 1)}>Berikutnya</Button></div></div>}
       </Card>
       <Card className="gap-0 rounded-[18px] p-5 ring-1 ring-border sm:p-6"><div className="flex items-start gap-3"><History className="mt-0.5 size-5 shrink-0 text-primary" /><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-[15px] font-bold">Riwayat tindakan akun</h2>{passwords.audit.length > 0 && <Badge variant="secondary" className="rounded-full text-[10px]">{passwords.audit.length} tindakan</Badge>}</div><p className="mt-1 text-[11px] leading-5 text-muted-foreground">Hingga 200 tindakan sandi atau buka kunci terbaru di periode ini, waktu UTC. Catatan tidak berisi sandi dan belum kebal-ubah terhadap pengelola database.</p>{passwords.audit.length ? <>
         <ul aria-label="Riwayat tindakan akun" className="mt-3 divide-y divide-border">{currentAudit.map((entry) => <li key={entry.id} className="break-words py-2 text-[11px] leading-5"><strong>{auditLabels[entry.event]}</strong> · {entry.studentName} · NISN {entry.nisn}<span className="block text-muted-foreground">Admin {entry.adminUsername} · {entry.occurredAt}</span></li>)}</ul>

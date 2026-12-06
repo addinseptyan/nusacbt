@@ -35,7 +35,7 @@ type Placement = { id: string; studentId: string; classId: string; classLabel: s
 type Identity = { id: string; studentId: string; participantNumber: string; username: string; version: string };
 type PasswordMetadata = { identityId: string; version: string; revision: string };
 type PasswordCiphertext = { identityId: string; nonce: Buffer; ciphertext: Buffer; authenticationTag: Buffer };
-type PasswordPageRow = PasswordRow & { passwordRevision: string | null };
+export type PasswordPageRow = PasswordRow & { passwordRevision: string | null };
 type PreparedPassword = { identityId: string; hash: string; nonce: Buffer; ciphertext: Buffer; authenticationTag: Buffer };
 
 // Fingerprint mendeteksi halaman usang, bukan merupakan autentikasi atau rahasia.
@@ -54,7 +54,7 @@ export function passwordCandidate(period: IdentityPeriod, row: PasswordRow, pass
   return { identityId: row.identityId, studentId: row.studentId, token: candidateToken(period, row, passwordRevision) };
 }
 
-function makeDisplayRow(period: IdentityPeriod, record: PasswordPageRow): PasswordDisplayRow {
+export function makeDisplayRow(period: IdentityPeriod, record: PasswordPageRow): PasswordDisplayRow {
   const { passwordRevision, ...row } = record;
   return { ...row, candidate: passwordCandidate(period, row, passwordRevision) };
 }
@@ -78,7 +78,7 @@ function readConfiguredKey() {
   return readParticipantKeyFile(process.env.NUSACBT_PARTICIPANT_KEY_FILE, root);
 }
 
-async function pageKeyStatus(client: PoolClient): Promise<PasswordKeyStatus> {
+export async function pageKeyStatus(client: PoolClient): Promise<PasswordKeyStatus> {
   let key: Buffer;
   try { key = await readConfiguredKey(); }
   catch (error) { return keyErrorStatus(error); }
@@ -128,15 +128,20 @@ export async function loadPasswordPageWithClient(
   const batch = missing.length ? {
     candidates: missing.slice(0, PARTICIPANT_PASSWORD_BATCH_SIZE).map((row) => row.candidate), totalMissing: missing.length,
   } : null;
+  const audit = await loadPasswordAuditWithClient(client, selected.id);
+  return { periods: periods.rows, selected, rows, batch, audit, keyStatus, selectionMissing: false };
+}
+
+export async function loadPasswordAuditWithClient(client: PoolClient, periodId: string): Promise<PasswordAudit[]> {
   const audit = await client.query<PasswordAudit>(
     `SELECT a.id::text AS id, s.name AS "studentName", s.nisn, u.username AS "adminUsername", a.event,
       to_char(a.occurred_at AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI:SS "UTC"') AS "occurredAt"
      FROM participant_password_audit a JOIN participant_identities i ON i.id = a.participant_identity_id
      JOIN school_students s ON s.id = i.student_id JOIN admin_users u ON u.id = a.admin_id
      WHERE i.period_id = $1::bigint ORDER BY a.id DESC LIMIT 200`,
-    [selected.id],
+    [periodId],
   );
-  return { periods: periods.rows, selected, rows, batch, audit: audit.rows, keyStatus, selectionMissing: false };
+  return audit.rows;
 }
 
 export async function loadPasswordPage(
