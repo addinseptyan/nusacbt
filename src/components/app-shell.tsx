@@ -24,7 +24,7 @@ export function AppShell({
 }>) {
   const pathname = usePathname();
   const content =
-    pathname === "/login" || pathname === "/peserta" || pathname.startsWith("/peserta/")
+    pathname === "/login" || pathname === "/peserta" || pathname.startsWith("/peserta/") || pathname.startsWith("/data-tes/token/layar/")
       ? children
       : (
           <SidebarProvider>

@@ -2,7 +2,8 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
-import { Copy } from "lucide-react";
+import Link from "next/link";
+import { Copy, Maximize2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
@@ -11,7 +12,6 @@ import { TOKEN_ZONE_OFFSETS } from "@/lib/exam-token-date.mjs";
 import type { AccessTokenRecord } from "@/lib/exam-token-types";
 
 export type Zone = "WIB" | "WITA" | "WIT";
-export type TokenStatus = "Aktif" | "Kedaluwarsa" | "Dicabut" | "Diganti" | "Tes dihapus" | "Jadwal berakhir";
 
 export function useServerNow(serverNow: string) {
   const router = useRouter(); const [clock, setClock] = useState({ serverNow, elapsed: 0 });
@@ -42,16 +42,10 @@ export function formatTime(value: string, zone: Zone) {
   return `${pad(date.getUTCDate())}/${pad(date.getUTCMonth() + 1)}/${date.getUTCFullYear()} ${pad(date.getUTCHours())}:${pad(date.getUTCMinutes())}:${pad(date.getUTCSeconds())} ${zone}`;
 }
 
-export function tokenStatus(token: AccessTokenRecord, now: number): TokenStatus {
-  const expires = Date.parse(token.expiresAt);
-  if (token.revokedAt && Date.parse(token.revokedAt) < expires) return token.revokedReason === "replaced" ? "Diganti" : "Dicabut";
-  if (token.scope === "test" && !token.testId && !token.revokedAt) return "Tes dihapus";
-  if (token.revokedAt || expires <= now) return "Kedaluwarsa";
-  // Masa token bisa lebih panjang daripada semua jadwal. Ini hanya status
-  // admin; validasi peserta dan batas akhir tetap diperiksa server.
-  if (token.scope === "test" && token.testEndsAt && Date.parse(token.testEndsAt) <= now) return "Jadwal berakhir";
-  return "Aktif";
-}
+
+export type { TokenStatus } from "@/app/data-tes/token/token-status";
+export { tokenStatus } from "@/app/data-tes/token/token-status";
+import { tokenStatus } from "@/app/data-tes/token/token-status";
 
 export function remaining(token: AccessTokenRecord | null, now: number) {
   const seconds = token && tokenStatus(token, now) === "Aktif" ? Math.max(0, Math.ceil((Date.parse(token.expiresAt) - now) / 1000)) : 0;
@@ -78,5 +72,6 @@ export function TokenCode({ token, label, now }: { token: AccessTokenRecord | nu
     <span aria-label={label} className={code ? `font-mono text-xl font-bold tracking-[0.16em] ${inactive ? "text-muted-foreground" : "text-foreground"}` : "text-xs font-medium text-muted-foreground"}>{text}</span>
     {inactive && <Badge variant="secondary" className="border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{status} · tidak berlaku</Badge>}
     {code && !inactive && <Button type="button" variant="ghost" size="icon-sm" aria-label={`Salin ${label.toLowerCase()}`} onClick={copy}><Copy className="size-4" /></Button>}
+    {code && !inactive && <Button asChild variant="ghost" size="icon-sm" aria-label={`Buka layar penuh ${label.toLowerCase()}`}><Link href={`/data-tes/token/layar/${token.id}`} target="_blank" rel="noopener" prefetch={false}><Maximize2 className="size-4" /></Link></Button>}
   </div>;
 }
