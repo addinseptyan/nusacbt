@@ -7,6 +7,7 @@ import { lockActiveAdminSession, PERMISSION_DENIED_MESSAGE, requireAdminAccess }
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
 import { validDataId } from "@/lib/class-validation.mjs";
 import { getPostgresPool } from "@/lib/postgres";
+import { loadQuestionRefs, parseQuestionSearch, QUESTION_REF_MAX } from "@/lib/question-bank-query";
 import { normalizeQuestionImage, QUESTION_IMAGE_MAX_BYTES } from "@/lib/question-image.mjs";
 import { validateRichInput } from "@/lib/question-rich.mjs";
 import { QUESTION_IMAGE_SLOTS, QUESTION_LETTERS, type QuestionActionResult, type QuestionImageSlot } from "@/lib/question-types";
@@ -348,4 +349,24 @@ export async function deleteTopicQuestions(formData: FormData): Promise<Question
   const release = formData.get("releaseExamLinks");
   if (release !== null && release !== "1") return { ok: false, error: "Pilihan tidak valid. Muat ulang daftar.", reload: true };
   return applyQuestionBatchDelete({ kind: "topic", topicId, confirmName: confirmName.trim() }, release === "1");
+}
+
+export type QuestionRefsResult = { ok: true; items: { id: string; revision: string }[] } | { ok: false; error: string };
+
+// Dipakai "Pilih semua hasil filter (N)": semua soal yang cocok, bukan hanya halaman aktif.
+// Revisi ikut dikembalikan agar penghapusan massal tetap diverifikasi terhadap data terbaru.
+export async function loadQuestionRefsForFilter(topicId: string, query: string): Promise<QuestionRefsResult> {
+  const { allowed } = await requireAdminAccess("questions.manage");
+  if (!allowed) return { ok: false, error: PERMISSION_DENIED_MESSAGE };
+  const topic = topicId ? validDataId(topicId) : null;
+  if (topicId && !topic) return { ok: false, error: "Mata pelajaran tidak valid." };
+  try {
+    const items = await loadQuestionRefs(getPostgresPool(), topic, parseQuestionSearch(query));
+    if (items.length > QUESTION_REF_MAX) {
+      return { ok: false, error: `Terlalu banyak soal untuk dipilih sekaligus (maksimal ${QUESTION_REF_MAX}). Persempit filter.` };
+    }
+    return { ok: true, items };
+  } catch {
+    return { ok: false, error: "Pilihan soal belum dapat dimuat. Coba lagi." };
+  }
 }
