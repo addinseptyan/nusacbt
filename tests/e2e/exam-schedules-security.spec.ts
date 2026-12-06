@@ -130,8 +130,18 @@ test("sesi admin yang kedaluwarsa saat halaman kelompok atau pelaksanaan menungg
   test.setTimeout(90_000);
   const client=loginTestDatabase(),blocker=loginTestDatabase(); await client.connect(); await blocker.connect(); await resetLoginGlobal(client); const f=await seedLoginFixture(client);
   try {
+    // Bank soal dimuat server action saat editor tes dibuka. Sesi yang habis saat
+    // action menunggu kunci tidak boleh membocorkan soal; pengguna diarahkan ke login.
+    await loginAsAdmin(page); await page.goto("/data-tes/daftar"); const bankDigest=await sessionDigest(page);
+    await client.query("UPDATE admin_sessions SET expires_at=clock_timestamp()+interval '4 seconds' WHERE token_hash=$1",[bankDigest]);
+    await blocker.query("BEGIN"); await blocker.query("LOCK TABLE question_bank IN ACCESS EXCLUSIVE MODE");
+    await page.getByRole("button",{name:"Tambah tes",exact:true}).click();
+    await expect.poll(async()=>(await client.query<{waiting:boolean}>("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND strpos(query,$1)>0) AS waiting",["FROM question_bank q JOIN question_topics t"])).rows[0].waiting,{timeout:10_000}).toBe(true);
+    await expect.poll(async()=>(await client.query<{expired:boolean}>("SELECT expires_at<=clock_timestamp() AS expired FROM admin_sessions WHERE token_hash=$1",[bankDigest])).rows[0].expired,{timeout:10_000}).toBe(true);
+    await blocker.query("COMMIT");
+    await expect(page).toHaveURL(/\/login/,{timeout:15_000});
+    expect(await page.content()).not.toContain(f.questionSecret);
     const cases=[
-      {table:"question_bank",url:`/data-tes/daftar/${f.activeTest}`,needle:"FROM question_bank q JOIN question_topics t",secret:f.questionSecret},
       {table:"exam_session_assignments",url:`/data-tes/daftar/sesi?periode=${f.periodA}`,needle:"exam_session_assignments WHERE period_id",secret:f.studentAName},
     ];
     for(const item of cases) {

@@ -13,7 +13,14 @@ import {
   validateParticipantNumber,
   validateParticipantUsername,
 } from "@/lib/participant-identity-validation.mjs";
-import type { IdentityPageData, IdentityPeriod, ParticipantIdentityRow } from "@/lib/participant-identity-types";
+import {
+  IDENTITY_LIST_PAGE_SIZE,
+  type IdentityBatch,
+  type IdentityListPageData,
+  type IdentityPageData,
+  type IdentityPeriod,
+  type ParticipantIdentityRow,
+} from "@/lib/participant-identity-types";
 
 type Student = { id: string; name: string; nisn: string; version: string };
 type ActivePlacement = { id: string; studentId: string; classId: string; classLabel: string };
@@ -349,4 +356,106 @@ export async function generateParticipantIdentities(formData: FormData): Promise
 export function identityErrorMessage(error: unknown): string {
   if (error instanceof IdentityProblem) return error.message;
   return "Hasil penyimpanan belum dapat dipastikan. Periksa daftar identitas dan koneksi, lalu muat ulang halaman sebelum mencoba lagi.";
+}
+
+// Daftar identitas per halaman: ringkasan, pencarian, dan batch dihitung di basis data
+// dengan aturan yang sama seperti loadIdentityPageWithClient.
+const IDENTITY_BASE_SQL = `WITH base AS (
+  SELECT s.id::text AS "studentId", s.name AS "studentName", s.nisn,
+    to_char(s.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "studentVersion",
+    p.id::text AS "placementId", p.class_id::text AS "classId",
+    CASE WHEN p.id IS NULL THEN NULL ELSE c.level || ' ' || m.name END AS "classLabel",
+    i.id::text AS "identityId", i.participant_number AS "participantNumber", i.username,
+    to_char(i.updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "identityVersion"
+  FROM school_students s
+  LEFT JOIN student_class_placements p ON p.student_id = s.id AND p.period_id = $1::bigint AND p.ended_at IS NULL
+  LEFT JOIN school_classes c ON c.id = p.class_id
+  LEFT JOIN school_majors m ON m.id = c.major_id
+  LEFT JOIN participant_identities i ON i.student_id = s.id AND i.period_id = $1::bigint
+  WHERE p.id IS NOT NULL OR i.id IS NOT NULL
+)`;
+
+export const IDENTITY_SEARCH_SQL = `($2::text = '' OR strpos(lower("studentName"), $2::text) > 0 OR strpos(lower(nisn), $2::text) > 0
+  OR strpos(lower(coalesce("classLabel", '')), $2::text) > 0 OR strpos(lower(coalesce("participantNumber", '')), $2::text) > 0
+  OR strpos(lower(coalesce(username, '')), $2::text) > 0)`;
+
+const IDENTITY_ORDER_SQL = `ORDER BY lower("studentName"), nisn, "studentId"::bigint`;
+
+export async function loadIdentityListPage(
+  periodId: string | null,
+  options: { defaultToFirst?: boolean } | undefined,
+  request: { query: string; page: number },
+): Promise<IdentityListPageData> {
+  const client = await getPostgresPool().connect();
+  try {
+    await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY");
+    const data = await loadIdentityListPageWithClient(client, periodId, options, request);
+    await client.query("COMMIT");
+    return data;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally { client.release(); }
+}
+
+export async function loadIdentityListPageWithClient(
+  client: PoolClient,
+  periodId: string | null,
+  options: { defaultToFirst?: boolean } | undefined,
+  request: { query: string; page: number },
+): Promise<IdentityListPageData> {
+  const periods = await client.query<IdentityPeriod>(
+    `SELECT id::text AS id, name, to_char(start_date, 'YYYY-MM-DD') AS "startDate",
+      to_char(updated_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS version
+     FROM exam_periods ORDER BY is_active DESC, start_date DESC, id DESC`,
+  );
+  const selected = periodId
+    ? (periods.rows.find((period) => period.id === periodId) ?? null)
+    : options?.defaultToFirst
+      ? (periods.rows[0] ?? null)
+      : null;
+  const query = request.query.trim();
+  const needle = query.toLowerCase();
+  const pageSize = IDENTITY_LIST_PAGE_SIZE;
+  if (!selected) {
+    return {
+      periods: periods.rows, selected: null, rows: [], total: 0, matching: 0, page: 0,
+      tiles: { active: 0, assigned: 0, missing: 0, inactive: 0 }, query, batch: null,
+      selectionMissing: periodId !== null,
+    };
+  }
+  const tiles = (await client.query<IdentityListPageData["tiles"] & { total: number; missing: number }>(
+    `${IDENTITY_BASE_SQL} SELECT count(*) FILTER (WHERE "placementId" IS NOT NULL)::int AS active,
+      count(*) FILTER (WHERE "placementId" IS NOT NULL AND "identityId" IS NOT NULL)::int AS assigned,
+      count(*) FILTER (WHERE "placementId" IS NOT NULL AND "identityId" IS NULL)::int AS missing,
+      count(*) FILTER (WHERE "placementId" IS NULL AND "identityId" IS NOT NULL)::int AS inactive,
+      count(*)::int AS total
+     FROM base`,
+    [selected.id],
+  )).rows[0];
+  const matching = (await client.query<{ n: number }>(
+    `${IDENTITY_BASE_SQL} SELECT count(*)::int AS n FROM base WHERE ${IDENTITY_SEARCH_SQL}`,
+    [selected.id, needle],
+  )).rows[0].n;
+  const pageCount = Math.max(1, Math.ceil(matching / pageSize));
+  const page = Math.min(Math.max(0, Math.floor(request.page)), pageCount - 1);
+  const rows = (await client.query<ParticipantIdentityRow>(
+    `${IDENTITY_BASE_SQL} SELECT * FROM base WHERE ${IDENTITY_SEARCH_SQL} ${IDENTITY_ORDER_SQL} LIMIT $3 OFFSET $4`,
+    [selected.id, needle, pageSize, page * pageSize],
+  )).rows;
+  const batchRows = tiles.missing
+    ? (await client.query<ParticipantIdentityRow>(
+        `${IDENTITY_BASE_SQL} SELECT * FROM base WHERE "placementId" IS NOT NULL AND "identityId" IS NULL ${IDENTITY_ORDER_SQL} LIMIT $2`,
+        [selected.id, MAX_IDENTITY_BATCH],
+      )).rows
+    : [];
+  const candidates = batchRows.map(rowCandidate);
+  const batch: IdentityBatch | null = candidates.length
+    ? { studentIds: candidates.map((candidate) => candidate.studentId), token: batchToken(selected, candidates), totalMissing: tiles.missing }
+    : null;
+  return {
+    periods: periods.rows, selected, rows, total: tiles.total, matching, page,
+    tiles: { active: tiles.active, assigned: tiles.assigned, missing: tiles.missing, inactive: tiles.inactive },
+    query, batch, selectionMissing: false,
+  };
 }

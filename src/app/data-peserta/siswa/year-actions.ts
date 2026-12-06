@@ -202,3 +202,30 @@ export async function saveManagedYearStudent(form: FormData): Promise<Result> {
     client?.release();
   }
 }
+
+export type AvailableYearStudent = { id: string; name: string; nisn: string };
+export type AvailableYearStudentsResult = { ok: true; students: AvailableYearStudent[] } | { ok: false; error: string };
+
+// Kandidat untuk "Tambahkan siswa yang sudah ada": siswa yang belum terdaftar di tahun ini,
+// dibatasi dan dicari di basis data agar daftar siswa penuh tidak dikirim ke halaman.
+export async function loadAvailableYearStudents(yearId: string, query: string): Promise<AvailableYearStudentsResult> {
+  const { allowed } = await requireAdminAccess("students.manage");
+  if (!allowed) return { ok: false, error: PERMISSION_DENIED_MESSAGE };
+  const year = validDataId(yearId);
+  if (!year) return { ok: false, error: "Tahun ajaran tidak valid." };
+  const needle = query.trim().slice(0, 100).toLowerCase();
+  try {
+    const result = await getPostgresPool().query<AvailableYearStudent>(
+      `SELECT s.id::text AS id, s.name, s.nisn
+       FROM school_students s
+       WHERE NOT EXISTS (SELECT 1 FROM academic_year_enrollments e WHERE e.student_id = s.id AND e.academic_year_id = $1::bigint)
+         AND ($2::text = '' OR strpos(lower(s.name || ' ' || s.nisn), $2::text) > 0)
+       ORDER BY lower(s.name), s.nisn, s.id
+       LIMIT 500`,
+      [year, needle],
+    );
+    return { ok: true, students: result.rows };
+  } catch {
+    return { ok: false, error: "Daftar siswa belum dapat dimuat. Coba lagi." };
+  }
+}

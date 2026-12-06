@@ -1,13 +1,13 @@
 "use client";
 
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, BookOpenCheck, ChevronLeft, ChevronRight, Eye, ImageIcon, Info, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
-import { deleteQuestion, deleteQuestions, deleteTopicQuestions, saveQuestion } from "@/app/data-modul/soal/actions";
+import { deleteQuestion, deleteQuestions, deleteTopicQuestions, loadQuestionRefsForFilter, saveQuestion } from "@/app/data-modul/soal/actions";
 import { useCanDevCascadeDelete } from "@/components/admin-user-context";
 import { DevCascadeDeleteDialog } from "@/components/dev-cascade-delete-dialog";
 import { QuestionRichDisplay } from "@/components/question-rich-display";
@@ -21,7 +21,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { QUESTION_IMAGE_SLOTS, QUESTION_LETTERS, type Question, type QuestionImageSlot, type QuestionTopicOption } from "@/lib/question-types";
-import { formatTopicLabel, matchesMultiKeyword } from "@/lib/topic-validation.mjs";
+import { formatTopicLabel } from "@/lib/topic-validation.mjs";
 
 const PAGE_SIZE = 25;
 // Batas yang sama dengan server (QUESTION_BATCH_MAX).
@@ -362,83 +362,133 @@ export function QuestionManager({
   topics,
   questions,
   initialTopicId = "",
+  initialFilterId = "",
+  initialQuery = "",
+  matching,
+  page,
+  totalQuestions,
 }: {
   topics: QuestionTopicOption[];
   questions: Question[];
   initialTopicId?: string;
+  initialFilterId?: string;
+  initialQuery?: string;
+  matching: number;
+  page: number;
+  totalQuestions: number;
 }) {
+  const router = useRouter();
   const isTopicScoped = Boolean(initialTopicId);
-  const [query, setQuery] = useState("");
-  const [topicId, setTopicId] = useState(initialTopicId);
-  const [page, setPage] = useState(0);
+  const [query, setQuery] = useState(initialQuery);
+  const [topicId, setTopicId] = useState(initialFilterId);
+  const [navigating, startNavigation] = useTransition();
+  const [selectingAll, startSelectingAll] = useTransition();
   const [editorOpen, setEditorOpen] = useState(false);
   const [editing, setEditing] = useState<Question | null>(null);
   const [viewing, setViewing] = useState<Question | null>(null);
   const [deleting, setDeleting] = useState<Question | null>(null);
   const [cascadeTarget, setCascadeTarget] = useState<Question | null>(null);
-  const [selectedIds, setSelectedIds] = useState<Set<string>>(() => new Set());
+  // Pilihan lintas halaman: id -> revisi, agar penghapusan massal tetap diverifikasi terhadap data terbaru.
+  const [selected, setSelected] = useState<Map<string, string>>(() => new Map());
+  // Kunci filter yang seluruh hasilnya sedang dipilih; null bila pilihan dibuat satu per satu.
+  const [allSelectedKey, setAllSelectedKey] = useState<string | null>(null);
   const [batchItems, setBatchItems] = useState<{ id: string; revision: string }[] | null>(null);
   const [topicDeleting, setTopicDeleting] = useState(false);
+  const searchTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
 
-  const topicCounts = useMemo(() => {
-    const counts = new Map<string, number>();
-    for (const q of questions) {
-      counts.set(q.topicId, (counts.get(q.topicId) ?? 0) + 1);
-    }
-    return counts;
-  }, [questions]);
+  useEffect(() => {
+    const timer = searchTimer;
+    return () => clearTimeout(timer.current);
+  }, []);
 
   const topicOptions = useMemo<ComboboxOption[]>(
     () =>
-      topics.map((t) => {
-        const count = t.questionCount ?? topicCounts.get(t.id) ?? 0;
-        return {
-          value: t.id,
-          label: t.name,
-          tags: t.tags ?? [],
-          badge: `${count} soal`,
-        };
-      }),
-    [topics, topicCounts],
+      topics.map((t) => ({
+        value: t.id,
+        label: t.name,
+        tags: t.tags ?? [],
+        badge: `${t.questionCount ?? 0} soal`,
+      })),
+    [topics],
   );
 
-  const scopedQuestions = useMemo(
-    () => (isTopicScoped ? questions.filter((question) => question.topicId === initialTopicId) : questions),
-    [initialTopicId, isTopicScoped, questions],
-  );
-
-  const filtered = scopedQuestions.filter((question) =>
-    (isTopicScoped || !topicId || question.topicId === topicId) &&
-    matchesMultiKeyword(query, [
-      question.prompt,
-      question.topicName,
-      ...(question.topicTags ?? []),
-      ...question.options.map((option) => option.text),
-    ]),
-  );
-  const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-  const currentPage = Math.min(page, pages - 1);
-  const visible = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
   const activeTopicId = isTopicScoped ? initialTopicId : topicId;
+  const appliedFilterId = isTopicScoped ? initialTopicId : initialFilterId;
+  // Kunci filter yang sedang ditampilkan server; dipakai untuk status "Pilih semua hasil filter".
+  const filterKey = `${appliedFilterId}|${initialQuery}`;
+  const pages = Math.max(1, Math.ceil(matching / PAGE_SIZE));
+  const currentPage = Math.min(page, pages - 1);
   const selectedTopic = activeTopicId ? topics.find((item) => item.id === activeTopicId) ?? null : null;
+  const scopedTotal = isTopicScoped ? (selectedTopic?.questionCount ?? 0) : totalQuestions;
   const headerTotalBadge = isTopicScoped
-    ? query.trim()
-      ? `${filtered.length} dari ${scopedQuestions.length} soal`
-      : `${scopedQuestions.length} soal`
-    : `${filtered.length}${topicId ? ` dari ${questions.length}` : ""} soal`;
+    ? initialQuery.trim()
+      ? `${matching} dari ${scopedTotal} soal`
+      : `${scopedTotal} soal`
+    : `${matching}${appliedFilterId ? ` dari ${totalQuestions}` : ""} soal`;
+
+  // Filter, pencarian, dan halaman dijalankan di server; URL menjadi sumber kebenarannya.
+  function navigate(next: { cari?: string; mapel?: string; halaman?: number }) {
+    const params = new URLSearchParams();
+    if (isTopicScoped) params.set("topik", initialTopicId);
+    const cari = (next.cari ?? query).trim();
+    const mapel = next.mapel ?? topicId;
+    if (!isTopicScoped && mapel) params.set("mapel", mapel);
+    if (cari) params.set("cari", cari);
+    if (next.halaman && next.halaman > 1) params.set("halaman", String(next.halaman));
+    const search = params.toString();
+    startNavigation(() => router.replace(`/data-modul/soal${search ? `?${search}` : ""}`, { scroll: false }));
+  }
+  function changeSearch(value: string) {
+    setQuery(value);
+    clearTimeout(searchTimer.current);
+    searchTimer.current = setTimeout(() => navigate({ cari: value.trim(), halaman: 1 }), 300);
+  }
+  function changeTopicFilter(value: string) {
+    clearTimeout(searchTimer.current);
+    setTopicId(value);
+    navigate({ mapel: value, halaman: 1 });
+  }
 
   function openEditor(question: Question | null) { setEditing(question); setEditorOpen(true); }
-  const selectedCount = selectedIds.size;
+  const selectedCount = selected.size;
   const overBatchLimit = selectedCount > BATCH_DELETE_MAX;
-  const allFilteredSelected = filtered.length > 0 && filtered.every((question) => selectedIds.has(question.id));
-  function toggleQuestion(id: string) {
-    setSelectedIds((prev) => { const next = new Set(prev); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  const allFilteredSelected = matching > 0 && allSelectedKey === filterKey;
+  function toggleQuestion(question: Question) {
+    setSelected((prev) => {
+      const next = new Map(prev);
+      if (next.has(question.id)) next.delete(question.id);
+      else next.set(question.id, question.revision);
+      return next;
+    });
+    setAllSelectedKey(null);
   }
   function toggleFiltered() {
-    setSelectedIds((prev) => { const next = new Set(prev); for (const question of filtered) { if (allFilteredSelected) next.delete(question.id); else next.add(question.id); } return next; });
+    const wasAll = allFilteredSelected;
+    // Status centang langsung berubah; daftar id diambil dari server setelahnya.
+    setAllSelectedKey(wasAll ? null : filterKey);
+    startSelectingAll(async () => {
+      const result = await loadQuestionRefsForFilter(activeTopicId, initialQuery);
+      if (!result.ok) {
+        setAllSelectedKey(wasAll ? filterKey : null);
+        toast.error(result.error);
+        return;
+      }
+      setSelected((prev) => {
+        const next = new Map(prev);
+        for (const item of result.items) {
+          if (wasAll) next.delete(item.id);
+          else next.set(item.id, item.revision);
+        }
+        return next;
+      });
+    });
+  }
+  function clearSelection() {
+    setSelected(new Map());
+    setAllSelectedKey(null);
   }
   function openBatchDelete() {
-    setBatchItems(questions.filter((question) => selectedIds.has(question.id)).map((question) => ({ id: question.id, revision: question.revision })));
+    setBatchItems(Array.from(selected, ([id, revision]) => ({ id, revision })));
   }
 
   return (
@@ -451,7 +501,7 @@ export function QuestionManager({
         </Button>
         {selectedTopic && (
           <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs">
-            Mata pelajaran: {formatTopicLabel(selectedTopic)} ({scopedQuestions.length} soal)
+            Mata pelajaran: {formatTopicLabel(selectedTopic)} ({scopedTotal} soal)
           </Badge>
         )}
       </div>
@@ -463,10 +513,10 @@ export function QuestionManager({
       <Card className="max-w-5xl gap-0 overflow-visible overflow-x-clip rounded-[18px] bg-card py-0 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:px-6">
           <div className="min-w-0"><div className="flex flex-wrap items-center gap-2.5"><h2 className="text-[15px] font-bold">Daftar soal</h2><Badge variant="secondary" className="rounded-full text-[10px]">{headerTotalBadge}</Badge></div><p className="mt-1 text-[12px] text-muted-foreground">Kelola soal pilihan ganda untuk rancangan dan pelaksanaan tes.</p></div>
-          <div className="flex flex-wrap items-center gap-2">{isTopicScoped && scopedQuestions.length > 0 && <Button variant="outline" onClick={() => setTopicDeleting(true)} className="h-10 rounded-xl px-4 font-semibold text-destructive"><Trash2 className="size-4" /> Hapus semua soal</Button>}<Button onClick={() => openEditor(null)} disabled={topics.length === 0} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah soal</Button></div>
+          <div className="flex flex-wrap items-center gap-2">{isTopicScoped && scopedTotal > 0 && <Button variant="outline" onClick={() => setTopicDeleting(true)} className="h-10 rounded-xl px-4 font-semibold text-destructive"><Trash2 className="size-4" /> Hapus semua soal</Button>}<Button onClick={() => openEditor(null)} disabled={topics.length === 0} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah soal</Button></div>
         </div>
         <div className={isTopicScoped ? "grid gap-4 border-b border-border px-5 py-4 sm:px-6" : "grid gap-4 border-b border-border px-5 py-4 sm:grid-cols-2 sm:px-6"}>
-          <div><label htmlFor="question-search" className="mb-2 block text-[12px] font-semibold">Cari soal</label><div className="relative"><Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" /><Input id="question-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari teks soal, pilihan, atau tag (multi kata)" className="h-11 rounded-xl pl-9" /></div></div>
+          <div><label htmlFor="question-search" className="mb-2 block text-[12px] font-semibold">Cari soal</label><div className="relative"><Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" /><Input id="question-search" value={query} maxLength={200} onChange={(event) => changeSearch(event.target.value)} placeholder="Cari teks soal, pilihan, atau tag (multi kata)" className="h-11 rounded-xl pl-9" /></div></div>
           {!isTopicScoped && (
             <div>
               <label htmlFor="question-filter-topic" className="mb-2 block text-[12px] font-semibold">Filter mata pelajaran</label>
@@ -474,37 +524,37 @@ export function QuestionManager({
                 id="question-filter-topic"
                 options={topicOptions}
                 value={topicId}
-                onChange={(val) => { setTopicId(val); setPage(0); }}
-                placeholder={`Semua mata pelajaran (${questions.length} soal)`}
+                onChange={changeTopicFilter}
+                placeholder={`Semua mata pelajaran (${totalQuestions} soal)`}
                 searchPlaceholder="Cari nama mata pelajaran atau tag (multi kata)..."
-                emptyOptionLabel={`Semua mata pelajaran (${questions.length} soal)`}
+                emptyOptionLabel={`Semua mata pelajaran (${totalQuestions} soal)`}
                 allowClear
               />
             </div>
           )}
-          {(query || (!isTopicScoped && topicId)) && <p aria-live="polite" className={`text-[11px] text-muted-foreground${isTopicScoped ? "" : " sm:col-span-2"}`}>{filtered.length} soal ditemukan</p>}
+          {(query || (!isTopicScoped && topicId)) && <p aria-live="polite" className={`text-[11px] text-muted-foreground${isTopicScoped ? "" : " sm:col-span-2"}`}>{matching} soal ditemukan</p>}
         </div>
-        {isTopicScoped && scopedQuestions.length > 0 && (
+        {isTopicScoped && scopedTotal > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3 text-[12px] sm:px-6">
             <div className="flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="size-4 accent-primary" checked={allFilteredSelected} disabled={filtered.length === 0} onChange={toggleFiltered} /> Pilih semua hasil filter ({filtered.length})</label>
+              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="size-4 accent-primary" checked={allFilteredSelected} disabled={matching === 0 || selectingAll} onChange={toggleFiltered} /> Pilih semua hasil filter ({matching})</label>
               {selectedCount > 0 && <span aria-live="polite" className="text-muted-foreground">{selectedCount} soal dipilih{overBatchLimit ? ` · maksimal ${BATCH_DELETE_MAX} soal per penghapusan` : ""}</span>}
             </div>
             {selectedCount > 0 && (
               <div className="flex flex-wrap gap-2">
-                <Button variant="outline" size="sm" onClick={() => setSelectedIds(new Set())} className="rounded-lg">Batal pilih</Button>
+                <Button variant="outline" size="sm" onClick={clearSelection} className="rounded-lg">Batal pilih</Button>
                 <Button variant="destructive" size="sm" disabled={overBatchLimit} onClick={openBatchDelete} className="rounded-lg"><Trash2 className="size-3.5" /> Hapus yang dipilih ({selectedCount})</Button>
               </div>
             )}
           </div>
         )}
-        {visible.length === 0 ? <div className="flex flex-col items-center px-6 py-12 text-center"><BookOpenCheck className="size-7 text-muted-foreground" /><h3 className="mt-4 text-sm font-bold">{scopedQuestions.length === 0 ? "Belum ada soal" : "Soal tidak ditemukan"}</h3><p className="mt-1.5 text-[12px] leading-6 text-muted-foreground">{scopedQuestions.length === 0 ? "Tambahkan soal pilihan ganda pertama." : isTopicScoped ? "Coba kata kunci lain." : "Coba kata kunci atau mata pelajaran lain."}</p></div> : (
-          <ul aria-label="Daftar soal" className="divide-y divide-border">
-            {visible.map((question, idx) => {
+        {questions.length === 0 ? <div className="flex flex-col items-center px-6 py-12 text-center"><BookOpenCheck className="size-7 text-muted-foreground" /><h3 className="mt-4 text-sm font-bold">{scopedTotal === 0 ? "Belum ada soal" : "Soal tidak ditemukan"}</h3><p className="mt-1.5 text-[12px] leading-6 text-muted-foreground">{scopedTotal === 0 ? "Tambahkan soal pilihan ganda pertama." : isTopicScoped ? "Coba kata kunci lain." : "Coba kata kunci atau mata pelajaran lain."}</p></div> : (
+          <ul aria-label="Daftar soal" aria-busy={navigating} className={`divide-y divide-border transition-opacity ${navigating ? "opacity-60" : ""}`}>
+            {questions.map((question, idx) => {
               const rowNumber = currentPage * PAGE_SIZE + idx + 1;
               return (
                 <li key={question.id} data-question-id={question.id} className="flex min-w-0 flex-col gap-3 p-5 sm:flex-row sm:items-start sm:gap-5 sm:px-6">
-                  <div className="flex min-w-0 flex-1 items-start gap-3">{isTopicScoped && <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" checked={selectedIds.has(question.id)} onChange={() => toggleQuestion(question.id)} aria-label={`Pilih soal ${question.id}`} />}
+                  <div className="flex min-w-0 flex-1 items-start gap-3">{isTopicScoped && <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" checked={selected.has(question.id)} onChange={() => toggleQuestion(question)} aria-label={`Pilih soal ${question.id}`} />}
                     <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-xs font-bold tabular-nums text-white shadow-xs dark:bg-emerald-500 dark:text-slate-950" aria-label={`Nomor ${rowNumber}`}>
                       {rowNumber}.
                     </span>
@@ -526,13 +576,13 @@ export function QuestionManager({
             })}
           </ul>
         )}
-        {pages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 text-[12px] text-muted-foreground sm:px-6"><span>Halaman {currentPage + 1} dari {pages} · {filtered.length} soal</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} aria-label="Halaman sebelumnya"><ChevronLeft className="size-4" /> Sebelumnya</Button><Button variant="outline" size="sm" disabled={currentPage >= pages - 1} onClick={() => setPage(currentPage + 1)} aria-label="Halaman berikutnya">Berikutnya <ChevronRight className="size-4" /></Button></div></div>}
+        {pages > 1 && <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border px-5 py-4 text-[12px] text-muted-foreground sm:px-6"><span>Halaman {currentPage + 1} dari {pages} · {matching} soal</span><div className="flex gap-2"><Button variant="outline" size="sm" disabled={currentPage === 0} onClick={() => navigate({ halaman: currentPage })} aria-label="Halaman sebelumnya"><ChevronLeft className="size-4" /> Sebelumnya</Button><Button variant="outline" size="sm" disabled={currentPage >= pages - 1} onClick={() => navigate({ halaman: currentPage + 2 })} aria-label="Halaman berikutnya">Berikutnya <ChevronRight className="size-4" /></Button></div></div>}
       </Card>
       <QuestionEditor key={`${editing?.id ?? "new"}-${activeTopicId}-${editorOpen}`} question={editing} defaultTopicId={activeTopicId} lockedTopicId={initialTopicId} topicOptions={topicOptions} open={editorOpen} onOpenChange={setEditorOpen} />
       <QuestionDetail question={viewing} onClose={() => setViewing(null)} />
       <DeleteQuestionDialog question={deleting} onClose={() => setDeleting(null)} onRequestCascade={(item) => setCascadeTarget(item)} />
-      <BatchDeleteDialog items={batchItems} onClose={() => setBatchItems(null)} onDeleted={() => setSelectedIds(new Set())} />
-      <TopicDeleteDialog topic={topicDeleting && selectedTopic ? { id: selectedTopic.id, name: selectedTopic.name } : null} total={scopedQuestions.length} onClose={() => setTopicDeleting(false)} onDeleted={() => setSelectedIds(new Set())} />
+      <BatchDeleteDialog items={batchItems} onClose={() => setBatchItems(null)} onDeleted={clearSelection} />
+      <TopicDeleteDialog topic={topicDeleting && selectedTopic ? { id: selectedTopic.id, name: selectedTopic.name } : null} total={scopedTotal} onClose={() => setTopicDeleting(false)} onDeleted={clearSelection} />
       <DevCascadeDeleteDialog
         open={cascadeTarget !== null}
         onOpenChange={(open) => { if (!open) setCascadeTarget(null); }}

@@ -1,4 +1,4 @@
-import type { IdentityPageData } from "@/lib/participant-identity-types";
+import type { IdentityListPageData } from "@/lib/participant-identity-types";
 import type { PasswordPageData } from "@/lib/participant-password-types";
 
 // Versi ini hanya untuk menolak dialog usang, bukan rahasia/autentikasi.
@@ -13,9 +13,10 @@ export type LoginLock = {
 };
 
 export type AccountPageData = {
-  identities: IdentityPageData;
+  identities: IdentityListPageData;
   passwords: PasswordPageData;
   locks: LoginLock[];
+  withPassword: number;
 };
 
 export type UnlockActionResult = { ok: true; message: string } | { ok: false; error: string };

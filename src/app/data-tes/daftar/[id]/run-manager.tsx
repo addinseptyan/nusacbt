@@ -7,18 +7,20 @@ import { AlertTriangle, ArrowLeft, CalendarRange, ChevronDown, ChevronRight, Cir
 import { toast } from "sonner";
 
 import { saveExamRun, changeExamRun } from "@/app/data-tes/daftar/[id]/actions";
+import { QuestionBankNotice } from "@/app/data-tes/daftar/question-bank-notice";
+import { useQuestionBank } from "@/app/data-tes/daftar/use-question-bank";
 import { QuestionPreview } from "@/app/data-tes/daftar/exam-test-manager";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PendingLink } from "@/components/pending-link";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { ExamRun, ExamRunKind, SessionPlanPage, SessionStudent } from "@/lib/exam-session-types";
 import type { ExamTest, ExamTimeZone } from "@/lib/exam-test-types";
 import { checkExamDateAgainstPeriod, EXAM_TEST_MAX_DURATION, validateExamStart } from "@/lib/exam-test-validation.mjs";
-import type { Question } from "@/lib/question-types";
 import { matchesMultiKeyword } from "@/lib/topic-validation.mjs";
 
 const selectClass="h-10 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
@@ -74,7 +76,6 @@ function RunEditor({
   initialKind = "regular",
   lockKind = false,
   defaultTimeZone = "WIB",
-  questions,
   onClose,
 }:{
   test:ExamTest;
@@ -83,7 +84,6 @@ function RunEditor({
   initialKind?:ExamRunKind;
   lockKind?:boolean;
   defaultTimeZone?:ExamTimeZone;
-  questions:Question[];
   onClose:()=>void;
 }) {
   const router=useRouter(); const [pending,startSaving]=useTransition(); const [error,setError]=useState<Notice>(null);
@@ -99,6 +99,9 @@ function RunEditor({
   const [chosenQuestions,setChosenQuestions]=useState<string[]>(run?.customQuestionIds ?? []);
   const [classId,setClassId]=useState(""); const [query,setQuery]=useState(""); const [collapsedClasses,setCollapsedClasses]=useState<Set<string>>(()=>new Set());
   const [questionQuery,setQuestionQuery]=useState(""); const [questionPage,setQuestionPage]=useState(0); const [previewQuestion,setPreviewQuestion]=useState<string|null>(null);
+  // Bank hanya dimuat saat pelaksanaan remidi memilih soal lain.
+  const bank=useQuestionBank(kind==="remedial" && mode==="custom");
+  const questions=bank.questions;
   const byQuestion=useMemo(()=>new Map(questions.map((q)=>[q.id,q])),[questions]);
   const eligible=(row:SessionStudent)=>row.active && (kind!=="regular" || (sessionNumber!==null && row.sessionNumber===sessionNumber));
   const classMap=new Map<string,string>(); for (const row of plan.students) if (eligible(row)) classMap.set(row.classId,row.classLabel);
@@ -183,12 +186,12 @@ function RunEditor({
       <fieldset disabled={pending} className="space-y-3 rounded-xl border p-4"><legend className="px-1 text-sm font-bold">Soal dan aturan</legend><p className="text-xs leading-5 text-muted-foreground">Reguler dan susulan memakai {test.questionIds.length} soal serta pengaturan acak dari rancangan tes. Rancangan mengikuti bank terkini; snapshot disimpan saat peserta mulai.</p>
         {kind==="remedial" && <><label className="flex items-center gap-2 text-sm"><input type="radio" name="questionMode" checked={mode==="inherit"} onChange={()=>setMode("inherit")} /> Gunakan soal reguler</label><label className="flex items-center gap-2 text-sm"><input type="radio" name="questionMode" checked={mode==="custom"} onChange={()=>setMode("custom")} /> Pilih soal lain dari bank</label></>}
         {kind==="remedial" && mode==="custom" && <div className="space-y-3"><p className="text-xs text-muted-foreground">Pilih maksimal {test.questionIds.length} soal. Draf boleh kosong, tetapi tidak dapat dirilis sebelum diisi.</p><label htmlFor="run-question-search" className="block text-xs font-semibold">Cari soal</label><Input id="run-question-search" value={questionQuery} onChange={(e)=>{setQuestionQuery(e.target.value);setQuestionPage(0);setPreviewQuestion(null);}} placeholder="Cari nama, tag, isi, pilihan, atau ID (multi kata)" className="h-10" /><p className="text-xs">{chosenQuestions.length} soal dipilih</p>
-          <ul aria-label="Pilih soal remidi" className="divide-y rounded-xl border">{visibleQuestions.map((q, idx)=><li key={q.id} className="min-w-0 p-3"><div className="flex items-start gap-2"><label className="flex min-w-0 flex-1 items-start gap-2"><input type="checkbox" aria-label={`Pilih soal remidi ${q.id}`} checked={selectedQuestionSet.has(q.id)} onChange={()=>toggleQuestion(q.id)} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0 break-words text-xs leading-5"><strong>{qPage * PAGE_SIZE + idx + 1}. {q.topicName}</strong>{(q.topicTags ?? []).length>0 && <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">{(q.topicTags ?? []).map((tag)=><Badge key={tag} variant="outline" className="px-1.5 py-0 text-[10px] font-medium">{tag}</Badge>)}</span>}<span className="block text-muted-foreground">{q.prompt.slice(0,150) || (q.hasPromptImage ? "[Gambar soal]" : "[Isi soal]")}</span></span></label><Button type="button" size="sm" variant="ghost" aria-label={`Lihat soal remidi ${q.id}`} onClick={()=>setPreviewQuestion(previewQuestion===q.id?null:q.id)}><Eye className="size-4" /> Lihat</Button></div>{previewQuestion===q.id && <QuestionPreview question={q} />}</li>)}</ul>
-          {questionPages>1 && <div className="flex items-center justify-between gap-2 text-xs"><span>Soal: halaman {qPage+1} dari {questionPages}</span><div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={qPage===0} onClick={()=>setQuestionPage(qPage-1)}>Sebelumnya</Button><Button type="button" size="sm" variant="outline" disabled={qPage+1>=questionPages} onClick={()=>setQuestionPage(qPage+1)}>Berikutnya</Button></div></div>}
+          {bank.status!=="ready" ? <QuestionBankNotice status={bank.status} error={bank.error} onRetry={bank.retry} /> : <><ul aria-label="Pilih soal remidi" className="divide-y rounded-xl border">{visibleQuestions.map((q, idx)=><li key={q.id} className="min-w-0 p-3"><div className="flex items-start gap-2"><label className="flex min-w-0 flex-1 items-start gap-2"><input type="checkbox" aria-label={`Pilih soal remidi ${q.id}`} checked={selectedQuestionSet.has(q.id)} onChange={()=>toggleQuestion(q.id)} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0 break-words text-xs leading-5"><strong>{qPage * PAGE_SIZE + idx + 1}. {q.topicName}</strong>{(q.topicTags ?? []).length>0 && <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">{(q.topicTags ?? []).map((tag)=><Badge key={tag} variant="outline" className="px-1.5 py-0 text-[10px] font-medium">{tag}</Badge>)}</span>}<span className="block text-muted-foreground">{q.prompt.slice(0,150) || (q.hasPromptImage ? "[Gambar soal]" : "[Isi soal]")}</span></span></label><Button type="button" size="sm" variant="ghost" aria-label={`Lihat soal remidi ${q.id}`} onClick={()=>setPreviewQuestion(previewQuestion===q.id?null:q.id)}><Eye className="size-4" /> Lihat</Button></div>{previewQuestion===q.id && <QuestionPreview question={q} />}</li>)}</ul>
+          {questionPages>1 && <div className="flex items-center justify-between gap-2 text-xs"><span>Soal: halaman {qPage+1} dari {questionPages}</span><div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={qPage===0} onClick={()=>setQuestionPage(qPage-1)}>Sebelumnya</Button><Button type="button" size="sm" variant="outline" disabled={qPage+1>=questionPages} onClick={()=>setQuestionPage(qPage+1)}>Berikutnya</Button></div></div>}</>}
         </div>}
       </fieldset>
       {error && <ErrorNotice error={error} onReload={()=>{close();router.refresh();}} />}
-      <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={close}>Batal</Button><Button type="submit" disabled={pending}>{pending ? <><Spinner aria-hidden="true" /> Menyimpan...</> : "Simpan draf"}</Button></DialogFooter>
+      <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={close}>Batal</Button><Button type="submit" disabled={pending || (kind==="remedial" && mode==="custom" && bank.status!=="ready")}>{pending ? <><Spinner aria-hidden="true" /> Menyimpan...</> : "Simpan draf"}</Button></DialogFooter>
     </form>
   </DialogContent></Dialog>;
 }
@@ -225,14 +228,12 @@ export function ExamRunManager({
   test,
   plan,
   runs,
-  questions,
   initialRunId,
   defaultTimeZone = "WIB",
 }:{
   test:ExamTest;
   plan:SessionPlanPage;
   runs:ExamRun[];
-  questions:Question[];
   initialRunId:string|null;
   defaultTimeZone?:ExamTimeZone;
 }) {
@@ -250,7 +251,7 @@ export function ExamRunManager({
     return grouped;
   }, [runs]);
 
-  return <div className="space-y-5"><div className="flex flex-wrap gap-2"><Button asChild variant="ghost" size="sm"><Link href="/data-tes/daftar"><ArrowLeft className="size-4" /> Daftar Tes</Link></Button><Button asChild variant="outline" size="sm"><Link href={`/data-tes/daftar/sesi?periode=${test.periodId}`}><CalendarRange className="size-4" /> Atur kelompok sesi periode</Link></Button></div>
+  return <div className="space-y-5"><div className="flex flex-wrap gap-2"><Button asChild variant="ghost" size="sm"><PendingLink href="/data-tes/daftar"><ArrowLeft className="size-4" /> Daftar Tes</PendingLink></Button><Button asChild variant="outline" size="sm"><Link href={`/data-tes/daftar/sesi?periode=${test.periodId}`}><CalendarRange className="size-4" /> Atur kelompok sesi periode</Link></Button></div>
     <Alert className="rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200"><Info className="size-4" /><AlertTitle>Sesi tetap, jadwal per tes</AlertTitle><AlertDescription className="text-xs leading-5">Siswa memakai kelompok sesi reguler yang sama sepanjang periode. Atur waktu tiap sesi untuk tes ini, lalu rilis satu per satu. Susulan dan remidi dapat memilih peserta berbeda. Setelah peserta mulai, pelaksanaan tidak dapat ditarik untuk melindungi riwayat pengerjaan.</AlertDescription></Alert>
     <Card className="gap-0 rounded-2xl p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -352,7 +353,7 @@ export function ExamRunManager({
         })}
       </div>
     </Card>
-    {editorState!==undefined && <RunEditor key={editorState.run?.id ?? `new-${editorState.initialKind ?? "regular"}-${editorState.lockKind ? "locked" : "open"}`} test={test} plan={plan} run={editorState.run} initialKind={editorState.initialKind} lockKind={editorState.lockKind} defaultTimeZone={defaultTimeZone} questions={questions} onClose={()=>setEditorState(undefined)} />}
+    {editorState!==undefined && <RunEditor key={editorState.run?.id ?? `new-${editorState.initialKind ?? "regular"}-${editorState.lockKind ? "locked" : "open"}`} test={test} plan={plan} run={editorState.run} initialKind={editorState.initialKind} lockKind={editorState.lockKind} defaultTimeZone={defaultTimeZone} onClose={()=>setEditorState(undefined)} />}
     {action && <RunActionDialog test={test} run={action.run} students={plan.students} planRevision={plan.revision} operation={action.operation} onClose={()=>setAction(null)} />}
   </div>;
 }
