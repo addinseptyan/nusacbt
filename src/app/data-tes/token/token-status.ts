@@ -12,3 +12,9 @@ export function tokenStatus(token: AccessTokenRecord, now: number): TokenStatus 
   if (token.scope === "test" && token.testEndsAt && Date.parse(token.testEndsAt) <= now) return "Jadwal berakhir";
   return "Aktif";
 }
+
+// Kode hanya boleh dikirim ke browser untuk token yang masih berlaku pada waktu server.
+// Token yang dicabut, kedaluwarsa, atau diganti tetap tampil sebagai status, tanpa kode.
+export function withCodeIfActive(token: AccessTokenRecord, now: number): AccessTokenRecord {
+  return tokenStatus(token, now) === "Aktif" ? token : { ...token, code: null };
+}

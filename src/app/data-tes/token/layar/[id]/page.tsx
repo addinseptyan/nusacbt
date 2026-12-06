@@ -2,7 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import type { PoolClient } from "pg";
 
 import type { Zone } from "@/app/data-tes/token/token-display";
-import { tokenStatus } from "@/app/data-tes/token/token-status";
+import { withCodeIfActive } from "@/app/data-tes/token/token-status";
 import { displayToken, TOKEN_COLUMNS, TOKEN_JOINS, type TokenRow } from "@/app/data-tes/token/token-data";
 import { TokenFullscreen } from "@/app/data-tes/token/layar/[id]/token-fullscreen";
 import { AccessDenied } from "@/components/access-denied";
@@ -44,9 +44,7 @@ export default async function TokenFullscreenPage({ params }: { params: Promise<
     );
     serverNow = clock.rows[0].now.toISOString();
     if (row.rows[0]) {
-      const record = displayToken(row.rows[0], key, keyStatus);
-      // Kode tidak dikirim ke browser kecuali token masih berlaku pada waktu server.
-      token = tokenStatus(record, clock.rows[0].now.getTime()) === "Aktif" ? record : { ...record, code: null };
+      token = withCodeIfActive(displayToken(row.rows[0], key, keyStatus), clock.rows[0].now.getTime());
     }
     const active = await lockActiveAdminSession(client);
     if (!active || active.id !== admin.id) throw new SessionExpired();
