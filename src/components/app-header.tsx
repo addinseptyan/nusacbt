@@ -7,6 +7,7 @@ import { usePathname } from "next/navigation";
 import { logoutAction } from "@/app/login/actions";
 import { useAdminAppMode, useCurrentAdminUser } from "@/components/admin-user-context";
 import { useBranding } from "@/components/branding-context";
+import { PendingLink } from "@/components/pending-link";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
@@ -36,7 +37,7 @@ export function AppHeader() {
           <Link href="/" prefetch={false} className="hidden text-muted-foreground transition-colors hover:text-foreground sm:inline">Panel admin</Link>
           <ChevronRight className="hidden size-3.5 text-muted-foreground/60 sm:block" />
           {page && <><span className="hidden truncate text-muted-foreground lg:inline">{page.section}</span><ChevronRight className="hidden size-3.5 text-muted-foreground/60 lg:block" /></>}
-          {page?.parent && <><Link href={page.parent.href} prefetch={false} className="hidden truncate text-muted-foreground transition-colors hover:text-foreground md:inline">{page.parent.title}</Link><ChevronRight className="hidden size-3.5 text-muted-foreground/60 md:block" /></>}
+          {page?.parent && <><PendingLink href={page.parent.href} pendingClassName="ml-1 inline-flex" className="hidden truncate text-muted-foreground transition-colors hover:text-foreground md:inline">{page.parent.title}</PendingLink><ChevronRight className="hidden size-3.5 text-muted-foreground/60 md:block" /></>}
           <span aria-current="page" className="truncate font-semibold text-foreground">{page?.title ?? "Dashboard"}</span>
         </nav>
       </div>

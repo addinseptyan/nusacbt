@@ -7,6 +7,7 @@ import { useState } from "react";
 
 import { useCurrentAdminUser } from "@/components/admin-user-context";
 import { useBranding } from "@/components/branding-context";
+import { PendingLink } from "@/components/pending-link";
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible";
 import {
   Sidebar,
@@ -109,10 +110,10 @@ export function AppSidebar() {
                   return (
                     <SidebarMenuItem key={section.title}>
                       <SidebarMenuButton asChild isActive={active} className={buttonClass}>
-                        <Link href={section.href ?? "/"} prefetch={false} onClick={closeMobile} aria-current={active ? "page" : undefined}>
+                        <PendingLink href={section.href ?? "/"} onClick={closeMobile} aria-current={active ? "page" : undefined}>
                           <Icon className="size-[18px]!" />
                           <span>{section.title}</span>
-                        </Link>
+                        </PendingLink>
                       </SidebarMenuButton>
                     </SidebarMenuItem>
                   );
@@ -141,9 +142,9 @@ export function AppSidebar() {
                           {section.pages.map((page) => (
                             <SidebarMenuSubItem key={page.href}>
                               <SidebarMenuSubButton asChild isActive={containsPage(page.href)} className="h-9 rounded-lg text-[12px]">
-                                <Link href={page.href} prefetch={false} onClick={closeMobile} aria-current={pathname === page.href ? "page" : containsPage(page.href) ? "location" : undefined}>
+                                <PendingLink href={page.href} onClick={closeMobile} aria-current={pathname === page.href ? "page" : containsPage(page.href) ? "location" : undefined}>
                                   <span>{page.title}</span>
-                                </Link>
+                                </PendingLink>
                               </SidebarMenuSubButton>
                             </SidebarMenuSubItem>
                           ))}

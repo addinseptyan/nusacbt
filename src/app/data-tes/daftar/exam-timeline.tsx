@@ -1,12 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import Link from "next/link";
 import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { PendingLink } from "@/components/pending-link";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ExamRunKind } from "@/lib/exam-session-types";
 import { layoutTimelineDay, shiftTimelineDate, timelineLocal, timelineRangeLength, validTimelineDate } from "@/lib/exam-timeline.mjs";
@@ -61,7 +61,7 @@ function ItemTarget({ item, onEditBase, ready, className, style, label, tooltip 
   className: string; style?: CSSProperties; label: string; tooltip?: boolean; children: ReactNode;
 }) {
   const shared = { className, style, "aria-label": label };
-  const target = item.runId ? <Link prefetch={false} href={itemHref(item)} {...shared}>{children}</Link>
+  const target = item.runId ? <PendingLink href={itemHref(item)} pendingClassName="absolute right-1 top-1/2 -translate-y-1/2 rounded-full bg-background/90 p-0.5 shadow-sm" {...shared}>{children}</PendingLink>
     : <button type="button" disabled={!ready} onClick={() => onEditBase(item.testId)} {...shared}>{children}</button>;
   // Kartu dapat terpotong di layar kecil. Tooltip menampilkan teks penuh saat
   // hover/fokus, sedangkan daftar lengkap di bawah tersedia untuk layar sentuh.
