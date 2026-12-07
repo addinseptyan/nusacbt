@@ -5,14 +5,14 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Globe2, KeyRound, Radio, Repeat } from "lucide-react";
 
-import { formatTime, remaining, TokenCode, tokenName, tokenStatus, useServerNow } from "@/app/data-tes/token/token-display";
+import { formatTime, LiveTokenProvider, remaining, TokenCode, tokenName, tokenStatus, useServerNow } from "@/app/data-tes/token/token-display";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import type { ExamTimeZone } from "@/lib/exam-test-types";
 import type { AccessTokenRecord, GlobalTokenAutoRotateState, TokenKeyStatus } from "@/lib/exam-token-types";
 
-export function DashboardLiveTokens({
+function DashboardLiveTokensContent({
   tokens,
   serverNow,
   keyStatus,
@@ -153,4 +153,8 @@ export function DashboardLiveTokens({
       )}
     </Card>
   );
+}
+
+export function DashboardLiveTokens(props: Parameters<typeof DashboardLiveTokensContent>[0]) {
+  return <LiveTokenProvider><DashboardLiveTokensContent {...props} /></LiveTokenProvider>;
 }

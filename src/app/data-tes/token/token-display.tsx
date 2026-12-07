@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { useRouter } from "next/navigation";
 import { Copy, Maximize2 } from "lucide-react";
 import { toast } from "sonner";
@@ -79,13 +79,24 @@ export function TokenCode({ token, label, now }: { token: AccessTokenRecord | nu
 
 const LIVE_POLL_MS = 3000;
 
+type LiveTokenOpener = { open: (slotKey: string, initial: AccessTokenRecord) => void };
+const LiveTokenContext = createContext<LiveTokenOpener | null>(null);
+
+// Modal disimpan di level halaman, bukan di kartu token. Dengan begitu modal tidak tertutup sendiri
+// saat token habis atau kartunya hilang dari daftar; yang menutup hanya pengguna.
+export function LiveTokenProvider({ children }: { children: ReactNode }) {
+  const [live, setLive] = useState<{ slotKey: string; initial: AccessTokenRecord } | null>(null);
+  const opener = useMemo<LiveTokenOpener>(() => ({ open: (slotKey, initial) => setLive({ slotKey, initial }) }), []);
+  return <LiveTokenContext.Provider value={opener}>
+    {children}
+    {live && <LiveTokenModal key={live.slotKey} slotKey={live.slotKey} initial={live.initial} onClose={() => setLive(null)} />}
+  </LiveTokenContext.Provider>;
+}
+
 export function LiveTokenButton({ token, label }: { token: AccessTokenRecord; label: string }) {
-  const [open, setOpen] = useState(false);
+  const opener = useContext(LiveTokenContext);
   const slotKey = token.scope === "global" ? "global" : `token:${token.id}`;
-  return <>
-    <Button type="button" variant="ghost" size="icon-sm" aria-label={`Buka layar penuh ${label.toLowerCase()}`} onClick={() => setOpen(true)}><Maximize2 className="size-4" /></Button>
-    {open && <LiveTokenModal slotKey={slotKey} initial={token} onClose={() => setOpen(false)} />}
-  </>;
+  return <Button type="button" variant="ghost" size="icon-sm" aria-label={`Buka layar penuh ${label.toLowerCase()}`} onClick={() => opener?.open(slotKey, token)}><Maximize2 className="size-4" /></Button>;
 }
 
 // Modal di tab yang sama, 88% lebar dan tinggi jendela. Slot global selalu mengikuti token

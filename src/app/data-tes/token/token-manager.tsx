@@ -7,7 +7,7 @@ import { ChevronLeft, ChevronRight, Globe2, History, Info, KeyRound, RefreshCw, 
 import { toast } from "sonner";
 
 import { issueExamToken, resolveUncertainTokenIssue, revokeExamToken, updateGlobalTokenAutoRotate } from "@/app/data-tes/token/actions";
-import { formatTime, remaining, TokenCode, tokenName, tokenStatus, useServerNow, type Zone } from "@/app/data-tes/token/token-display";
+import { formatTime, LiveTokenProvider, remaining, TokenCode, tokenName, tokenStatus, useServerNow, type Zone } from "@/app/data-tes/token/token-display";
 import { tokenHistoryUrl, tokenUrl, type DateFilter } from "@/app/data-tes/token/token-links";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -143,7 +143,7 @@ function TokenControls({
   return <div className="flex w-full flex-wrap items-end gap-2 lg:w-auto"><div className="w-32 space-y-1"><span className="text-[11px] font-semibold text-muted-foreground">Durasi token baru</span><DurationSelect id={id} value={effectiveDuration} onChange={setEffectiveDuration} /></div><Button type="button" disabled={!available} aria-label={`${active ? "Ganti" : "Aktifkan"} token ${id}`} onClick={() => onIssue({ scope, test, slot, duration: effectiveDuration })} className="h-10 rounded-xl">{active ? "Ganti token" : "Aktifkan token"}</Button>{active && slot && <Button type="button" variant="outline" className="h-10 rounded-xl text-destructive hover:text-destructive" aria-label={`Cabut token ${slot.id}`} onClick={() => onRevoke(slot)}><ShieldOff className="size-4" /> Cabut</Button>}</div>;
 }
 
-export function TokenManager({ tests, current, autoRotate, filter, zone, defaultTimeZone = "WIB", page, pages, total, keyStatus, keyMessage, serverNow }: { tests: AccessTokenTestOption[]; current: AccessTokenRecord[]; autoRotate: GlobalTokenAutoRotateState; filter: DateFilter; zone: Zone; defaultTimeZone?: Zone; page: number; pages: number; total: number; keyStatus: TokenKeyStatus; keyMessage: string; serverNow: string }) {
+function TokenManagerContent({ tests, current, autoRotate, filter, zone, defaultTimeZone = "WIB", page, pages, total, keyStatus, keyMessage, serverNow }: { tests: AccessTokenTestOption[]; current: AccessTokenRecord[]; autoRotate: GlobalTokenAutoRotateState; filter: DateFilter; zone: Zone; defaultTimeZone?: Zone; page: number; pages: number; total: number; keyStatus: TokenKeyStatus; keyMessage: string; serverNow: string }) {
   const router = useRouter(); const [issue, setIssue] = useState<IssueTarget | null>(null); const [revoking, setRevoking] = useState<AccessTokenRecord | null>(null);
   const [storageState, setStorageState] = useState<"checking" | "available" | "unavailable" | "invalid">("checking"); const [unresolved, setUnresolved] = useState<string | null>(null);
   const [draftDuration, setDraftDuration] = useState<{ base: number; value: string } | null>(null);
@@ -255,4 +255,8 @@ export function TokenManager({ tests, current, autoRotate, filter, zone, default
     {unresolved && <UncertainIssueDialog operationId={unresolved} onFinish={() => { setUnresolved(null); router.refresh(); }} />}
     {revoking && <RevokeDialog token={revoking} autoRotateEnabled={autoRotate.enabled} onClose={() => setRevoking(null)} />}
   </>;
+}
+
+export function TokenManager(props: Parameters<typeof TokenManagerContent>[0]) {
+  return <LiveTokenProvider><TokenManagerContent {...props} /></LiveTokenProvider>;
 }
