@@ -10,7 +10,7 @@ export function durationLabel(seconds: number | null) {
   if (seconds === null) return "—";
   const n = Math.max(0, Math.floor(seconds)); return `${String(Math.floor(n/3600)).padStart(2,"0")}:${String(Math.floor(n%3600/60)).padStart(2,"0")}:${String(n%60).padStart(2,"0")}`;
 }
-export function monitoringWorkbook(data: MonitoringData, f: MonitoringFilters) {
+export function monitoringSheets(data: MonitoringData, f: MonitoringFilters): SpreadsheetSheet[] {
   const columns = (values: Array<[string, number]>) => values.map(([title,width]) => ({ title,width }));
   const summary: SpreadsheetSheet = { name:"Monitoring",columns:columns([["No",8],["Waktu mulai",23],["Lama (JJ:MM:DD)",19],["Nama tes",30],["Tag tes",24],["Kelas / rombel",22],["Nama peserta",30],["Nilai pengerjaan",19],["Status",25],["Kategori",15],["Periode",24],["Tahun ajaran",18],["Jadwal",23],["Pelaksanaan",25],["Rilis",14],["NISN",17],["Nomor peserta",20],["Pengerjaan ke-",18]]),
     rows:data.rows.map((r,i) => { const grade = r.correct !== null && r.questionCount ? gradeExamCounts(r.correct,r.questionCount) : null;
@@ -23,5 +23,9 @@ export function monitoringWorkbook(data: MonitoringData, f: MonitoringFilters) {
     ["Baris","Setiap pengerjaan ditampilkan. Peserta terdaftar tanpa pengerjaan ditampilkan sebagai Belum mulai."],
     ["Privasi","Hanya untuk admin. File tidak dienkripsi; simpan dengan aman."]
   ] };
-  return createReportWorkbook([summary,info]);
+  return [summary,info];
+}
+
+export function monitoringWorkbook(data: MonitoringData, f: MonitoringFilters) {
+  return createReportWorkbook(monitoringSheets(data, f));
 }
