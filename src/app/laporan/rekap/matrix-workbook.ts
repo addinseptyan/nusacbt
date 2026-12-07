@@ -6,7 +6,7 @@ import type { MatrixData } from "./matrix-data";
 
 const kindNames = {regular:"Reguler",makeup:"Susulan",remedial:"Remidi"} as const;
 const columns = (items:Array<[string,number]>) => items.map(([title,width]) => ({title,width}));
-export function createMatrixWorkbook(data:MatrixData,f:MatrixFilters) {
+export function createMatrixSheets(data:MatrixData,f:MatrixFilters): SpreadsheetSheet[] {
   const year = data.options?.years.find((item) => item.id === f.yearId)?.name ?? (f.yearId ? `ID ${f.yearId}` : "Semua tahun");
   const period = data.options?.periods.find((item) => item.id === f.periodId)?.name ?? (f.periodId ? `ID ${f.periodId}` : "Semua periode");
   const type = f.merge ? "Reguler + Susulan" : kindNames[f.kind];
@@ -32,5 +32,9 @@ export function createMatrixWorkbook(data:MatrixData,f:MatrixFilters) {
     ["Identitas","Nama dan kelas dari snapshot cocok terbaru; NISN saat ini. Nama tes adalah snapshot cocok terbaru. Tahun/periode adalah data saat ini."],
     ["Privasi","Khusus admin. Nilai yang belum dibagikan dapat muncul; file tidak dienkripsi."]
   ]};
-  return createReportWorkbook([summary,details,info]);
+  return [summary,details,info];
+}
+
+export function createMatrixWorkbook(data:MatrixData,f:MatrixFilters) {
+  return createReportWorkbook(createMatrixSheets(data,f));
 }

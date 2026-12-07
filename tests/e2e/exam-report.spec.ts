@@ -95,7 +95,10 @@ test("matriks dan Excel menjaga snapshot, formula literal, filter, no-JS, keraha
     const bothQ = new URLSearchParams({ tes: f.login.activeTest, kategori: "makeup", dari: "2026-02-01", sampai: "2026-03-01", zona: "WIB" });
     await admin.page.goto(`/laporan/rekap?${bothQ}`);
     await expect(row).toContainText("8,33");
-    const [download] = await Promise.all([admin.page.waitForEvent("download"), admin.page.getByRole("link", { name: "Unduh Excel" }).click()]);
+    await admin.page.getByRole("link", { name: "Unduh Excel" }).click();
+    const preview = admin.page.getByRole("dialog", { name: "Pratinjau ekspor Excel" });
+    await expect(preview).toBeVisible();
+    const [download] = await Promise.all([admin.page.waitForEvent("download"), preview.getByRole("button", { name: "Unduh", exact: true }).click()]);
     expect(download.suggestedFilename()).toBe("rekap-hasil-nusacbt.xlsx");
     const filePath = await download.path(); if (!filePath) throw new Error("File Excel tidak diunduh.");
     const excel = archive(await readFile(filePath));
