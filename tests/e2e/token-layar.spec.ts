@@ -115,3 +115,53 @@ test("modal tidak lagi menampilkan kode saat token global dicabut", async ({ pag
     await expect(globalPanel(page)).toBeVisible();
   } finally { await cleanupTokens(client, before, []); await client.end(); }
 });
+
+test("modal tetap terbuka saat token habis masa berlakunya dari menu Token; hanya pengguna yang menutupnya", async ({ page }) => {
+  test.setTimeout(120_000);
+  const client = testDatabase(); await client.connect(); const before = await tokenBaseline(client);
+  try {
+    await loginAsAdmin(page);
+    await openTokenMenu(page);
+    const form = await issueForm(page, "global", "15"); await confirmIssue(form);
+    const code = await visibleCode(page);
+    const id = (await client.query<{ id: string }>("SELECT id::text AS id FROM exam_access_tokens WHERE scope='global' AND revoked_at IS NULL ORDER BY issued_at DESC, id DESC LIMIT 1")).rows[0].id;
+    await page.getByRole("button", { name: "Buka layar penuh kode token global" }).click();
+    const dialog = page.getByRole("dialog", { name: "Token layar penuh" });
+    await expect(dialog.getByLabel(`Kode token ${id}`, { exact: true })).toHaveText(code);
+
+    await client.query("WITH m AS (SELECT clock_timestamp() AS t) UPDATE exam_access_tokens SET issued_at = m.t - interval '16 minutes', expires_at = m.t - interval '1 minute' FROM m WHERE id = $1::bigint", [id]);
+    await expect(dialog.getByText("Token ini tidak berlaku lagi")).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(7_000); // beberapa siklus polling setelah token habis
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByLabel(`Kode token ${id}`, { exact: true })).toHaveCount(0);
+    expect(await dialog.innerText()).not.toContain(code);
+
+    await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();
+  } finally { await cleanupTokens(client, before, []); await client.end(); }
+});
+
+test("modal dari dashboard tetap terbuka saat kartu token hilang dari Token Live karena habis", async ({ page }) => {
+  test.setTimeout(120_000);
+  const client = testDatabase(); await client.connect(); const before = await tokenBaseline(client);
+  try {
+    await loginAsAdmin(page);
+    await openTokenMenu(page);
+    const form = await issueForm(page, "global", "15"); await confirmIssue(form);
+    const code = await visibleCode(page);
+    const id = (await client.query<{ id: string }>("SELECT id::text AS id FROM exam_access_tokens WHERE scope='global' AND revoked_at IS NULL ORDER BY issued_at DESC, id DESC LIMIT 1")).rows[0].id;
+
+    await page.goto("/");
+    await page.getByRole("button", { name: `Buka layar penuh kode live token ${id}` }).click();
+    const dialog = page.getByRole("dialog", { name: "Token layar penuh" });
+    await expect(dialog.getByLabel(`Kode token ${id}`, { exact: true })).toHaveText(code);
+
+    // Token habis dalam beberapa detik saat modal terbuka (durasi 15 menit tetap konsisten dengan constraint).
+    await client.query("WITH m AS (SELECT clock_timestamp() AS t) UPDATE exam_access_tokens SET issued_at = m.t - interval '14 minutes 57 seconds', expires_at = m.t + interval '3 seconds' FROM m WHERE id = $1::bigint", [id]);
+    await expect(dialog.getByText("Token ini tidak berlaku lagi")).toBeVisible({ timeout: 20_000 });
+    await page.waitForTimeout(7_000);
+    await expect(dialog).toBeVisible();
+    expect(await dialog.innerText()).not.toContain(code);
+
+    await page.keyboard.press("Escape"); await expect(dialog).toBeHidden();
+  } finally { await cleanupTokens(client, before, []); await client.end(); }
+});
