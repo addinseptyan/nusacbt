@@ -1,5 +1,6 @@
 import { getAdminSession, PERMISSION_DENIED_MESSAGE } from "@/lib/admin-auth";
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
+import { contentDisposition, sanitizeExportName, xlsxFileName } from "@/lib/export-filename.mjs";
 import { parseMonitoringFilters } from "@/lib/monitoring-filter.mjs";
 import { MonitoringPermissionDenied, MonitoringSessionExpired, MonitoringSizeExceeded, withMonitoringSnapshot } from "../monitoring-data";
 import { monitoringWorkbook } from "../monitoring-workbook";
@@ -14,9 +15,11 @@ export async function GET(request:Request) {
     if (!session) return fail(401,"Sesi admin diperlukan.");
     if (!adminHasPermission(session, "monitoring.view")) return fail(403, PERMISSION_DENIED_MESSAGE);
     const searchParams = new URL(request.url).searchParams;
+    const fileName = sanitizeExportName(searchParams.get("nama") ?? "", "monitoring-tes-nusacbt");
+    searchParams.delete("nama");
     const parsed = parseMonitoringFilters(searchParams); if (!parsed.ok) return fail(400,parsed.error);
     const workbook = await withMonitoringSnapshot(parsed.filters,1,1,true,(data) => monitoringWorkbook(data,data.effectiveFilters),{ zoneExplicit: searchParams.has("zona") });
-    return new Response(new Uint8Array(workbook),{status:200,headers:{...headers,"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":'attachment; filename="monitoring-tes-nusacbt.xlsx"',"Content-Length":String(workbook.byteLength)}});
+    return new Response(new Uint8Array(workbook),{status:200,headers:{...headers,"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":contentDisposition(xlsxFileName(fileName)),"Content-Length":String(workbook.byteLength)}});
   } catch(error) {
     if (error instanceof MonitoringSessionExpired) return fail(401,"Sesi admin telah berakhir.");
     if (error instanceof MonitoringPermissionDenied) return fail(403, PERMISSION_DENIED_MESSAGE);

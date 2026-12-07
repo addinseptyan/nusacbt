@@ -1,5 +1,5 @@
 #ifndef AppVersion
-  #define AppVersion "1.1.15"
+  #define AppVersion "1.1.16"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\portable"

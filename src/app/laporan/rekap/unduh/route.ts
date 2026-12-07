@@ -1,5 +1,6 @@
 import { getAdminSession, PERMISSION_DENIED_MESSAGE } from "@/lib/admin-auth";
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
+import { contentDisposition, sanitizeExportName, xlsxFileName } from "@/lib/export-filename.mjs";
 import { parseMatrixFilters } from "@/lib/matrix-report-filter.mjs";
 import { MatrixPermissionDenied, MatrixSessionExpired, MatrixSizeExceeded, withMatrixSnapshot } from "../matrix-data";
 import { createMatrixWorkbook } from "../matrix-workbook";
@@ -14,9 +15,11 @@ export async function GET(request:Request) {
     if (!session) return fail(401,"Sesi admin diperlukan.");
     if (!adminHasPermission(session, "reports.view")) return fail(403, PERMISSION_DENIED_MESSAGE);
     const searchParams = new URL(request.url).searchParams;
+    const fileName = sanitizeExportName(searchParams.get("nama") ?? "", "rekap-hasil-nusacbt");
+    searchParams.delete("nama");
     const parsed = parseMatrixFilters(searchParams); if(!parsed.ok) return fail(400,parsed.error);
     const workbook = await withMatrixSnapshot(parsed.filters,1,true,(data) => createMatrixWorkbook(data,data.effectiveFilters),{ zoneExplicit: searchParams.has("zona") });
-    return new Response(new Uint8Array(workbook),{status:200,headers:{...headers,"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":'attachment; filename="rekap-hasil-nusacbt.xlsx"',"Content-Length":String(workbook.byteLength)}});
+    return new Response(new Uint8Array(workbook),{status:200,headers:{...headers,"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":contentDisposition(xlsxFileName(fileName)),"Content-Length":String(workbook.byteLength)}});
   } catch(error) {
     if(error instanceof MatrixSessionExpired) return fail(401,"Sesi admin telah berakhir.");
     if(error instanceof MatrixPermissionDenied) return fail(403, PERMISSION_DENIED_MESSAGE);
