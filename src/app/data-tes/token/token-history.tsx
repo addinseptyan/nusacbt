@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, ChevronLeft, ChevronRight, Info, RefreshCw } from "lucide-react";
 
-import { formatTime, TokenCode, tokenName, tokenStatus, useServerNow, type Zone } from "@/app/data-tes/token/token-display";
+import { formatTime, LiveTokenProvider, TokenCode, tokenName, tokenStatus, useServerNow, type Zone } from "@/app/data-tes/token/token-display";
 import { tokenHistoryUrl, tokenUrl, type DateFilter } from "@/app/data-tes/token/token-links";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -17,7 +17,7 @@ type Props = {
   keyStatus: TokenKeyStatus; keyMessage: string; zone: Zone; defaultTimeZone?: Zone; filter: DateFilter; fromPage: number;
 };
 
-export function TokenHistory({ history, page, pages, total, serverNow, keyStatus, keyMessage, zone, defaultTimeZone = "WIB", filter, fromPage }: Props) {
+function TokenHistoryContent({ history, page, pages, total, serverNow, keyStatus, keyMessage, zone, defaultTimeZone = "WIB", filter, fromPage }: Props) {
   const router = useRouter(); const now = useServerNow(serverNow);
   return <>
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -30,4 +30,8 @@ export function TokenHistory({ history, page, pages, total, serverNow, keyStatus
       {pages > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-5 text-xs sm:px-6"><span>Halaman {page} dari {pages}</span><div className="flex gap-2">{page > 1 && <Button asChild variant="outline" size="sm"><Link href={tokenHistoryUrl(zone, filter, fromPage, page - 1, defaultTimeZone)} prefetch={false}><ChevronLeft className="size-4" /> Sebelumnya</Link></Button>}{page < pages && <Button asChild variant="outline" size="sm"><Link href={tokenHistoryUrl(zone, filter, fromPage, page + 1, defaultTimeZone)} prefetch={false}>Berikutnya <ChevronRight className="size-4" /></Link></Button>}</div></div>}
     </Card>
   </>;
+}
+
+export function TokenHistory(props: Props) {
+  return <LiveTokenProvider><TokenHistoryContent {...props} /></LiveTokenProvider>;
 }
