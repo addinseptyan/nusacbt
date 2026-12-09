@@ -122,3 +122,24 @@ test("kunci token tampil sebagai notifikasi permanen dengan penyebabnya di dafta
     await expect(participant.getByRole("alert").filter({ hasText: "Token sementara terkunci" })).toHaveCount(0);
   } finally { await cleanupLoginFixture(client, f); await client.end(); await context.close(); }
 });
+
+test("kunci token yang sudah dibuka pengawas hilang dari notifikasi peserta setelah muat ulang", async ({ page }) => {
+  test.setTimeout(90_000);
+  const client = loginTestDatabase(); await client.connect(); await resetLoginGlobal(client);
+  const f = await seedLoginFixture(client);
+  try {
+    await loginParticipant(page, f.username, f.passwordA);
+    await client.query("INSERT INTO exam_start_token_attempts(participant_identity_id) VALUES($1::bigint) ON CONFLICT DO NOTHING", [f.identityA]);
+    await client.query("UPDATE exam_start_token_attempts SET failed_attempts=5, locked_until=clock_timestamp()+interval '10 minutes' WHERE participant_identity_id=$1::bigint", [f.identityA]);
+    await page.reload();
+    await expect(page.getByRole("alert").filter({ hasText: "Token sementara terkunci" })).toBeVisible();
+    // Simulasi reset login oleh pengawas: kunci token dibuka di server, notifikasi tersimpan di browser.
+    await client.query("UPDATE exam_start_token_attempts SET failed_attempts=0, locked_until=NULL WHERE participant_identity_id=$1::bigint", [f.identityA]);
+    await page.reload();
+    // Penanda selesai: pemeriksaan ulang ke server menghapus data kunci tersimpan.
+    await expect.poll(() => page.evaluate(() => sessionStorage.getItem("nusacbt.peserta.token-lock"))).toBeNull();
+    await expect(page.getByRole("alert").filter({ hasText: "Token sementara terkunci" })).toHaveCount(0);
+  } finally {
+    await cleanupLoginFixture(client, f, []); await client.end();
+  }
+});

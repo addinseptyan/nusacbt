@@ -5,6 +5,7 @@ import Link from "next/link";
 import { ArrowRight, ClipboardList, KeyRound, X } from "lucide-react";
 
 import { beginExamAction } from "@/app/peserta/jadwal/[runId]/actions";
+import { checkParticipantTokenLock } from "@/app/peserta/token-lock-actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
@@ -20,7 +21,8 @@ type Props = { runId: string; testName?: string; testTags?: string[]; runLabel?:
 export function StartForm({ runId, testName, testTags, runLabel, initialOpen = true, retakePermissionId = null, finalRevision, tokenLockSeconds = null }: Props) {
   const [state, action, pending] = useActionState(beginExamAction, { error: "" });
   // Sisa kunci dari halaman dipakai sebelum ada respons aksi; setelah itu respons aksi yang berlaku.
-  const lock = useLockCountdown(state.error ? state.lockSeconds : tokenLockSeconds, state.lockReason ?? TOKEN_LOCK_REASON, TOKEN_LOCK_STORAGE_KEY, state);
+  const reason = state.lockReason ?? TOKEN_LOCK_REASON;
+  const lock = useLockCountdown(state.error ? state.lockSeconds : tokenLockSeconds, reason, TOKEN_LOCK_STORAGE_KEY, state, { context: { reason }, verify: checkParticipantTokenLock });
   const locked = lock.remaining > 0;
   const [open, setOpen] = useState(initialOpen);
   const [token, setToken] = useState(""); const [caret, setCaret] = useState(0); const [focused, setFocused] = useState(false);

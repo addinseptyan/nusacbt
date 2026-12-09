@@ -21,8 +21,8 @@ function readStored(key: string): Stored | null {
 type LockOptions = {
   /** Konteks kunci (JSON) yang disimpan bersama batas waktu. */
   context?: unknown;
-  /** Memeriksa ulang sisa kunci ke server saat notifikasi tersimpan dipulihkan; 0 berarti sudah dibuka. */
-  verify?: (context: unknown) => Promise<number>;
+  /** Memeriksa ulang sisa kunci ke server saat notifikasi tersimpan dipulihkan; 0 berarti sudah dibuka, null berarti pakai data tersimpan. */
+  verify?: (context: unknown) => Promise<number | null>;
 };
 
 /**
@@ -65,7 +65,9 @@ export function useLockCountdown(seconds: number | null | undefined, reason: str
         return;
       }
       verify(stored.context).then((serverLeft) => {
-        if (serverLeft > 0) {
+        if (serverLeft === null) {
+          setState({ remaining: left, reason: stored.reason });
+        } else if (serverLeft > 0) {
           try {
             sessionStorage.setItem(storageKey, JSON.stringify({ until: Date.now() + serverLeft * 1000, reason: stored.reason, context: stored.context }));
           } catch { /* abaikan */ }
