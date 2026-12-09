@@ -3,11 +3,15 @@
 import { useActionState, useState } from "react";
 import { ArrowRight, CircleAlert, Eye, EyeOff } from "lucide-react";
 
-import { participantLoginAction } from "@/app/peserta/login/actions";
+import { checkParticipantLoginLock, participantLoginAction } from "@/app/peserta/login/actions";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { LockNotice, useLockCountdown } from "@/components/participant-lock-notice";
 import type { ActiveLoginPeriod } from "@/lib/participant-auth";
+import { LOGIN_LOCK_REASON } from "@/lib/participant-lock-format.mjs";
+
+const LOCK_STORAGE_KEY = "nusacbt.peserta.login-lock";
 
 export function ParticipantLoginForm({ activePeriods, available }: { activePeriods: ActiveLoginPeriod[]; available: boolean }) {
   const [state, action, pending] = useActionState(participantLoginAction, { error: "" });
@@ -17,10 +21,16 @@ export function ParticipantLoginForm({ activePeriods, available }: { activePerio
   const enabled = activePeriods.length > 0;
   const multiPeriod = activePeriods.length > 1;
   const canLogin = available && enabled;
+  // Hitung mundur dari server dipertahankan sampai habis, termasuk setelah halaman dimuat ulang.
+  const lock = useLockCountdown(state.lockSeconds, LOGIN_LOCK_REASON, LOCK_STORAGE_KEY, state, { context: state.lockContext, verify: checkParticipantLoginLock });
+  const remaining = lock.remaining;
+  const locked = remaining > 0;
 
   return (
     <form action={action} className="mt-6 space-y-4">
-      {state.error && <Alert variant="destructive" role="alert"><CircleAlert className="size-4" /><AlertDescription>{state.error}</AlertDescription></Alert>}
+      <LockNotice remaining={remaining} title="Login dikunci sementara" reason={lock.reason} hint="Jangan mencoba ulang sebelum waktu habis." />
+      {/* Hasil percobaan terbaru selalu tampil; notifikasi kunci tersimpan hanya menggantikan pesan kunci. */}
+      {state.error && (!locked || !state.lockSeconds) && <Alert variant="destructive" role="alert"><CircleAlert className="size-4" /><AlertDescription>{state.error}</AlertDescription></Alert>}
       {available && !enabled && <Alert role="status"><CircleAlert className="size-4" /><AlertDescription>Login peserta belum diaktifkan. Hubungi pengawas.</AlertDescription></Alert>}
       {multiPeriod && (
         <div className="space-y-2">

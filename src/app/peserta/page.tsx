@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { StartForm } from "@/app/peserta/jadwal/[runId]/start-form";
+import { TokenLockBanner } from "@/app/peserta/token-lock-banner";
 import { participantLogoutAction } from "@/app/peserta/login/actions";
 import { RefreshScheduleButton } from "@/app/peserta/refresh-schedule-button";
 import { SharedScoresDialog } from "@/app/peserta/shared-scores-dialog";
@@ -57,6 +58,7 @@ export default async function ParticipantPage({ searchParams }: Props) {
           </div>
         </div>
       </header>
+      <TokenLockBanner seconds={view.tokenLockSeconds} />
 
       <div className="mx-auto max-w-6xl px-4 pb-12 pt-7 sm:px-6 sm:pt-10">
         <section className="relative overflow-hidden rounded-[24px] bg-primary px-5 py-6 text-primary-foreground sm:px-8 sm:py-8">
@@ -129,9 +131,9 @@ export default async function ParticipantPage({ searchParams }: Props) {
                     ) : <>
                       {test.retakePermissionId && <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"><strong>Izin mengulang tersedia.</strong> Satu kali, dengan batas akhir yang sama. Jawaban baru dimulai kosong.</p>}
                       <div className="flex flex-wrap items-start gap-x-2"><ParticipantStatusDialog attemptId={test.attemptId} testName={test.name} runLabel={test.label} />
-                        {test.retakePermissionId && <StartForm runId={test.id} testName={test.name} testTags={test.tags} runLabel={test.label} initialOpen={false} retakePermissionId={test.retakePermissionId} finalRevision={test.finalRevision} />}</div>
+                        {test.retakePermissionId && <StartForm tokenLockSeconds={view.tokenLockSeconds} runId={test.id} testName={test.name} testTags={test.tags} runLabel={test.label} initialOpen={false} retakePermissionId={test.retakePermissionId} finalRevision={test.finalRevision} />}</div>
                     </>
-                      : test.status === "Berlangsung" && !test.finalized ? <StartForm runId={test.id} testName={test.name} testTags={test.tags} runLabel={test.label} initialOpen={false} finalRevision={test.finalRevision} /> : null}
+                      : test.status === "Berlangsung" && !test.finalized ? <StartForm tokenLockSeconds={view.tokenLockSeconds} runId={test.id} testName={test.name} testTags={test.tags} runLabel={test.label} initialOpen={false} finalRevision={test.finalRevision} /> : null}
                   </li>
                 ))}
               </ul>

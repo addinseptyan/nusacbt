@@ -24,9 +24,14 @@ const DUMMY_HASH = "scrypt$32768$8$3$bnVzYWNidC1kdW1teS12MQ$Raa-ekVKy8Za16jY9UvG
 type Credentials = { username: string; password: string; periodId?: string | null };
 type ScopedCredentials = { username: string; password: string; periodId: string };
 type IdentityLookup = { id: string; studentId: string };
-type LockedIdentity = { id: string; username: string };
+type LockedIdentity = { id: string; username: string; loginEnabled: boolean };
 type PasswordRow = { passwordHash: string };
-type AttemptRow = { failedAttempts: number; locked: boolean; lockExpired: boolean };
+type AttemptRow = { failedAttempts: number; locked: boolean; lockExpired: boolean; lockSeconds: number };
+export type ParticipantLoginResult =
+  | { kind: "ok"; token: string }
+  | { kind: "locked"; lockSeconds: number; periodId: string }
+  | { kind: "disabled" }
+  | { kind: "invalid" };
 
 export type ActiveLoginPeriod = { id: string; name: string };
 export type ParticipantSchedule = {
@@ -38,6 +43,8 @@ export type ParticipantSchedule = {
 export type ParticipantView = {
   studentName: string; username: string; participantNumber: string; className: string; periodName: string;
   total: number; page: number; pages: number; tests: ParticipantSchedule[];
+  // Sisa kunci token (detik) dari server, null jika tidak sedang terkunci.
+  tokenLockSeconds: number | null;
 };
 
 export function participantCookieSecure() {
@@ -98,7 +105,7 @@ async function lockIdentityRows(client: PoolClient, credentials: ScopedCredentia
     [candidate.studentId, credentials.periodId],
   );
   const identity = await client.query<LockedIdentity>(
-    `SELECT id::text AS id, username FROM participant_identities
+    `SELECT id::text AS id, username, login_enabled AS "loginEnabled" FROM participant_identities
      WHERE id = $1::bigint AND student_id = $2::bigint AND period_id = $3::bigint
        AND lower(username COLLATE "C") = $4 FOR SHARE`,
     [candidate.id, candidate.studentId, credentials.periodId, credentials.username],
@@ -114,8 +121,8 @@ async function lockIdentityRows(client: PoolClient, credentials: ScopedCredentia
 }
 
 /** Sandi dan token mentah tidak ditulis ke log atau database. */
-export async function authenticateParticipant(credentials: Credentials): Promise<string | null> {
-  if (!await globalAttemptSlot()) return null;
+export async function authenticateParticipant(credentials: Credentials): Promise<ParticipantLoginResult> {
+  if (!await globalAttemptSlot()) return { kind: "invalid" };
   if (randomInt(16) === 0) await pruneOldAuthRows().catch(() => {});
   const client = await getPostgresPool().connect();
   try {
@@ -140,20 +147,20 @@ export async function authenticateParticipant(credentials: Credentials): Promise
 
     if (activePeriods.length === 0) {
       await client.query("COMMIT");
-      return null;
+      return { kind: "invalid" };
     }
 
     let periodId: string | null = null;
     if (activePeriods.length === 1) {
       if (credentials.periodId && credentials.periodId !== activePeriods[0].id) {
         await client.query("COMMIT");
-        return null;
+        return { kind: "invalid" };
       }
       periodId = activePeriods[0].id;
     } else {
       if (!credentials.periodId || !activePeriods.some((p) => p.id === credentials.periodId)) {
         await client.query("COMMIT");
-        return null;
+        return { kind: "invalid" };
       }
       periodId = credentials.periodId;
     }
@@ -163,7 +170,8 @@ export async function authenticateParticipant(credentials: Credentials): Promise
     await client.query("INSERT INTO participant_login_attempts(bucket_hash) VALUES($1) ON CONFLICT (bucket_hash) DO NOTHING", [bucket]);
     const attempt = await client.query<AttemptRow>(
       `SELECT failed_attempts AS "failedAttempts", COALESCE(locked_until > clock_timestamp(), false) AS locked,
-         COALESCE(locked_until <= clock_timestamp(), false) AS "lockExpired"
+         COALESCE(locked_until <= clock_timestamp(), false) AS "lockExpired",
+         COALESCE(CEIL(EXTRACT(EPOCH FROM (locked_until - clock_timestamp())))::int, 0) AS "lockSeconds"
        FROM participant_login_attempts WHERE bucket_hash = $1 FOR UPDATE`, [bucket],
     );
     const state = attempt.rows[0];
@@ -171,7 +179,7 @@ export async function authenticateParticipant(credentials: Credentials): Promise
     if (state.locked) {
       await client.query("UPDATE participant_login_attempts SET last_attempt_at = clock_timestamp() WHERE bucket_hash = $1", [bucket]);
       await client.query("COMMIT");
-      return null;
+      return { kind: "locked", lockSeconds: Math.max(1, state.lockSeconds), periodId };
     }
 
     const records = await lockIdentityRows(client, scoped);
@@ -186,7 +194,14 @@ export async function authenticateParticipant(credentials: Credentials): Promise
           last_attempt_at = clock_timestamp() WHERE bucket_hash = $1`, [bucket, failures],
       );
       await client.query("COMMIT");
-      return null;
+      return { kind: "invalid" };
+    }
+
+    // Sandi sudah benar; status nonaktif baru diberitahukan setelah itu agar
+    // orang yang tidak tahu sandi tidak bisa menebak status akun.
+    if (!records.identity.loginEnabled) {
+      await client.query("COMMIT");
+      return { kind: "disabled" };
     }
 
     const token = randomBytes(32).toString("base64url");
@@ -209,8 +224,10 @@ export async function authenticateParticipant(credentials: Credentials): Promise
       `UPDATE participant_login_attempts SET failed_attempts = 0, locked_until = NULL,
        last_attempt_at = clock_timestamp() WHERE bucket_hash = $1`, [bucket],
     );
+    // Hanya waktu login; updated_at identitas tetap agar sesi dan revisi lain tidak ikut berubah.
+    await client.query("UPDATE participant_identities SET last_login_at = clock_timestamp() WHERE id = $1::bigint", [records.identity.id]);
     await client.query("COMMIT");
-    return token;
+    return { kind: "ok", token };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     throw error;
@@ -220,6 +237,21 @@ export async function authenticateParticipant(credentials: Credentials): Promise
 export async function setParticipantSessionCookie(token: string, secure: boolean) {
   if (!participantSessionDigest(token)) throw new Error("Token sesi tidak valid.");
   (await cookies()).set(COOKIE_NAME, token, buildSessionCookieOptions(COOKIE_PATH, SESSION_SECONDS, process.env, secure));
+}
+
+/** Sisa detik kunci login untuk periode dan username (sudah dinormalisasi); 0 bila tidak terkunci. */
+export async function participantLoginLockSeconds(periodId: string, normalizedUsername: string): Promise<number> {
+  const client = await getPostgresPool().connect();
+  try {
+    const row = await client.query<{ seconds: number }>(
+      `SELECT CEIL(EXTRACT(EPOCH FROM (locked_until - clock_timestamp())))::int AS seconds
+       FROM participant_login_attempts WHERE bucket_hash = $1 AND locked_until > clock_timestamp()`,
+      [participantAttemptBucket(periodId, normalizedUsername)],
+    );
+    return row.rows[0]?.seconds ?? 0;
+  } finally {
+    client.release();
+  }
 }
 
 export async function endParticipantSession() {
@@ -292,6 +324,8 @@ export async function participantView(requestedPage: number): Promise<Participan
          LEAST($2::integer, GREATEST(1, CEIL(total::numeric / $3::integer)::int)) AS page FROM counts
      )
      SELECT a."studentName", a.username, a."participantNumber", a."className", a."periodName",
+       (SELECT CEIL(EXTRACT(EPOCH FROM (t.locked_until - clock_timestamp())))::int FROM exam_start_token_attempts t
+         WHERE t.participant_identity_id = a.identity_id AND t.locked_until > clock_timestamp()) AS "tokenLockSeconds",
        pi.total, pi.page, pi.pages,
        COALESCE((SELECT json_agg(d) FROM (
          SELECT v.id::text AS id, e.name, COALESCE(e.tags, ARRAY[]::text[]) AS tags, v.label, v.kind, v.session_number AS "sessionNumber",
