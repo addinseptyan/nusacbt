@@ -19,7 +19,8 @@ test("lima kegagalan membatasi akun dan username asing tanpa membocorkan keberad
     const bucket = participantAttemptBucket(f.periodA, f.username);
     const locked = (await client.query<{ failed: number; locked: boolean }>("SELECT failed_attempts AS failed,locked_until > clock_timestamp() AS locked FROM participant_login_attempts WHERE bucket_hash=$1", [bucket])).rows[0];
     expect(locked).toEqual({ failed: 5, locked: true });
-    await openParticipantLogin(page, f.username, f.passwordA); await expect(loginError(page)).toHaveText(firstMessage);
+    // Saat terkunci, notifikasi kunci (dengan penyebab) menggantikan pesan generik; sandi benar tetap ditolak.
+    await openParticipantLogin(page, f.username, f.passwordA); await expect(page.getByRole("alert").filter({ hasText: "Login dikunci sementara" })).toBeVisible();
     expect((await client.query("SELECT 1 FROM participant_sessions WHERE participant_identity_id=$1", [f.identityA])).rowCount).toBe(0);
     await openParticipantLogin(page, missing, "sandi-salah-fiktif"); await expect(loginError(page)).toHaveText(firstMessage);
     const missingBucket = participantAttemptBucket(f.periodA, missing);

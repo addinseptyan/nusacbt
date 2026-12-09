@@ -53,7 +53,7 @@ export default async function StartExamPage({ params }: { params: Promise<{ runI
         </div>
         {screen.finalized ? <Alert className="mt-5"><AlertTitle>Pengerjaan baru ditutup</AlertTitle><AlertDescription>Hubungi pengawas jika kesempatan perlu dibuka kembali.</AlertDescription></Alert> : screen.status === "active" ? <>
           <Alert className="mt-5"><AlertTitle>{screen.retakePermissionId ? "Izin mengulang tersedia" : "Sebelum mulai"}</AlertTitle><AlertDescription>{screen.retakePermissionId ? "Satu izin untuk satu pengulangan. Pengerjaan sebelumnya tetap tersimpan; soal dan urutan sama, jawaban baru dimulai kosong. Batas akhir tidak berubah. " : ""}Pastikan koneksi tersedia. Jawaban aman hanya setelah ada konfirmasi tersimpan di server. Ketika waktu habis, hanya jawaban yang tersimpan yang dinilai.</AlertDescription></Alert>
-          <StartForm runId={screen.runId} testName={screen.name ?? undefined} testTags={screen.tags ?? undefined} runLabel={screen.label ?? undefined} retakePermissionId={screen.retakePermissionId} finalRevision={screen.finalRevision} />
+          <StartForm runId={screen.runId} testName={screen.name ?? undefined} testTags={screen.tags ?? undefined} runLabel={screen.label ?? undefined} retakePermissionId={screen.retakePermissionId} finalRevision={screen.finalRevision} tokenLockSeconds={screen.tokenLockSeconds} />
         </> : <Alert className="mt-5"><AlertTitle>{screen.status === "future" ? "Tes belum dimulai" : "Waktu tes sudah berakhir"}</AlertTitle><AlertDescription>Hubungi pengawas jika jadwal perlu diperiksa.</AlertDescription></Alert>}
       </Card>
     </div>

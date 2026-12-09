@@ -51,6 +51,8 @@ async function snapshot(tables, sequences) {
         ? "(to_jsonb(r)-'tags'-'tags_signature')"
       : table === "admin_users"
         ? "(to_jsonb(r)-'full_name'-'is_superuser'-'is_active'-'role_id'-'updated_at'-'last_login_at')"
+        // Kolom kontrol akun (migrasi 033 dan 034) ditambahkan setelah snapshot awal; nilai kolom lain tetap dibandingkan.
+        : table === "participant_identities" ? "(to_jsonb(r)-'login_enabled'-'last_login_at'-'suspension_reason')"
         : "to_jsonb(r)";
     const rows = await client.query(`SELECT COALESCE(jsonb_agg(${object} ORDER BY ${object}::text),'[]'::jsonb) AS rows FROM ${encodeIdentifier(table)} r`);
     result[`table:${table}`] = createHash("sha256").update(JSON.stringify(rows.rows[0].rows)).digest("hex");
