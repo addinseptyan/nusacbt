@@ -23,9 +23,9 @@ import {
 
 const root = fileURLToPath(new URL("../..", import.meta.url));
 
-test("katalog hak akses memuat 21 izin unik dan sinkron dengan migrasi 026 serta navigation.ts", () => {
-  assert.equal(ADMIN_PERMISSION_DEFINITIONS.length, 21);
-  assert.equal(ADMIN_PERMISSION_KEY_SET.size, 21);
+test("katalog hak akses memuat 22 izin unik dan sinkron dengan migrasi 035 serta navigation.ts", () => {
+  assert.equal(ADMIN_PERMISSION_DEFINITIONS.length, 22);
+  assert.equal(ADMIN_PERMISSION_KEY_SET.size, 22);
 
   const sensitiveKeys = ADMIN_PERMISSION_DEFINITIONS.filter((d) => d.sensitive).map((d) => d.key);
   assert.deepEqual(sensitiveKeys, [
@@ -37,9 +37,10 @@ test("katalog hak akses memuat 21 izin unik dan sinkron dengan migrasi 026 serta
     "roles.manage",
   ]);
 
-  const migrationSql = readFileSync(join(root, "migrations", "026_admin_users_rbac.sql"), "utf8");
+  // Migrasi 035 menggantikan CHECK izin dan memuat seluruh katalog terbaru.
+  const migrationSql = readFileSync(join(root, "migrations", "035_template_library.sql"), "utf8");
   for (const key of ADMIN_PERMISSION_KEYS) {
-    assert.ok(migrationSql.includes(`'${key}'`), `Migrasi 026 harus mencantumkan izin ${key}`);
+    assert.ok(migrationSql.includes(`'${key}'`), `Migrasi 035 harus mencantumkan izin ${key}`);
   }
 
   const navSource = readFileSync(join(root, "src", "lib", "navigation.ts"), "utf8");

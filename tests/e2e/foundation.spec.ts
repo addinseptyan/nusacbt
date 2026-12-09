@@ -55,8 +55,8 @@ test("dialog menjelaskan info sistem dan dapat ditutup", async ({ page }) => {
 test("kedua template contoh dapat diunduh", async ({ page }) => {
   await page.goto("/");
   for (const [href, filename] of [
-    ["/templates/template-soal-nusacbt.docx", "template-soal-nusacbt.docx"],
-    ["/templates/template-peserta-nusacbt.xlsx", "template-peserta-nusacbt.xlsx"],
+    ["/api/templates/soal", "template-soal-nusacbt.docx"],
+    ["/api/templates/peserta", "template-peserta-nusacbt.xlsx"],
   ]) {
     const downloadPromise = page.waitForEvent("download");
     await page.locator(`a[href="${href}"]`).click();

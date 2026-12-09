@@ -1,31 +1,11 @@
 "use client";
 
-import {
-  AlertTriangle,
-  Check,
-  CheckCircle2,
-  CircleAlert,
-  Clock,
-  Download,
-  ExternalLink,
-  Image as ImageIcon,
-  Info,
-  Lock,
-  Palette,
-  RefreshCw,
-  RotateCcw,
-  Save,
-  School,
-  Tag,
-  Trash2,
-  Upload,
-  Wrench,
-} from "lucide-react";
+import { AlertTriangle, Check, CheckCircle2, CircleAlert, Clock, Database, Download, ExternalLink, Image as ImageIcon, Info, Lock, Palette, RefreshCw, RotateCcw, Save, School, Tag, Trash2, Upload, Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
 
-import { checkAppUpdateAction, resetDevDatabaseAction, saveAppSettingsAction } from "@/app/pengaturan/aplikasi/actions";
+import { checkAppUpdateAction, resetDevDatabaseAction, saveAppSettingsAction, seedDevSampleDataAction } from "@/app/pengaturan/aplikasi/actions";
 import { useCurrentAdminUser } from "@/components/admin-user-context";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -61,6 +41,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
   const [colorPalette, setColorPalette] = useState<ColorPaletteId>(initialSettings.colorPalette);
   const [defaultTimeZone, setDefaultTimeZone] = useState<AppTimeZone>(initialSettings.defaultTimeZone);
   const [appMode, setAppMode] = useState<AppModeId>(initialSettings.appMode);
+  const [seedPending, setSeedPending] = useState(false);
   const [devConfirmOpen, setDevConfirmOpen] = useState(false);
   const [resetOpen, setResetOpen] = useState(false);
   const [resetAck, setResetAck] = useState(false);
@@ -161,6 +142,29 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
       return;
     }
     await submitSave();
+  }
+
+  async function handleSeedSample() {
+    if (seedPending || pending || resetPending) return;
+    setSeedPending(true);
+    try {
+      const result = await seedDevSampleDataAction();
+      if (!result.ok) {
+        if (result.sessionExpired) {
+          router.push("/login");
+          router.refresh();
+          return;
+        }
+        toast.error(result.error);
+        return;
+      }
+      toast.success(result.message);
+      router.refresh();
+    } catch {
+      toast.error("Data contoh gagal dibuat. Periksa koneksi server dan coba lagi.");
+    } finally {
+      setSeedPending(false);
+    }
   }
 
   async function handleResetDatabase() {
@@ -484,6 +488,30 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
                         className="shrink-0 rounded-xl"
                       >
                         <RotateCcw className="size-3.5" /> Reset Database
+                      </Button>
+                    </div>
+                  </div>
+                )}
+
+                {settings.appMode === "dev" && isSuperuser && (
+                  <div className="rounded-2xl border border-primary/30 bg-primary/5 p-4" data-testid="dev-sample-data-panel">
+                    <div className="flex flex-wrap items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm font-bold">Data contoh (Mode Dev)</p>
+                        <p className="mt-1 text-xs leading-5 text-muted-foreground">
+                          Membuat 120 peserta contoh (username <code>cth0001</code> sampai <code>cth0120</code>), empat tes (dua berlangsung bersamaan, satu selesai, satu mendatang),
+                          percobaan yang sedang dan sudah selesai, izin ulang, dan satu token aktif. Jalankan setelah Reset Database agar tidak perlu input manual.
+                        </p>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={seedPending || pending || resetPending}
+                        onClick={handleSeedSample}
+                        className="shrink-0 rounded-xl"
+                      >
+                        {seedPending ? <Spinner className="size-3.5" /> : <Database className="size-3.5" />} Isi data contoh
                       </Button>
                     </div>
                   </div>

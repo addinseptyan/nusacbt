@@ -414,7 +414,7 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
       <Card className="min-w-0 gap-0 rounded-2xl p-4 ring-1 ring-border sm:p-5">
         <div className="flex min-w-0 items-center gap-2.5"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"><FileText className="size-4" /></span><div className="min-w-0"><h2 className="text-sm font-bold">Panduan singkat</h2><p className="text-[11px] text-muted-foreground">Periksa setiap status sebelum impor</p></div></div>
         <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-[11px] leading-4 text-muted-foreground"><li>Template memakai satu baris <strong>SOAL</strong> diikuti lima baris <strong>JAWABAN</strong>.</li><li>Kolom Jawaban bernilai 1 untuk kunci dan 0 untuk pilihan lain.</li><li>Catatan format Word perlu ditinjau; soal yang tidak dipertahankan dapat dikeluarkan.</li><li>Isi Word yang diedit menjadi teks biasa pada bagian itu; gambar yang terbaca tetap dipertahankan.</li></ol>
-        <Button asChild variant="outline" className="mt-3 h-9 w-full rounded-xl text-xs font-semibold"><a href="/templates/template-soal-nusacbt.docx" download><ArrowDownToLine className="size-4" /> Unduh template Word</a></Button>
+        <Button asChild variant="outline" className="mt-3 h-9 w-full rounded-xl text-xs font-semibold"><a href="/api/templates/soal" download><ArrowDownToLine className="size-4" /> Unduh template Word</a></Button>
       </Card>
     </div>
 

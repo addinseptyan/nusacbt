@@ -50,7 +50,7 @@ export const navigation: NavigationSection[] = [
         description: "Tambahkan soal dari dokumen Word sesuai template yang disepakati.",
         permissions: ["questions.import"],
         template: {
-          href: "/templates/template-soal-nusacbt.docx",
+          href: "/api/templates/soal",
           label: "Unduh template Word",
           detail: "Berisi soal contoh, lima pilihan, kunci 1/0, dan gambar.",
         },
@@ -103,7 +103,7 @@ export const navigation: NavigationSection[] = [
         description: "Impor siswa dan penempatan per tahun ajaran dari Excel dengan pratinjau.",
         permissions: ["students.manage"],
         template: {
-          href: "/templates/template-peserta-nusacbt.xlsx",
+          href: "/api/templates/peserta",
           label: "Unduh template Excel",
           detail: "Berisi contoh kolom nomor, nama, NISN sebagai teks, dan kelas.",
         },
@@ -198,6 +198,12 @@ export const navigation: NavigationSection[] = [
         description: "Atur hak akses pengguna untuk fitur dan tindakan yang diizinkan.",
         permissions: ["roles.manage"],
       },
+      {
+        title: "Template Soal & Peserta",
+        href: "/pengaturan/template",
+        description: "Unggah versi baru template Word soal dan Excel peserta, lalu pilih versi yang aktif.",
+        permissions: ["templates.manage"],
+      },
     ],
   },
 ];
@@ -216,7 +222,8 @@ export function navigationPageContains(href: string, pathname: string): boolean 
     (href === "/data-modul/topik" && pathname === "/data-modul/soal") ||
     (href === examListParent.href && examListChild.test(pathname)) ||
     (href === "/data-tes/token" && pathname === "/data-tes/token/riwayat") ||
-    (href === "/data-peserta/akun" && ["/data-peserta/identitas", "/data-peserta/sandi"].includes(pathname));
+    (href === "/data-peserta/akun" && ["/data-peserta/identitas", "/data-peserta/sandi", "/data-peserta/akun/status-login"].includes(pathname)) ||
+    (href === "/data-tes/monitoring" && pathname === "/data-tes/monitoring/pengerjaan");
 }
 
 export function findNavigationPage(href: string): NavigationMatch | undefined {
@@ -228,6 +235,28 @@ export function findNavigationPage(href: string): NavigationMatch | undefined {
       section: "Data Modul",
       parent: { title: "Mata Pelajaran", href: "/data-modul/topik" },
       permissions: ["questions.manage"],
+    };
+  }
+  // Detail login dibuka dari Akun Peserta, tanpa menu sidebar baru.
+  if (href === "/data-peserta/akun/status-login") {
+    return {
+      title: "Status Login Peserta",
+      href,
+      description: "Siapa yang sudah dan belum login, dengan aksi reset login.",
+      section: "Data Peserta",
+      parent: { title: "Akun Peserta", href: "/data-peserta/akun" },
+      permissions: ["participant_accounts.manage"],
+    };
+  }
+  // Detail pengerjaan dibuka dari Hasil / Monitoring Tes, tanpa menu sidebar baru.
+  if (href === "/data-tes/monitoring/pengerjaan") {
+    return {
+      title: "Detail Pengerjaan Tes",
+      href,
+      description: "Peserta yang sedang mengerjakan, sudah selesai, atau belum mulai.",
+      section: "Data Tes",
+      parent: { title: "Hasil / Monitoring Tes", href: "/data-tes/monitoring" },
+      permissions: ["monitoring.view"],
     };
   }
   if (href === "/data-tes/daftar/sesi") {

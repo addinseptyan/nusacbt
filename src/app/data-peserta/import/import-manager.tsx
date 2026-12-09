@@ -141,7 +141,7 @@ export function ImportManager({ periods, classCount }: { periods: PlacementPerio
         <Card className="min-w-0 gap-0 rounded-[18px] p-5 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)] sm:p-6">
           <div className="flex items-center gap-2.5"><span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"><FileSpreadsheet className="size-4" /></span><div><h2 className="text-[15px] font-bold">Siapkan template</h2><p className="mt-0.5 text-[11px] text-muted-foreground">Sheet <strong>Peserta</strong> · empat kolom</p></div></div>
           <ol className="mt-4 list-decimal space-y-2 pl-4 text-[12px] leading-5 text-muted-foreground"><li>Isi <strong>Nama, NISN, Kelas</strong>; Nomor hanya nomor urut.</li><li>Format NISN sebagai teks, tepat 10 digit, termasuk nol di depan.</li><li>Gunakan kelas yang sudah ada; jangan gunakan rumus atau sel gabungan pada data.</li></ol>
-          <Button asChild variant="outline" className="mt-4 h-10 w-full rounded-xl font-semibold"><a href="/templates/template-peserta-nusacbt.xlsx" download><ArrowDownToLine className="size-4" /> Unduh template Excel</a></Button>
+          <Button asChild variant="outline" className="mt-4 h-10 w-full rounded-xl font-semibold"><a href="/api/templates/peserta" download><ArrowDownToLine className="size-4" /> Unduh template Excel</a></Button>
         </Card>
       </div>
       {preview && <Card className="min-w-0 gap-0 overflow-hidden rounded-[18px] ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
