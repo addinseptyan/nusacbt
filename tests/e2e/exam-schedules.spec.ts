@@ -143,18 +143,18 @@ test("kelompok campuran tetap, rilis selektif, susulan/remidi, perubahan kelas, 
     // Tidak boleh ada reguler kedua untuk nomor sesi yang sama.
     form=await newRun(page,"regular","Duplikat sesi","2040-07-01T11:00"); await form.getByRole("button",{name:"Pilih semua yang tersedia"}).click();
     await form.getByRole("button",{name:"Simpan draf"}).click(); await expect(form.getByRole("alert")).toContainText("Sesi reguler ini sudah ada");
-    await form.getByRole("button",{name:"Batal"}).click();
+    await form.getByRole("button",{name:"Batal", exact: true }).click();
     // Rancangan dan penghapusan dilindungi ketika sudah ada pelaksanaan.
     await page.goto("/data-tes/daftar"); await page.getByRole("button",{name:`Ubah tes ${exam}`}).click();
     let dialog=page.getByRole("dialog",{name:"Ubah rancangan tes"}); await dialog.getByRole("button",{name:"Simpan rancangan"}).click();
-    await expect(dialog.getByRole("alert")).toContainText("Tarik rilis semua pelaksanaan"); await dialog.getByRole("button",{name:"Batal"}).click();
+    await expect(dialog.getByRole("alert")).toContainText("Tarik rilis semua pelaksanaan"); await dialog.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:`Hapus tes ${exam}`}).click(); dialog=page.getByRole("dialog",{name:"Hapus rancangan tes?"});
-    await dialog.getByRole("button",{name:"Ya, hapus rancangan"}).click(); await expect(dialog.getByRole("alert")).toContainText("masih digunakan"); await dialog.getByRole("button",{name:"Batal"}).click();
+    await dialog.getByRole("button",{name:"Ya, hapus rancangan"}).click(); await expect(dialog.getByRole("alert")).toContainText("masih digunakan"); await dialog.getByRole("button",{name:"Batal", exact: true }).click();
 
     await page.goto(`/data-tes/daftar/${exam}`);
     form=await newRun(page,"makeup","Susulan bentrok","2040-07-01T07:30"); await form.getByLabel(`Peserta ${f.studentAName} ${fNisn}`).check(); await saveRun(form);
     await page.getByRole("button",{name:"Rilis Susulan bentrok"}).click(); dialog=page.getByRole("dialog",{name:"Rilis jadwal pelaksanaan?"});
-    await dialog.getByRole("button",{name:"Ya, rilis jadwal"}).click(); await expect(dialog.getByRole("alert")).toContainText("bertabrakan"); await dialog.getByRole("button",{name:"Batal"}).click();
+    await dialog.getByRole("button",{name:"Ya, rilis jadwal"}).click(); await expect(dialog.getByRole("alert")).toContainText("bertabrakan"); await dialog.getByRole("button",{name:"Batal", exact: true }).click();
     form=await newRun(page,"makeup","Susulan A","2040-07-02T07:00"); await form.getByLabel(`Peserta ${f.studentAName} ${fNisn}`).check(); await saveRun(form); await publish(page,"Susulan A");
     form=await newRun(page,"makeup","Susulan RPL","2040-07-02T09:00"); await form.getByLabel(`Peserta ${r1.name} ${r1.nisn}`).check(); await saveRun(form); await publish(page,"Susulan RPL");
 
@@ -242,7 +242,7 @@ test("dua rilis bersamaan untuk siswa yang sama di periode berbeda tidak dapat b
     await expect.poll(async()=>(await client.query<{n:number}>("SELECT count(*)::int AS n FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) AND published_at IS NOT NULL",[ids])).rows[0].n).toBe(1);
     const state=(await client.query<{id:string;published:boolean}>("SELECT id::text AS id,(published_at IS NOT NULL) AS published FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) ORDER BY id",[ids])).rows;
     const loser=state.findIndex((s)=>!s.published); const loserPage=loser===0?page:second; const loserDialog=loser===0?d1:d2;
-    await expect(loserDialog.getByRole("alert")).toContainText("bertabrakan"); await loserDialog.getByRole("button",{name:"Batal"}).click();
+    await expect(loserDialog.getByRole("alert")).toContainText("bertabrakan"); await loserDialog.getByRole("button",{name:"Batal", exact: true }).click();
     // Sesi tepat setelah akhir sesi lain tidak dianggap bertabrakan.
     await loserPage.getByRole("button",{name:`Ubah pelaksanaan Balapan ${loser+1}`}).click();
     const editor=loserPage.getByRole("dialog",{name:"Ubah draf pelaksanaan"}); await editor.getByLabel("Tanggal dan waktu mulai").fill("2041-01-01T08:00");

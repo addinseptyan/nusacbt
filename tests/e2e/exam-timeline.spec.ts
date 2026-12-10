@@ -26,7 +26,7 @@ async function assertStickyFooter(dialog: Locator) {
   await dialog.evaluate((el) => { el.scrollTop = el.scrollHeight; });
   const bottom = await footer.boundingBox();
   expect(Math.abs(bottom!.y - first!.y)).toBeLessThanOrEqual(3);
-  await expect(footer.getByRole("button", { name: "Batal" })).toBeInViewport();
+  await expect(footer.getByRole("button", { name: "Batal", exact: true })).toBeInViewport();
 }
 
 async function visibleHours(viewport: Locator) {
@@ -151,11 +151,11 @@ test("timeline harian membedakan pelaksanaan, bentrok, zona, dan jadwal lintas t
     // tepat dan pelaksanaan dirilis hanya membuka kartu pengelolaan.
     await daysWib.nth(1).getByTestId("timeline-event").filter({ hasText: baseName }).getByRole("button", { name: new RegExp(baseName) }).click();
     let dialog = page.getByRole("dialog", { name: "Ubah rancangan tes" }); await expect(dialog).toBeVisible();
-    await dialog.getByRole("button", { name: "Batal" }).click();
+    await dialog.getByRole("button", { name: "Batal", exact: true }).click();
     await daysWib.nth(1).getByTestId("timeline-event").filter({ hasText: "Remidi bentrok" }).getByRole("link", { name: /Remidi bentrok/ }).click();
     await expect(page).toHaveURL(new RegExp(`/data-tes/daftar/${f.activeTest}\\?atur=${remedial}#pelaksanaan-${remedial}$`));
     dialog = page.getByRole("dialog", { name: "Ubah draf pelaksanaan" }); await expect(dialog.getByLabel("Nama pelaksanaan")).toHaveValue("Remidi bentrok");
-    await dialog.getByRole("button", { name: "Batal" }).click(); await expect(page.locator(`#pelaksanaan-${remedial}`)).toBeAttached();
+    await dialog.getByRole("button", { name: "Batal", exact: true }).click(); await expect(page.locator(`#pelaksanaan-${remedial}`)).toBeAttached();
     await page.goto("/data-tes/daftar"); await applyRange(page.getByLabel("Timeline tes", { exact: true }), "2030-01-01", "2030-01-02");
     await page.getByTestId("timeline-day").first().getByTestId("timeline-event").filter({ hasText: "Jadwal fiktif" }).getByRole("link", { name: /Jadwal fiktif/ }).click();
     await expect(page).toHaveURL(new RegExp(`/data-tes/daftar/${f.activeTest}#pelaksanaan-${published}$`));
@@ -273,6 +273,6 @@ test("ponsel: timeline tetap terjangkau lewat scroll, tema gelap, daftar lengkap
     await list.getByRole("button", { name: new RegExp(baseName) }).click();
     const dialog = page.getByRole("dialog", { name: "Ubah rancangan tes" }); await expect(dialog).toBeVisible();
     await assertStickyFooter(dialog); await page.screenshot({ path: testInfo.outputPath("mobile-editor-footer.png") });
-    await dialog.getByRole("button", { name: "Batal" }).click(); await expect(dialog).toBeHidden();
+    await dialog.getByRole("button", { name: "Batal", exact: true }).click(); await expect(dialog).toBeHidden();
   } finally { await cleanupLoginFixture(client, f); await client.end(); }
 });

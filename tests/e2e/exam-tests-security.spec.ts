@@ -127,7 +127,7 @@ test("batas 1000 soal diterapkan pada pilih semua dan dapat disimpan sebagai sat
     await selectComboboxOption(form, "Filter mata pelajaran", `Batas Tes ${tag}`); await form.getByRole("button", { name: "Pilih semua hasil" }).click();
     await expect(form.getByRole("alert")).toContainText("melebihi batas 1000 soal");
     await form.getByLabel("Cari soal bank").fill(`${tag} PILIH`); await form.getByRole("button", { name: "Pilih semua hasil" }).click();
-    await expect(form.getByText("Urutan soal terpilih (1000)")).toBeVisible(); await form.getByRole("button", { name: "Simpan rancangan" }).click();
+    await expect(form.getByText("Soal dalam tes (1000)")).toBeVisible(); await form.getByRole("button", { name: "Simpan rancangan" }).click();
     await expect(form).toBeHidden({ timeout: 60_000 });
     const result = await client.query<{ id: string; count: string }>("SELECT e.id::text AS id,count(eq.question_id)::text AS count FROM exam_tests e LEFT JOIN exam_test_questions eq ON eq.exam_test_id=e.id WHERE e.period_id=$1 GROUP BY e.id", [periodId]);
     expect(result.rows).toHaveLength(1); expect(result.rows[0].count).toBe("1000");

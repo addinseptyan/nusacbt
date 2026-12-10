@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CalendarRange, ChevronDown, ChevronRight, CircleAlert, Eye, Info, Pencil, Plus, Send, Trash2, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarRange, Check, ChevronDown, ChevronRight, CircleAlert, Eye, Info, Pencil, Plus, Send, Trash2, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { saveExamRun, changeExamRun } from "@/app/data-tes/daftar/[id]/actions";
@@ -97,7 +97,7 @@ function RunEditor({
   const [mode,setMode]=useState<"inherit"|"custom">(run?.questionMode ?? "inherit");
   const [selected,setSelected]=useState<Set<string>>(()=>new Set(run?.participantIds ?? []));
   const [chosenQuestions,setChosenQuestions]=useState<string[]>(run?.customQuestionIds ?? []);
-  const [classId,setClassId]=useState(""); const [query,setQuery]=useState(""); const [collapsedClasses,setCollapsedClasses]=useState<Set<string>>(()=>new Set());
+   const [query,setQuery]=useState(""); const [collapsedClasses,setCollapsedClasses]=useState<Set<string>>(()=>new Set());
   const [questionQuery,setQuestionQuery]=useState(""); const [questionPage,setQuestionPage]=useState(0); const [previewQuestion,setPreviewQuestion]=useState<string|null>(null);
   // Bank hanya dimuat saat pelaksanaan remidi memilih soal lain.
   const bank=useQuestionBank(kind==="remedial" && mode==="custom");
@@ -106,6 +106,7 @@ function RunEditor({
   const eligible=(row:SessionStudent)=>row.active && (kind!=="regular" || (sessionNumber!==null && row.sessionNumber===sessionNumber));
   const classMap=new Map<string,string>(); for (const row of plan.students) if (eligible(row)) classMap.set(row.classId,row.classLabel);
   const classes=[...classMap].map(([id,name])=>({id,name})).sort((a,b)=>a.name.localeCompare(b.name));
+  const classButtons=classes.map((c)=>({id:c.id,name:c.name,rows:plan.students.filter((row)=>row.classId===c.id && eligible(row))}));
   const filtered=plan.students.filter((row)=>(eligible(row)||selected.has(row.studentId)) && matchesMultiKeyword(query, [row.studentName, row.nisn, row.classLabel]));
   const classGroupMap=new Map<string,{id:string;label:string;rows:SessionStudent[]}>();
   for(const row of filtered){const group=classGroupMap.get(row.classId)??{id:row.classId,label:row.classLabel,rows:[]};group.rows.push(row);classGroupMap.set(row.classId,group);}
@@ -125,10 +126,10 @@ function RunEditor({
   const periodDateWarning = startLocal ? checkExamDateAgainstPeriod(startLocal, calculatedEndLocal, test.periodStartDate, test.periodEndDate) : null;
 
   function close(){if(!pending) onClose();}
-  function changeKind(next:ExamRunKind){ setKind(next);setLabel(next==="regular" ? `Sesi ${plan.groups[0]?.sessionNumber ?? 1}` : kindLabel[next]);setSelected(new Set());setMode("inherit");setChosenQuestions([]);setClassId("");setError(null); }
-  function changeGroup(value:string){const n=value ? Number(value) : null;setSessionNumber(n);if(!run)setLabel(`Sesi ${n ?? 1}`);setClassId("");setError(null);}
+  function changeKind(next:ExamRunKind){ setKind(next);setLabel(next==="regular" ? `Sesi ${plan.groups[0]?.sessionNumber ?? 1}` : kindLabel[next]);setSelected(new Set());setMode("inherit");setChosenQuestions([]);setError(null); }
+  function changeGroup(value:string){const n=value ? Number(value) : null;setSessionNumber(n);if(!run)setLabel(`Sesi ${n ?? 1}`);setError(null);}
   function selectStudent(id:string,checked:boolean){const next=new Set(selected);if(checked)next.add(id);else next.delete(id);setSelected(next);setError(null);}
-  function addClass(){if(!classId)return;const next=new Set(selected);for(const row of plan.students)if(row.classId===classId && eligible(row))next.add(row.studentId);setSelected(next);setError(null);}
+  function clearAll(){setSelected(new Set());setError(null);}
   function toggleClass(rows:SessionStudent[],checked:boolean){const next=new Set(selected);for(const row of rows){if(!checked)next.delete(row.studentId);else if(eligible(row))next.add(row.studentId);}setSelected(next);setError(null);}
   function toggleCollapsed(id:string){setCollapsedClasses((current)=>{const next=new Set(current);if(next.has(id))next.delete(id);else next.add(id);return next;});}
   function addAll(){const next=new Set(selected);for(const row of plan.students)if(eligible(row))next.add(row.studentId);setSelected(next);setError(null);}
@@ -176,8 +177,20 @@ function RunEditor({
           <AlertDescription className="text-xs leading-5">{periodDateWarning}</AlertDescription>
         </Alert>
       )}
-      <fieldset disabled={pending} className="space-y-3 rounded-xl border p-4"><legend className="px-1 text-sm font-bold">Peserta pelaksanaan</legend><p className="text-xs leading-5 text-muted-foreground">{kind==="regular" ? "Hanya siswa dalam kelompok sesi periode ini yang dapat dipilih. Tambahkan kelas atau semua kelompok, lalu hilangkan centang untuk pengecualian." : "Tambahkan kelas dan/atau individu, lalu hilangkan centang untuk pengecualian. Susulan dan remidi tidak otomatis mengubah sesi reguler."}</p>
-        <div className="flex flex-wrap items-end gap-2"><div className="min-w-48 flex-1 space-y-1"><label htmlFor="run-class" className="block text-xs font-semibold">Kelas untuk ditambahkan</label><select id="run-class" value={classId} onChange={(e)=>setClassId(e.target.value)} className={selectClass}><option value="">Pilih kelas</option>{classes.map((c)=><option key={c.id} value={c.id}>{c.name}</option>)}</select></div><Button type="button" variant="outline" disabled={!classId} onClick={addClass}>Tambahkan kelas</Button><Button type="button" variant="outline" disabled={kind==="regular" && !selectedGroup} onClick={addAll}>Pilih semua yang tersedia</Button></div>
+      <fieldset disabled={pending} className="space-y-3 rounded-xl border p-4"><legend className="px-1 text-sm font-bold">Peserta pelaksanaan</legend><p className="text-xs leading-5 text-muted-foreground">{kind==="regular" ? "Hanya siswa dalam kelompok sesi periode ini yang dapat dipilih. Lalu hilangkan centang untuk pengecualian." : "Lalu hilangkan centang untuk pengecualian. Susulan dan remidi tidak otomatis mengubah sesi reguler."}</p>
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-end justify-between gap-2">
+            <div className="space-y-0.5">
+              <p className="text-sm font-bold">Kelas</p>
+              <p className="text-xs text-muted-foreground">Klik kelas untuk memilih semua siswanya. Klik lagi untuk melepas.</p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Button type="button" variant="outline" size="sm" disabled={kind==="regular" && !selectedGroup} onClick={addAll}>Pilih semua yang tersedia</Button>
+              <Button type="button" variant="ghost" size="sm" disabled={!selected.size} onClick={clearAll}><X aria-hidden="true" className="size-3.5" />Batal pilih semua</Button>
+            </div>
+          </div>
+          {!classButtons.length ? <p className="text-xs text-muted-foreground">Tidak ada kelas yang tersedia untuk pilihan ini.</p> : <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{classButtons.map((c)=>{const full=c.rows.length>0&&c.rows.every((row)=>selected.has(row.studentId));const picked=c.rows.filter((row)=>selected.has(row.studentId)).length;return <Button key={c.id} type="button" variant={full?"default":"outline"} aria-pressed={full} onClick={()=>toggleClass(c.rows,!full)} className={`h-auto w-full justify-between whitespace-normal px-3 py-2.5 text-left ${full?"":"border-dashed text-foreground"}`}><span className="flex min-w-0 items-center gap-2 font-semibold">{full?<Check aria-hidden="true" className="size-4 shrink-0"/>:<Plus aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/>}<span className="truncate">Kelas {c.name}</span></span><span className={`shrink-0 text-xs ${full?"opacity-90":"text-muted-foreground"}`}>{picked}/{c.rows.length} dipilih</span></Button>;})}</div>}
+        </div>
         <div className="flex flex-wrap items-end justify-between gap-2"><div className="w-full max-w-sm space-y-1"><label htmlFor="run-student-search" className="block text-xs font-semibold">Cari peserta</label><Input id="run-student-search" value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Nama, NISN, atau kelas" className="h-10" /></div><Badge variant="secondary">{selected.size} dipilih{kind==="regular" && selectedGroup ? ` / ${selectedGroup.capacity} tempat` : ""}</Badge></div>
         {kind==="regular" && selectedGroup && <p className="text-xs leading-5 text-muted-foreground">Kelompok ini berisi {groupSize} siswa. {Math.max(0,groupSize-selectedRows.filter((row)=>row.sessionNumber===sessionNumber).length)} siswa kelompok belum dipilih dan tidak akan menerima jadwal pelaksanaan ini.</p>}
         {invalidSelection && <p role="alert" className="text-xs text-destructive">Ada peserta yang tidak aktif atau sudah berpindah kelompok. Perbaiki pilihan sebelum menyimpan.</p>}
