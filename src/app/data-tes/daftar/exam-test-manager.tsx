@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore, useTransition, type FormEvent, type KeyboardEvent, Fragment } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore, useTransition, type FormEvent, type KeyboardEvent, Fragment } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -58,6 +58,8 @@ function getServerSortSnapshot(): ExamTestSortMode {
 }
 
 const PAGE_SIZE = 10;
+// Posisi scroll daftar tes saat membuka Pelaksanaan, dipulihkan saat kembali ke daftar.
+const RETURN_SCROLL_KEY = "nusacbt.daftar-tes.return-scroll";
 const selectClass = "h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 const dialogClass = "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-4xl";
 type Notice = { message: string; reload?: boolean } | null;
@@ -502,6 +504,30 @@ export function ExamTestManager({
     window.dispatchEvent(new Event(SORT_CHANGE_EVENT));
     setPage(0);
   }
+
+  useEffect(() => {
+    const remember = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!link?.getAttribute("href")?.startsWith("/data-tes/daftar/")) return;
+      try { window.sessionStorage.setItem(RETURN_SCROLL_KEY, String(window.scrollY)); } catch { /* Abaikan error penyimpanan browser. */ }
+    };
+    document.addEventListener("click", remember, true);
+    return () => document.removeEventListener("click", remember, true);
+  }, []);
+
+  useEffect(() => {
+    // requestAnimationFrame agar setelah Next.js menggulir halaman baru ke atas.
+    const frame = window.requestAnimationFrame(() => {
+      let saved: string | null = null;
+      try {
+        saved = window.sessionStorage.getItem(RETURN_SCROLL_KEY);
+        window.sessionStorage.removeItem(RETURN_SCROLL_KEY);
+      } catch { /* Abaikan error penyimpanan browser. */ }
+      const y = saved === null ? NaN : Number(saved);
+      if (Number.isFinite(y) && y > 0) window.scrollTo(0, y);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   const allTestTags = useMemo(() => {
     const map = new Map<string, string>();

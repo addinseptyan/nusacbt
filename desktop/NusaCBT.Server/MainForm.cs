@@ -1054,15 +1054,14 @@ internal sealed class MainForm : Form
             WrapContents = true,
             Margin = new Padding(0, 6, 0, 0),
         };
-        var closeBtn = new Button { Text = "Tutup", AutoSize = true, DialogResult = DialogResult.OK };
         var fullscreenBtn = new Button { Text = "Layar Penuh", AutoSize = true };
         var saveBtn = new Button { Text = "Simpan PNG...", AutoSize = true };
         var copyBtn = new Button { Text = "Salin Link", AutoSize = true };
-        var toggleLinkBtn = new CheckBox { Appearance = Appearance.Button, AutoSize = true, TextAlign = ContentAlignment.MiddleCenter, Padding = new Padding(10, 5, 12, 5), Cursor = Cursors.Hand, FlatStyle = FlatStyle.Flat, ImageAlign = ContentAlignment.MiddleLeft, TextImageRelation = TextImageRelation.ImageBeforeText, BackColor = Color.White, ForeColor = ActionDark };
-        toggleLinkBtn.FlatAppearance.BorderColor = ActionBorder;
-        toggleLinkBtn.FlatAppearance.BorderSize = 1;
-        toggleLinkBtn.FlatAppearance.CheckedBackColor = ActionAmber;
-        StyleAction(closeBtn, new ActionStyle(Color.White, ActionDark, "x"));
+        var toggleLinkBtn = new Button { Text = "Tampilkan Link", AutoSize = true };
+        StyleAction(toggleLinkBtn, new ActionStyle(Color.White, ActionDark, "eye"));
+        // Lebar tetap agar tombol tidak melebar/menyusut saat teks berganti dan baris tombol tidak melompat.
+        toggleLinkBtn.MinimumSize = new Size(TextRenderer.MeasureText("Sembunyikan Link", toggleLinkBtn.Font).Width + IconPx + 28, 0);
+        var linkShown = false;
         StyleAction(fullscreenBtn, new ActionStyle(ActionBlue, Color.White, "maximize"));
         StyleAction(saveBtn, new ActionStyle(ActionGreen, Color.White, "download"));
         StyleAction(copyBtn, new ActionStyle(ActionIndigo, Color.White, "copy"));
@@ -1120,12 +1119,18 @@ internal sealed class MainForm : Form
 
         void UpdateLinkToggle()
         {
-            var shown = toggleLinkBtn.Checked;
-            urlText.Visible = shown;
-            toggleLinkBtn.Text = shown ? "Sembunyikan Link" : "Tampilkan Link";
-            toggleLinkBtn.Image = LoadIcon(shown ? "eye-off-dark" : "link-dark", IconPx);
+            urlText.Visible = linkShown;
+            toggleLinkBtn.Text = linkShown ? "Sembunyikan Link" : "Tampilkan Link";
+            toggleLinkBtn.Tag = linkShown
+                ? new ActionStyle(ActionAmber, ActionDark, "eye-off")
+                : new ActionStyle(Color.White, ActionDark, "eye");
+            RefreshAction(toggleLinkBtn);
         }
-        toggleLinkBtn.CheckedChanged += (_, _) => UpdateLinkToggle();
+        toggleLinkBtn.Click += (_, _) =>
+        {
+            linkShown = !linkShown;
+            UpdateLinkToggle();
+        };
         UpdateLinkToggle();
         copyBtn.Click += (_, _) => CopyStudentUrl();
         saveBtn.Click += (_, _) => SaveQrPng();
@@ -1165,15 +1170,12 @@ internal sealed class MainForm : Form
         btnBar.Controls.Add(fullscreenBtn);
         btnBar.Controls.Add(saveBtn);
         btnBar.Controls.Add(toggleLinkBtn);
-        btnBar.Controls.Add(closeBtn);
 
         layout.Controls.Add(heading, 0, 0);
         layout.Controls.Add(qrBox, 0, 1);
         layout.Controls.Add(urlText, 0, 2);
         layout.Controls.Add(btnBar, 0, 3);
         dlg.Controls.Add(layout);
-        dlg.AcceptButton = closeBtn;
-        dlg.ActiveControl = closeBtn;
         dlg.ShowDialog(this);
     }
 

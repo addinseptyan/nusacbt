@@ -78,11 +78,12 @@ export default async function ExamTestsPage() {
       `SELECT t.id::text AS "testId",r.id::text AS "runId",t.name AS "testName",COALESCE(t.tags, ARRAY[]::text[]) AS tags,p.name AS "periodName",
          r.kind,r.label,(r.published_at IS NOT NULL) AS published,
          to_char(r.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS "startUtc",
-         r.time_zone AS "timeZone",r.duration_minutes AS "durationMinutes"
+         r.time_zone AS "timeZone",r.duration_minutes AS "durationMinutes",
+         COALESCE((SELECT array_agg(DISTINCT pl.class_name_snapshot ORDER BY pl.class_name_snapshot) FROM exam_schedule_participants sp JOIN student_class_placements pl ON pl.id=sp.placement_id WHERE sp.run_id=r.id),ARRAY[]::text[]) AS "classNames"
        FROM exam_schedule_runs r JOIN exam_tests t ON t.id=r.exam_test_id JOIN exam_periods p ON p.id=t.period_id
        UNION ALL
        SELECT t.id::text,NULL::text,t.name,COALESCE(t.tags, ARRAY[]::text[]),p.name,NULL::text,NULL::text,false,
-         to_char(t.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),t.time_zone,t.duration_minutes
+         to_char(t.starts_at AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),t.time_zone,t.duration_minutes,ARRAY[]::text[]
        FROM exam_tests t JOIN exam_periods p ON p.id=t.period_id
        WHERE NOT EXISTS (SELECT 1 FROM exam_schedule_runs r WHERE r.exam_test_id=t.id)`,
     );

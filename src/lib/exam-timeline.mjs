@@ -62,9 +62,10 @@ export function timelineSegment(instant, durationMinutes, date, zone, days = 7) 
  * @param {string} date
  * @param {"WIB"|"WITA"|"WIT"} zone
  * @param {number} pixelsPerHour
+ * @param {((a: T, b: T) => number) | null} [compare] Urutan prioritas lajur untuk tes yang bertumpuk. Posisi horizontal tetap menurut jam.
  * @returns {Array<{item: T, segment: {left: number, width: number, clippedStart: boolean, clippedEnd: boolean}, labelLeft: number, labelWidth: number, lane: number}>}
  */
-export function layoutTimelineDay(items, date, zone, pixelsPerHour) {
+export function layoutTimelineDay(items, date, zone, pixelsPerHour, compare = null) {
   if (!Number.isFinite(pixelsPerHour) || pixelsPerHour <= 0) return [];
   const minimumLabelMinutes = Math.min(DAY_MINUTES, 92 * 60 / pixelsPerHour);
   const gapMinutes = 6 * 60 / pixelsPerHour;
@@ -74,13 +75,18 @@ export function layoutTimelineDay(items, date, zone, pixelsPerHour) {
     const labelWidth = Math.min(DAY_MINUTES, Math.max(segment.width, minimumLabelMinutes));
     const labelLeft = Math.max(0, Math.min(segment.left, DAY_MINUTES - labelWidth));
     return [{ item, segment, labelLeft, labelWidth, order }];
-  }).sort((a, b) => a.labelLeft - b.labelLeft || a.segment.left - b.segment.left || a.order - b.order);
-  /** @type {number[]} */
-  const laneEnds = [];
+  }).sort((a, b) => (compare ? compare(a.item, b.item) : 0) || a.labelLeft - b.labelLeft || a.segment.left - b.segment.left || a.order - b.order);
+  // Setiap lajur memuat label yang tidak saling menutupi. Urutan `candidates`
+  // menentukan lajur mana yang didapat tiap tes: yang paling awal masuk lajur 0.
+  /** @type {Array<Array<{labelLeft: number, labelWidth: number}>>} */
+  const lanes = [];
   return candidates.map((candidate) => {
-    let lane = laneEnds.findIndex((end) => end + gapMinutes <= candidate.labelLeft);
-    if (lane < 0) { lane = laneEnds.length; laneEnds.push(0); }
-    laneEnds[lane] = candidate.labelLeft + candidate.labelWidth;
+    const fits = (lane) => lane.every((other) =>
+      other.labelLeft + other.labelWidth + gapMinutes <= candidate.labelLeft ||
+      candidate.labelLeft + candidate.labelWidth + gapMinutes <= other.labelLeft);
+    let lane = lanes.findIndex(fits);
+    if (lane < 0) { lane = lanes.length; lanes.push([]); }
+    lanes[lane].push(candidate);
     return { item: candidate.item, segment: candidate.segment, labelLeft: candidate.labelLeft, labelWidth: candidate.labelWidth, lane };
   });
 }
