@@ -121,13 +121,13 @@ test("badge draf dan dirilis berbeda, menghormati reduced motion, dan mengikuti 
     let editor = page.getByRole("dialog", { name: "Tambah pelaksanaan" });
     await expect(editor.getByLabel("Jenis pelaksanaan")).toHaveValue("regular");
     await expect(editor.getByLabel("Jenis pelaksanaan")).toBeDisabled();
-    await editor.getByRole("button", { name: "Batal" }).click();
+    await editor.getByRole("button", { name: "Batal", exact: true }).click();
 
     await remSection.getByRole("button", { name: "Tambah Remidi" }).click();
     editor = page.getByRole("dialog", { name: "Tambah pelaksanaan" });
     await expect(editor.getByLabel("Jenis pelaksanaan")).toHaveValue("remedial");
     await expect(editor.getByLabel("Jenis pelaksanaan")).toBeDisabled();
-    await editor.getByRole("button", { name: "Batal" }).click();
+    await editor.getByRole("button", { name: "Batal", exact: true }).click();
 
     const susulanLockedLabel = `Susulan Terkunci ${f.suffix}`;
     await susSection.getByRole("button", { name: "Tambah Susulan" }).click();
@@ -143,7 +143,7 @@ test("badge draf dan dirilis berbeda, menghormati reduced motion, dan mengikuti 
     await page.getByRole("button", { name: "Tambah pelaksanaan" }).click();
     editor = page.getByRole("dialog", { name: "Tambah pelaksanaan" });
     await expect(editor.getByLabel("Jenis pelaksanaan")).toBeEnabled();
-    await editor.getByRole("button", { name: "Batal" }).click();
+    await editor.getByRole("button", { name: "Batal", exact: true }).click();
   } finally { await cleanupLoginFixture(client, f); await client.end(); }
 });
 

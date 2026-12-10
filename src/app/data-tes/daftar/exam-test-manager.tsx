@@ -416,7 +416,7 @@ function ExamTestEditor({
                   {group.sample ? <SubjectChip subject={{ name: group.sample.topicName, tags: group.sample.topicTags ?? [], count: group.ids.length }} /> : <span className="text-xs font-semibold text-destructive">Soal tidak ditemukan; muat ulang daftar.</span>}
                   <Button type="button" variant="ghost" size="sm" onClick={() => lepasMapel(group.tid)}>Lepas mapel ini</Button>
                 </div>
-                <ol aria-label={`Urutan soal ${group.sample?.topicName ?? "tidak ditemukan"}`} className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                <ol aria-label={`Urutan soal ${[group.sample?.topicName ?? "tidak ditemukan", ...(group.sample?.topicTags ?? [])].join(" ")}`} className="max-h-64 space-y-2 overflow-y-auto pr-1">
                   {group.ids.map((id, index) => (
                     <li key={id} className="flex min-w-0 items-center gap-1 rounded-lg bg-muted/40 p-2 text-xs">
                       <span className="min-w-0 flex-1 break-words">{index + 1}. {byId.has(id) ? excerpt(byId.get(id)!) : "Soal tidak ditemukan; muat ulang daftar."}</span>

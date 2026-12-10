@@ -53,10 +53,10 @@ test("induk dan draf menjaga jumlah soal, durasi, periode; rilis dapat ditarik l
     await loginAsAdmin(page); await page.goto("/data-tes/daftar"); await page.getByRole("button",{name:`Ubah tes ${exam}`}).click();
     let editor=page.getByRole("dialog",{name:"Ubah rancangan tes"}); await editor.getByRole("button",{name:`Lepas soal ${q.id}`}).click();
     await editor.getByRole("button",{name:"Simpan rancangan"}).click(); await expect(editor.getByRole("alert")).toContainText("tidak boleh lebih sedikit daripada soal remidi");
-    await editor.getByRole("button",{name:"Batal"}).click();
+    await editor.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:`Ubah tes ${exam}`}).click(); editor=page.getByRole("dialog",{name:"Ubah rancangan tes"});
     await editor.getByLabel("Periode ujian").selectOption(f.periodB); await editor.getByRole("button",{name:"Simpan rancangan"}).click();
-    await expect(editor.getByRole("alert")).toContainText("Periode tidak dapat diubah"); await editor.getByRole("button",{name:"Batal"}).click();
+    await expect(editor.getByRole("alert")).toContainText("Periode tidak dapat diubah"); await editor.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:`Ubah tes ${exam}`}).click(); editor=page.getByRole("dialog",{name:"Ubah rancangan tes"});
     await editor.getByLabel("Durasi (menit)").fill("90"); await editor.getByRole("button",{name:"Simpan rancangan"}).click(); await expect(editor).toBeHidden();
     const values=(await client.query<{kind:string;minutes:number}>("SELECT kind,duration_minutes AS minutes FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) ORDER BY kind",[[makeup,remedial]])).rows;
@@ -106,7 +106,7 @@ test("perubahan kelompok membatalkan simpan dan rilis usang; peserta tertinggal 
     const confirmation=second.getByRole("dialog",{name:"Simpan pembagian sesi?"}); await confirmation.getByRole("button",{name:"Ya, simpan pembagian"}).click(); await expect(confirmation).toBeHidden();
     await editor.getByRole("button",{name:"Simpan draf"}).click(); await expect(editor.getByRole("alert")).toContainText("Kelompok sesi telah berubah");
     expect((await client.query("SELECT 1 FROM exam_schedule_runs WHERE exam_test_id=$1 AND label='Draf usang'",[exam])).rowCount).toBe(0);
-    await editor.getByRole("button",{name:"Batal"}).click();
+    await editor.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:"Rilis Sesi lama"}).click(); let dialog=page.getByRole("dialog",{name:"Rilis jadwal pelaksanaan?"});
     await expect(dialog).toContainText("Semua siswa dalam kelompok sesi ini tercantum");
     await dialog.getByRole("button",{name:"Ya, rilis jadwal"}).click(); await expect(dialog.getByRole("alert")).toContainText("Kelompok sesi telah berubah");
@@ -143,7 +143,7 @@ test("periode dengan kelompok terpakai terlindungi; kelompok kosong ikut terhapu
     await dialog.getByRole("button",{name:"Ya, hapus periode"}).click(); await expect(dialog.getByRole("alert")).toContainText("masih digunakan");
     expect((await client.query("SELECT 1 FROM exam_session_plans WHERE period_id=$1",[f.periodB])).rowCount).toBe(1);
     expect((await client.query("SELECT 1 FROM exam_session_groups WHERE period_id=$1",[f.periodB])).rowCount).toBe(1);
-    await dialog.getByRole("button",{name:"Batal"}).click();
+    await dialog.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:`Hapus periode ${name}`}).click(); dialog=page.getByRole("dialog",{name:"Hapus periode?"});
     await dialog.getByRole("button",{name:"Ya, hapus periode"}).click(); await expect(dialog).toBeHidden();
     expect((await client.query("SELECT 1 FROM exam_periods WHERE id=$1",[emptyPeriod])).rowCount).toBe(0);
