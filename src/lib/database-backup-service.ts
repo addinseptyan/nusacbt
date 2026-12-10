@@ -158,7 +158,10 @@ function sqlTypeCast(udtName: string) {
     case "varchar":
       return "varchar";
     case "bpchar":
-      return "char";
+      // Jangan pakai "char" tanpa panjang: '...'::char memotong nilai jadi 1 karakter
+      // dan melanggar constraint, mis. template_files.sha256 char(64). Kolom tujuan
+      // sudah menentukan panjangnya, jadi teks cukup di-assign ke char(n).
+      return "text";
     default:
       return "text";
   }

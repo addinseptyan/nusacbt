@@ -79,7 +79,9 @@ test("satu menu membuka kunci yang nyata dan terisolasi per peserta/periode tanp
     await loginParticipant(participant, mixedUsername, f.passwordA);
     for (let i = 0; i < 5; i += 1) { await openParticipantLogin(entrant, f.username, "SALAHAAA"); await expect(loginError(entrant)).toBeVisible(); }
     expect((await attempts(client, f.periodA, f.username)).failed_attempts).toBe(5);
-    await openParticipantLogin(entrant, mixedUsername, f.passwordA); await expect(loginError(entrant)).toBeVisible();
+    // Selama kunci berlaku, peserta diberi tahu penyebabnya (bukan pesan generik).
+    await openParticipantLogin(entrant, mixedUsername, f.passwordA); await expect(entrant.getByRole("alert").filter({ hasText: "Login dikunci sementara" })).toBeVisible();
+    await expect(entrant.getByRole("alert").filter({ hasText: "lima kali percobaan masuk gagal" })).toBeVisible();
     await setLock(client, f.periodB, f.username); await setLock(client, f.periodA, otherUsername);
     const otherPeriod = await attempts(client, f.periodB, f.username);
     const otherBucket = await attempts(client, f.periodA, otherUsername);

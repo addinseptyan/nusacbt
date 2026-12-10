@@ -11,7 +11,7 @@ export const MAX_BACKUP_ENTRY_BYTES = 64 * 1024 * 1024;
 export const MAX_BACKUP_ENTRIES = 10_000;
 export const RESTORE_CONFIRMATION_PHRASE = "PULIHKAN";
 
-// Urutan topologi ketat parent-before-child untuk seluruh 51 tabel domain
+// Urutan topologi ketat parent-before-child untuk seluruh 54 tabel domain
 // (tabel siklus admin_roles.updated_by -> admin_users.id diisi dalam 2 fase).
 export const BACKUP_DOMAIN_TABLES = Object.freeze([
   "academic_years",
@@ -29,6 +29,7 @@ export const BACKUP_DOMAIN_TABLES = Object.freeze([
   "academic_year_settings",
   "admin_role_permissions",
   "admin_users",
+  "template_files",
   "exam_periods",
   "exam_question_snapshot_images",
   "question_bank",

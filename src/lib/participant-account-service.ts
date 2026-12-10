@@ -3,7 +3,7 @@ import "server-only";
 import { lockActiveAdminSession, PERMISSION_DENIED_MESSAGE } from "@/lib/admin-auth";
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
 import { validDataId } from "@/lib/class-validation.mjs";
-import type { AccountPageData, LoginLock } from "@/lib/participant-account-types";
+import type { AccountControl, AccountPageData, LoginLock, TokenLock } from "@/lib/participant-account-types";
 import { loadIdentityListPageWithClient } from "@/lib/participant-identity-service";
 import { validateParticipantUsername } from "@/lib/participant-identity-validation.mjs";
 import { participantAttemptBucket } from "@/lib/participant-login-validation.mjs";
@@ -20,6 +20,8 @@ import { validTopicRevision as validRowRevision } from "@/lib/topic-validation.m
 
 class UnlockProblem extends Error {}
 const BUCKET_PREFIX = Buffer.from("NusaCBT participant login v1\0", "utf8");
+// Hari login dihitung menurut zona waktu operasional (WIB), bukan UTC.
+const WIB = "Asia/Jakarta";
 const TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{6}Z$/;
 
 /** Identitas, sandi tersamarkan, dan status kunci diambil dari satu snapshot. */
@@ -59,6 +61,9 @@ export async function loadAccountPage(
     let audit: PasswordPageData["audit"] = [];
     let withPassword = 0;
     let locks: LoginLock[] = [];
+    let tokenLocks: TokenLock[] = [];
+    let controls: AccountControl[] = [];
+    let monitor: AccountPageData["monitor"] = { loggedInToday: 0, loginDisabled: 0 };
     if (selected) {
       const pageIds = identities.rows.map((row) => row.identityId).filter((id): id is string => id !== null);
       if (pageIds.length) {
@@ -106,13 +111,39 @@ export async function loadAccountPage(
         [selected.id, BUCKET_PREFIX],
       );
       locks = result.rows;
+      // Kunci token dibaca per periode agar notifikasi admin lengkap, bukan hanya baris yang tampil.
+      tokenLocks = (await client.query<TokenLock>(
+        `SELECT t.participant_identity_id::text AS "identityId",
+          to_char(t.locked_until AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "lockedUntil"
+         FROM exam_start_token_attempts t JOIN participant_identities i ON i.id = t.participant_identity_id
+         WHERE i.period_id = $1::bigint AND t.locked_until > statement_timestamp()
+         ORDER BY t.locked_until, t.participant_identity_id`,
+        [selected.id],
+      )).rows;
+      const pageControlIds = identities.rows.map((row) => row.identityId).filter((id): id is string => id !== null);
+      if (pageControlIds.length) {
+        controls = (await client.query<AccountControl>(
+          `SELECT i.id::text AS "identityId", i.xmin::text AS "identityRevision", i.login_enabled AS "loginEnabled", i.suspension_reason AS "suspensionReason",
+            (i.last_login_at IS NOT NULL AND i.last_login_at >= date_trunc('day', clock_timestamp() AT TIME ZONE '${WIB}') AT TIME ZONE '${WIB}') AS "loggedInToday",
+            to_char(i.last_login_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "lastLoginAt",
+            EXISTS(SELECT 1 FROM participant_sessions sess WHERE sess.participant_identity_id = i.id AND sess.expires_at > clock_timestamp()) AS "hasSession"
+           FROM participant_identities i WHERE i.period_id = $1::bigint AND i.id = ANY($2::bigint[])`,
+          [selected.id, pageControlIds],
+        )).rows;
+      }
+      monitor = (await client.query<{ loggedInToday: number; loginDisabled: number }>(
+        `SELECT count(*) FILTER (WHERE last_login_at >= date_trunc('day', clock_timestamp() AT TIME ZONE '${WIB}') AT TIME ZONE '${WIB}')::int AS "loggedInToday",
+          count(*) FILTER (WHERE NOT login_enabled)::int AS "loginDisabled"
+         FROM participant_identities WHERE period_id = $1::bigint`,
+        [selected.id],
+      )).rows[0];
     }
     await client.query("COMMIT");
     const passwords: PasswordPageData = {
       periods: identities.periods, selected, rows: passwordRows, batch, audit, keyStatus,
       selectionMissing: identities.selectionMissing,
     };
-    return { identities, passwords, locks, withPassword };
+    return { identities, passwords, locks, tokenLocks, controls, monitor, withPassword };
   } catch (error) {
     await client.query("ROLLBACK").catch(() => {});
     throw error;

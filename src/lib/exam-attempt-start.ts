@@ -9,14 +9,19 @@ import { readConfiguredTokenKey } from "@/lib/exam-token-key";
 import { snapshotExamQuestions } from "@/lib/exam-attempt-snapshot";
 import { lockFinalGradePair, readFinalGradeState } from "@/lib/exam-final-grade-server";
 import { lockParticipantSession, participantCandidate, participantSessionHash, participantSessionStillActive, type ParticipantCandidate } from "@/lib/participant-session-lock";
+import { GLOBAL_TOKEN_LIMIT_REASON, TOKEN_LOCK_REASON } from "@/lib/participant-lock-format.mjs";
 import { getPostgresPool } from "@/lib/postgres";
 
-export type StartAttemptResult = { ok: true; attemptId: string } | { ok: false; error: string; login?: boolean };
+// lockSeconds: sisa kunci dari server (kunci akun atau batas global). attemptsLeft: sisa percobaan sebelum kunci.
+export type StartAttemptResult = { ok: true; attemptId: string } | { ok: false; error: string; login?: boolean; lockSeconds?: number; lockReason?: string; attemptsLeft?: number };
 class StartProblem extends Error {
   constructor(message: string, readonly login = false) { super(message); }
 }
 const NO_ACCESS = "Jadwal tidak dapat dimulai. Periksa jadwal dan hubungi pengawas.";
-const TOKEN_ERROR = "Token tidak cocok atau akses token sementara terkunci. Hubungi pengawas.";
+const TOKEN_LOCKED = `Token sementara terkunci. ${TOKEN_LOCK_REASON} Hubungi pengawas jika masih tidak bisa masuk.`;
+const TOKEN_NONE = "Belum ada token aktif untuk tes ini. Hubungi pengawas.";
+const TOKEN_GLOBAL_LIMIT = `Token sementara terkunci untuk sistem. ${GLOBAL_TOKEN_LIMIT_REASON} Tunggu sebentar lalu coba lagi.`;
+const MAX_TOKEN_FAILURES = 5;
 const RETAKE_ERROR = "Izin mengulang tidak tersedia, sudah berubah, atau waktu tes telah berakhir. Muat ulang jadwal dan hubungi pengawas.";
 const FINAL_ERROR = "Nilai akhir tes ini sudah ditetapkan. Kesempatan mulai baru ditutup; hubungi pengawas jika perlu dibuka kembali.";
 const FINAL_CHANGED = "Status kesempatan tes sudah berubah. Muat ulang jadwal sebelum mulai.";
@@ -37,8 +42,11 @@ async function findRetake(client: PoolClient, permissionId: string, runId: strin
 }
 type TokenRow = { codeVersion: number; digest: Buffer };
 
-/** Caller memegang advisory token lock; token khusus aktif lebih dahulu. */
-async function tokenMatches(client: PoolClient, testId: string, code: string, key: Buffer) {
+/**
+ * Caller memegang advisory token lock; token khusus aktif lebih dahulu.
+ * "none": tidak ada token aktif yang bisa diperiksa (bukan kesalahan peserta).
+ */
+async function tokenMatches(client: PoolClient, testId: string, code: string, key: Buffer): Promise<"match" | "mismatch" | "none"> {
   const binding = await client.query<{ verifier: Buffer }>("SELECT verifier FROM exam_token_key_binding WHERE id=1 FOR SHARE");
   if (!binding.rowCount || !sameTokenVerifier(binding.rows[0].verifier, examTokenKeyVerifier(key))) {
     throw new StartProblem("Token belum dapat diperiksa. Minta pengawas memeriksa konfigurasi server.");
@@ -50,9 +58,9 @@ async function tokenMatches(client: PoolClient, testId: string, code: string, ke
      ORDER BY CASE WHEN scope='test' THEN 0 ELSE 1 END LIMIT 1`, [testId],
   );
   const current = token.rows[0];
-  if (!current || current.codeVersion !== 2) return false;
+  if (!current || current.codeVersion !== 2) return "none";
   const digest = digestSixDigitToken(code, key);
-  try { return current.digest.length === digest.length && timingSafeEqual(current.digest, digest); }
+  try { return current.digest.length === digest.length && timingSafeEqual(current.digest, digest) ? "match" : "mismatch"; }
   finally { digest.fill(0); }
 }
 
@@ -97,28 +105,44 @@ async function precheck(client: PoolClient, hash: Buffer, runId: string, code: s
     if (finalState.finalized) throw new StartProblem(FINAL_ERROR);
     if (finalState.revision !== expectedFinalRevision) throw new StartProblem(FINAL_CHANGED);
     await client.query("INSERT INTO exam_start_token_attempts(participant_identity_id) VALUES($1::bigint) ON CONFLICT DO NOTHING", [participant.identityId]);
-    const failures = await client.query<{ attempts: number; locked: boolean; expired: boolean }>(
+    const failures = await client.query<{ attempts: number; locked: boolean; expired: boolean; lockSeconds: number }>(
       `SELECT failed_attempts AS attempts,COALESCE(locked_until>clock_timestamp(),false) AS locked,
-        COALESCE(locked_until<=clock_timestamp(),false) AS expired
+        COALESCE(locked_until<=clock_timestamp(),false) AS expired,
+        COALESCE(CEIL(EXTRACT(EPOCH FROM (locked_until-clock_timestamp())))::int,0) AS "lockSeconds"
        FROM exam_start_token_attempts WHERE participant_identity_id=$1::bigint FOR UPDATE`, [participant.identityId],
     );
-    const global = await client.query<{ attempts: number; fresh: boolean }>(
+    const global = await client.query<{ attempts: number; fresh: boolean; waitSeconds: number }>(
       `SELECT failed_attempts AS attempts,window_started_at>clock_timestamp()-interval '1 minute'
-        AND window_started_at<=clock_timestamp() AS fresh FROM exam_start_token_global_limit WHERE id=1 FOR UPDATE`,
+        AND window_started_at<=clock_timestamp() AS fresh,
+        GREATEST(1,CEIL(EXTRACT(EPOCH FROM (window_started_at+interval '1 minute'-clock_timestamp())))::int) AS "waitSeconds"
+       FROM exam_start_token_global_limit WHERE id=1 FOR UPDATE`,
     );
     if (!global.rowCount || !failures.rowCount) throw new Error("Pembatas token tidak tersedia.");
-    if (failures.rows[0].locked || (global.rows[0].fresh && global.rows[0].attempts >= 60)) {
-      await client.query("COMMIT"); return { ok: false, error: TOKEN_ERROR };
+    // Kunci akun dicek dulu agar pesannya tetap tepat: peserta yang terkunci melihat kuncinya, bukan batas sistem.
+    if (failures.rows[0].locked) {
+      await client.query("COMMIT");
+      return { ok: false, error: TOKEN_LOCKED, lockSeconds: Math.max(1, failures.rows[0].lockSeconds), lockReason: TOKEN_LOCK_REASON };
+    }
+    if (global.rows[0].fresh && global.rows[0].attempts >= 60) {
+      await client.query("COMMIT");
+      return { ok: false, error: TOKEN_GLOBAL_LIMIT, lockSeconds: global.rows[0].waitSeconds, lockReason: GLOBAL_TOKEN_LIMIT_REASON };
     }
     await client.query("SELECT pg_advisory_xact_lock($1)", [EXAM_TOKEN_ADVISORY_LOCK]);
     const matches = await tokenMatches(client, schedule.rows[0].testId, code, key);
     if (!await participantSessionStillActive(client, hash, participant)) throw new StartProblem("Sesi peserta sudah berakhir. Masuk kembali.", true);
-    if (!matches) {
+    if (matches === "none") {
+      // Tidak ada token yang bisa dicocokkan: bukan kesalahan peserta, jadi tidak dihitung ke kunci.
+      await client.query("COMMIT");
+      return { ok: false, error: TOKEN_NONE };
+    }
+    if (matches === "mismatch") {
       const count = (failures.rows[0].expired ? 0 : failures.rows[0].attempts) + 1;
-      await client.query(
+      const updated = await client.query<{ lockSeconds: number; failedAttempts: number }>(
         `UPDATE exam_start_token_attempts SET failed_attempts=LEAST($2::integer,5),
-         locked_until=CASE WHEN $2::integer>=5 THEN clock_timestamp()+interval '15 minutes' ELSE NULL END,
-         last_attempt_at=clock_timestamp() WHERE participant_identity_id=$1::bigint`, [participant.identityId, count],
+         locked_until=CASE WHEN $2::integer>=${MAX_TOKEN_FAILURES} THEN clock_timestamp()+interval '15 minutes' ELSE NULL END,
+         last_attempt_at=clock_timestamp() WHERE participant_identity_id=$1::bigint
+         RETURNING COALESCE(CEIL(EXTRACT(EPOCH FROM (locked_until-clock_timestamp())))::int,0) AS "lockSeconds", failed_attempts AS "failedAttempts"`,
+        [participant.identityId, count],
       );
       await client.query(
         `UPDATE exam_start_token_global_limit SET
@@ -127,7 +151,10 @@ async function precheck(client: PoolClient, hash: Buffer, runId: string, code: s
          failed_attempts=CASE WHEN window_started_at<=clock_timestamp()-interval '1 minute' OR window_started_at>clock_timestamp()
            THEN 1 ELSE LEAST(failed_attempts+1,61) END WHERE id=1`,
       );
-      await client.query("COMMIT"); return { ok: false, error: TOKEN_ERROR };
+      await client.query("COMMIT");
+      const row = updated.rows[0];
+      if (row.lockSeconds > 0) return { ok: false, error: TOKEN_LOCKED, lockSeconds: row.lockSeconds, lockReason: TOKEN_LOCK_REASON };
+      return { ok: false, error: `Token tidak cocok. Sisa percobaan: ${Math.max(0, MAX_TOKEN_FAILURES - row.failedAttempts)}.`, attemptsLeft: Math.max(0, MAX_TOKEN_FAILURES - row.failedAttempts) };
     }
     await client.query("UPDATE exam_start_token_attempts SET failed_attempts=0,locked_until=NULL,last_attempt_at=clock_timestamp() WHERE participant_identity_id=$1::bigint", [participant.identityId]);
     await client.query("COMMIT");
@@ -282,7 +309,7 @@ export async function startExamAttempt(runId: string, rawCode: unknown, retakeId
     // Token diperiksa lagi di transaksi yang membuat attempt. Mutasi token
     // menunggu advisory lock ini; expiry dan prioritas diperiksa sebelum commit.
     await client.query("SELECT pg_advisory_xact_lock($1)", [EXAM_TOKEN_ADVISORY_LOCK]);
-    if (!await tokenMatches(client, test.id, code, key)) throw new StartProblem("Token berubah atau kedaluwarsa saat tes disiapkan. Minta token terbaru kepada pengawas.");
+    if (await tokenMatches(client, test.id, code, key) !== "match") throw new StartProblem("Token berubah atau kedaluwarsa saat tes disiapkan. Minta token terbaru kepada pengawas.");
     if (!await participantSessionStillActive(client, hash, participant)) throw new StartProblem("Sesi peserta sudah berakhir. Masuk kembali.", true);
     const remaining = await client.query("SELECT 1 FROM exam_attempts WHERE id=$1::bigint AND deadline>clock_timestamp()", [attemptId]);
     if (!remaining.rowCount) throw new StartProblem("Waktu tes habis sebelum soal selesai disiapkan.");

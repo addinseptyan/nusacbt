@@ -2,11 +2,17 @@
 
 import { redirect } from "next/navigation";
 
-import { authenticateParticipant, endParticipantSession, participantCookieSecure, setParticipantSessionCookie } from "@/lib/participant-auth";
+import { authenticateParticipant, endParticipantSession, participantCookieSecure, participantLoginLockSeconds, setParticipantSessionCookie, type ParticipantLoginResult } from "@/lib/participant-auth";
 import { parseOptionalParticipantPeriodId, parseParticipantCredentials } from "@/lib/participant-login-validation.mjs";
+import { validateParticipantUsername } from "@/lib/participant-identity-validation.mjs";
+import { LOGIN_LOCK_REASON } from "@/lib/participant-lock-format.mjs";
 
-export type ParticipantLoginState = { error: string };
-const AUTH_ERROR = "Username atau kata sandi tidak cocok, atau akses terkunci sementara. Hubungi pengawas jika masih tidak dapat masuk.";
+// lockSeconds hanya dikirim saat akun terkunci; sisa waktu dihitung server.
+export type ParticipantLoginState = { error: string; lockSeconds?: number; lockContext?: ParticipantLockContext; disabled?: boolean };
+// Konteks kunci disimpan di klien agar sisa waktu bisa diperiksa ulang ke server setelah muat ulang.
+export type ParticipantLockContext = { periodId: string; username: string };
+const AUTH_ERROR = "Username atau kata sandi tidak cocok. Hubungi pengawas jika masih tidak dapat masuk.";
+const DISABLED_ERROR = "Akun ini sedang dinonaktifkan oleh pengawas. Hubungi pengawas untuk mengaktifkannya kembali.";
 
 export async function participantLoginAction(_previous: ParticipantLoginState, form: FormData): Promise<ParticipantLoginState> {
   const usernames = form.getAll("username");
@@ -19,17 +25,35 @@ export async function participantLoginAction(_previous: ParticipantLoginState, f
   const credentials = parseParticipantCredentials(usernames[0], passwords[0]);
   const periodId = parseOptionalParticipantPeriodId(periods[0]);
   if (!credentials || periodId === "invalid") return { error: AUTH_ERROR };
-  let token: string | null;
+  let result: ParticipantLoginResult;
   try {
     // Validasi konfigurasi cookie sebelum mengganti sesi yang sudah ada.
     const secure = participantCookieSecure();
-    token = await authenticateParticipant({ ...credentials, periodId });
-    if (token) await setParticipantSessionCookie(token, secure);
+    result = await authenticateParticipant({ ...credentials, periodId });
+    if (result.kind === "ok") await setParticipantSessionCookie(result.token, secure);
   } catch {
     return { error: "Login belum dapat diproses. Minta pengelola memeriksa koneksi dan konfigurasi server." };
   }
-  if (!token) return { error: AUTH_ERROR };
-  redirect("/peserta");
+  if (result.kind === "ok") redirect("/peserta");
+  if (result.kind === "locked") {
+    return {
+      error: `Login dikunci sementara. ${LOGIN_LOCK_REASON}`,
+      lockSeconds: result.lockSeconds,
+      lockContext: { periodId: result.periodId, username: credentials.username },
+    };
+  }
+  if (result.kind === "disabled") return { error: DISABLED_ERROR, disabled: true };
+  return { error: AUTH_ERROR };
+}
+
+// Dipanggil klien saat notifikasi kunci tersimpan dipulihkan; hanya membaca sisa waktu.
+export async function checkParticipantLoginLock(context: unknown): Promise<number> {
+  if (!context || typeof context !== "object") return 0;
+  const { periodId, username } = context as Partial<ParticipantLockContext>;
+  const checkedPeriod = parseOptionalParticipantPeriodId(periodId);
+  const checkedUsername = typeof username === "string" && username.length <= 128 ? validateParticipantUsername(username) : null;
+  if (typeof checkedPeriod !== "string" || !checkedUsername?.ok) return 0;
+  return participantLoginLockSeconds(checkedPeriod, checkedUsername.value.toLowerCase());
 }
 
 export async function participantLogoutAction() {
