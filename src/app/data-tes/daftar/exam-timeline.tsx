@@ -18,7 +18,10 @@ export type TimelineItem = {
   testId: string; runId: string | null; testName: string; tags?: string[]; periodName: string;
   kind: ExamRunKind | null; label: string | null; published: boolean;
   startUtc: string; timeZone: ExamTimeZone; durationMinutes: number;
+  classNames: string[];
 };
+export type TimelineSortKey = "kelas" | "tes";
+export type TimelineSort = { by: TimelineSortKey; dir: "asc" | "desc" };
 export type TimelineClock = { WIB: string; WITA: string; WIT: string; now: string };
 type DateRange = { start: string; end: string };
 const subscribe = () => () => {};
@@ -43,6 +46,19 @@ function dateParts(date: string) {
 function niceLocal(value: string | null) { return value ? `${value.slice(0, 10)} ${value.slice(11, 16)}` : "—"; }
 function itemName(item: TimelineItem) { return item.runId ? item.label || "Pelaksanaan" : item.testName; }
 function itemType(item: TimelineItem) { return item.kind ? `${labels[item.kind]} · ${item.published ? "Dirilis" : "Draf"}` : "Rancangan dasar · belum berkategori"; }
+// Urutan tes yang bertumpuk dan daftar jadwal: kelas pertama atau nama tes, lalu waktu mulai.
+// Jadwal tanpa kelas ditaruh di akhir.
+function sortValue(item: TimelineItem, by: TimelineSortKey) {
+  if (by === "tes") return item.testName;
+  return [...item.classNames].sort((a, b) => a.localeCompare(b, "id"))[0] ?? "";
+}
+// A–Z (asc) atau Z–A (desc) menurut nilai. Jadwal tanpa kelas tetap di akhir pada kedua arah.
+function compareTimelineItems(a: TimelineItem, b: TimelineItem, sort: TimelineSort) {
+  const va = sortValue(a, sort.by), vb = sortValue(b, sort.by);
+  if (!va !== !vb) return va ? -1 : 1;
+  const byValue = va.localeCompare(vb, "id") * (sort.dir === "asc" ? 1 : -1);
+  return byValue || Date.parse(a.startUtc) - Date.parse(b.startUtc) || itemName(a).localeCompare(itemName(b), "id");
+}
 function itemHref(item: TimelineItem) {
   return `/data-tes/daftar/${item.testId}${item.published ? "" : `?atur=${item.runId}`}#pelaksanaan-${item.runId}`;
 }
@@ -75,6 +91,11 @@ export function ExamTimeline({ items, clock, defaultTimeZone = "WIB", onEditBase
   const [range, setRange] = useState<DateRange>(() => ({ start: clock[zone], end: endFor(clock[zone], 7) }));
   const [draft, setDraft] = useState<DateRange>(range);
   const [selected, setSelected] = useState<ExamRunKind | "all">("all");
+  const [sort, setSort] = useState<TimelineSort>({ by: "kelas", dir: "asc" });
+  // Klik pertama: A–Z. Klik lagi pada tombol yang sama: membalik menjadi Z–A.
+  function toggleSort(by: TimelineSortKey) {
+    setSort((previous) => previous.by === by ? { by, dir: previous.dir === "asc" ? "desc" : "asc" } : { by, dir: "asc" });
+  }
   const [hourWidth, setHourWidth] = useState(48);
   const [horizontalScrollbarHeight, setHorizontalScrollbarHeight] = useState(0);
   const [nowMs, setNowMs] = useState(() => Date.parse(clock.now));
@@ -136,10 +157,10 @@ export function ExamTimeline({ items, clock, defaultTimeZone = "WIB", onEditBase
   const draftCount = timelineRangeLength(draft.start, draft.end, maxDays);
   const days = useMemo(() => Array.from({ length: count }, (_, index) => {
     const date = shiftTimelineDate(range.start, index)!;
-    const events = layoutTimelineDay(items, date, zone, hourWidth);
+    const events = layoutTimelineDay(items, date, zone, hourWidth, (a, b) => compareTimelineItems(a, b, sort));
     const lanes = events.reduce((maximum, event) => Math.max(maximum, event.lane + 1), 0);
     return { date, events, height: Math.max(MIN_DAY_HEIGHT, 18 + lanes * LANE_HEIGHT) };
-  }), [count, hourWidth, items, range.start, zone]);
+  }), [count, hourWidth, items, range.start, sort, zone]);
   // Tinggi mengikuti tiga tanggal pertama, termasuk lajur tambahan jika
   // jadwal bertumpuk. Batasi juga tinggi layar agar banyak jadwal yang
   // berimpit tidak membuat halaman sangat panjang.
@@ -202,6 +223,11 @@ export function ExamTimeline({ items, clock, defaultTimeZone = "WIB", onEditBase
       {(["all", "regular", "makeup", "remedial"] as const).map((kind) => <Button key={kind} type="button" size="sm" variant={selected === kind ? "default" : "outline"} aria-pressed={selected === kind} disabled={!ready} onClick={() => setSelected(kind)} className="h-8 rounded-full text-xs">{kind === "all" ? "Semua" : labels[kind]}</Button>)}
       <span className="text-[11px] text-muted-foreground">Kategori lain tetap terlihat lebih redup.</span>
     </div>
+    <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3 sm:px-6" role="group" aria-label="Urutkan jadwal">
+      <span className="mr-1 text-xs font-semibold">Urutkan daftar:</span>
+      {([["kelas", "Kelas"], ["tes", "Nama tes"]] as const).map(([value, text]) => { const active = sort.by === value; return <Button key={value} type="button" size="sm" variant={active ? "default" : "outline"} aria-pressed={active} aria-label={`Urutkan ${text} ${active && sort.dir === "desc" ? "Z sampai A" : "A sampai Z"}`} disabled={!ready} onClick={() => toggleSort(value)} className="h-8 rounded-full text-xs">{text}{active && (sort.dir === "asc" ? " ↑ A–Z" : " ↓ Z–A")}</Button>; })}
+      <span className="text-[11px] text-muted-foreground">Klik lagi untuk membalik A–Z / Z–A. Berlaku untuk tes yang berjalan bersamaan dan daftar lengkap. Garis waktu tetap menurut jam.</span>
+    </div>
     <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/25 px-5 py-3 text-[11px] text-muted-foreground sm:px-6">
       <div className="flex flex-wrap gap-x-3 gap-y-1" aria-label="Keterangan kategori">{(["regular", "makeup", "remedial", "base"] as const).map((kind) => <span key={kind} className="inline-flex items-center gap-1.5"><i aria-hidden="true" className={`size-2 rounded-full ${colors[kind].dot}`} />{kind === "base" ? "Belum berkategori" : labels[kind]}</span>)}</div>
       <span className="inline-flex items-center gap-1.5"><ArrowLeftRight className="size-3.5" /> Geser untuk jam lain · gulir untuk tanggal lain</span>
@@ -256,7 +282,7 @@ export function ExamTimeline({ items, clock, defaultTimeZone = "WIB", onEditBase
     {total > 0 && <details className="border-t px-5 py-3 sm:px-6"><summary className="w-fit cursor-pointer rounded-sm text-xs font-semibold text-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">Lihat daftar lengkap jadwal</summary>
       <div className="mt-3 space-y-4" aria-label="Daftar lengkap jadwal per hari">{days.filter((day) => day.events.length > 0).map((day) => {
         const date = dateParts(day.date);
-        return <div key={day.date}><h3 className="mb-1.5 text-xs font-bold">{date.weekday}, {date.number} {date.month} {date.year}</h3><ul className="space-y-1.5">{day.events.map(({ item }) => {
+        return <div key={day.date}><h3 className="mb-1.5 text-xs font-bold">{date.weekday}, {date.number} {date.month} {date.year}</h3><ul className="space-y-1.5">{[...day.events].sort((a, b) => compareTimelineItems(a.item, b.item, sort)).map(({ item }) => {
           const tagsLabel = item.tags?.length ? ` · [${item.tags.join(", ")}]` : "";
           const description = `${itemName(item)}${item.runId ? ` · ${item.testName}` : ""}${tagsLabel} · ${item.periodName} · ${itemType(item)} · ${itemTimes(item, zone).detail}`;
           return <li key={`${item.testId}-${item.runId ?? "base"}`}><ItemTarget item={item} onEditBase={onEditBase} ready={ready} label={description} className="block max-w-full break-words rounded-md text-left text-xs leading-5 text-primary underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">{description}</ItemTarget></li>;

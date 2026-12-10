@@ -181,7 +181,7 @@ function RunEditor({
         <div className="space-y-2">
           <div className="flex flex-wrap items-end justify-between gap-2">
             <div className="space-y-0.5">
-              <p className="text-sm font-bold">Kelas</p>
+              <p className="text-sm font-bold">Pilih per kelas</p>
               <p className="text-xs text-muted-foreground">Klik kelas untuk memilih semua siswanya. Klik lagi untuk melepas.</p>
             </div>
             <div className="flex flex-wrap gap-2">
@@ -189,7 +189,7 @@ function RunEditor({
               <Button type="button" variant="ghost" size="sm" disabled={!selected.size} onClick={clearAll}><X aria-hidden="true" className="size-3.5" />Batal pilih semua</Button>
             </div>
           </div>
-          {!classButtons.length ? <p className="text-xs text-muted-foreground">Tidak ada kelas yang tersedia untuk pilihan ini.</p> : <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{classButtons.map((c)=>{const full=c.rows.length>0&&c.rows.every((row)=>selected.has(row.studentId));const picked=c.rows.filter((row)=>selected.has(row.studentId)).length;return <Button key={c.id} type="button" variant={full?"default":"outline"} aria-pressed={full} onClick={()=>toggleClass(c.rows,!full)} className={`h-auto w-full justify-between whitespace-normal px-3 py-2.5 text-left ${full?"":"border-dashed text-foreground"}`}><span className="flex min-w-0 items-center gap-2 font-semibold">{full?<Check aria-hidden="true" className="size-4 shrink-0"/>:<Plus aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/>}<span className="truncate">Kelas {c.name}</span></span><span className={`shrink-0 text-xs ${full?"opacity-90":"text-muted-foreground"}`}>{picked}/{c.rows.length} dipilih</span></Button>;})}</div>}
+          {!classButtons.length ? <p className="text-xs text-muted-foreground">Tidak ada kelas yang tersedia untuk pilihan ini.</p> : <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{classButtons.map((c)=>{const full=c.rows.length>0&&c.rows.every((row)=>selected.has(row.studentId));const picked=c.rows.filter((row)=>selected.has(row.studentId)).length;return <Button key={c.id} type="button" variant={full?"default":"outline"} aria-pressed={full} onClick={()=>toggleClass(c.rows,!full)} className={`h-auto w-full justify-between whitespace-normal px-3 py-2.5 text-left ${full?"":"border-dashed text-foreground"}`}><span className="flex min-w-0 items-center gap-2 font-semibold">{full?<Check aria-hidden="true" className="size-4 shrink-0"/>:<Plus aria-hidden="true" className="size-4 shrink-0 text-muted-foreground"/>}<span className="truncate">{c.name}</span></span><span className={`shrink-0 text-xs ${full?"opacity-90":"text-muted-foreground"}`}>{picked}/{c.rows.length} dipilih</span></Button>;})}</div>}
         </div>
         <div className="flex flex-wrap items-end justify-between gap-2"><div className="w-full max-w-sm space-y-1"><label htmlFor="run-student-search" className="block text-xs font-semibold">Cari peserta</label><Input id="run-student-search" value={query} onChange={(e)=>setQuery(e.target.value)} placeholder="Nama, NISN, atau kelas" className="h-10" /></div><Badge variant="secondary">{selected.size} dipilih{kind==="regular" && selectedGroup ? ` / ${selectedGroup.capacity} tempat` : ""}</Badge></div>
         {kind==="regular" && selectedGroup && <p className="text-xs leading-5 text-muted-foreground">Kelompok ini berisi {groupSize} siswa. {Math.max(0,groupSize-selectedRows.filter((row)=>row.sessionNumber===sessionNumber).length)} siswa kelompok belum dipilih dan tidak akan menerima jadwal pelaksanaan ini.</p>}
@@ -204,7 +204,7 @@ function RunEditor({
         </div>}
       </fieldset>
       {error && <ErrorNotice error={error} onReload={()=>{close();router.refresh();}} />}
-      <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={close}>Batal</Button><Button type="submit" disabled={pending || (kind==="remedial" && mode==="custom" && bank.status!=="ready")}>{pending ? <><Spinner aria-hidden="true" /> Menyimpan...</> : "Simpan draf"}</Button></DialogFooter>
+      <DialogFooter><p className="mr-auto self-center text-[11px] text-muted-foreground">{kindLabel[kind]} · {test.name}{test.tags?.length ? ` · [${test.tags.join(", ")}]` : ""}</p><Button type="button" variant="outline" disabled={pending} onClick={close}>Batal</Button><Button type="submit" disabled={pending || (kind==="remedial" && mode==="custom" && bank.status!=="ready")}>{pending ? <><Spinner aria-hidden="true" /> Menyimpan...</> : "Simpan draf"}</Button></DialogFooter>
     </form>
   </DialogContent></Dialog>;
 }

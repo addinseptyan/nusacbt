@@ -64,3 +64,23 @@ test("hari terpisah dan label tidak menutupi jadwal bertumpuk atau yang berdekat
   }
   assert.equal(layoutTimelineDay(items, "2026-03-02", "WIB", 0).length, 0);
 });
+
+test("tes bertumpuk mengikuti urutan pembanding tanpa menutupi label, posisi jam tetap", () => {
+  const items = [
+    { id: "zeta", testName: "Zeta", startUtc: "2026-03-02T03:00:00Z", durationMinutes: 60 },
+    { id: "alfa", testName: "Alfa", startUtc: "2026-03-02T03:00:00Z", durationMinutes: 60 },
+    { id: "lain", testName: "Lain", startUtc: "2026-03-02T09:00:00Z", durationMinutes: 30 },
+  ];
+  const byName = layoutTimelineDay(items, "2026-03-02", "WIB", 60, (a, b) => a.testName.localeCompare(b.testName));
+  const laneOf = (day, id) => day.find((entry) => entry.item.id === id);
+  assert.equal(laneOf(byName, "alfa").lane, 0);
+  assert.equal(laneOf(byName, "zeta").lane, 1);
+  assert.equal(laneOf(byName, "alfa").segment.left, laneOf(byName, "zeta").segment.left);
+  assert.equal(laneOf(byName, "lain").lane, 0);
+  const byTime = layoutTimelineDay(items, "2026-03-02", "WIB", 60);
+  assert.equal(laneOf(byTime, "zeta").lane, 0);
+  assert.equal(laneOf(byTime, "alfa").lane, 1);
+  for (const day of [byName, byTime]) for (const a of day) for (const b of day) {
+    if (a !== b && a.lane === b.lane && a.labelLeft < b.labelLeft) assert.ok(a.labelLeft + a.labelWidth <= b.labelLeft);
+  }
+});
