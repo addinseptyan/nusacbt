@@ -53,11 +53,8 @@ test("kartu tes dan modal menampilkan mata pelajaran soal beserta jumlahnya", as
     const form = page.getByRole("dialog", { name: "Ubah rancangan tes", exact: true });
     await expect(form).toBeVisible();
     await expect(form.getByLabel("Mata pelajaran yang difilter")).toContainText("Semua mata pelajaran");
-    const selectedSubjects = form.getByLabel("Mata pelajaran soal terpilih");
-    await expect(selectedSubjects).toContainText("Soal terpilih berasal dari:");
-    await expect(selectedSubjects).toContainText(`Matematika Mapel ${tag} · 2 soal`);
-    await expect(selectedSubjects).toContainText(`IPA Mapel ${tag} · 1 soal`);
-    await expect(form.getByRole("list", { name: "Urutan soal terpilih" })).toContainText(`IPA Mapel ${tag}`);
+    await expect(form.getByRole("list", { name: `Urutan soal Matematika Mapel ${tag}` }).getByRole("listitem")).toHaveCount(2);
+    await expect(form.getByRole("list", { name: `Urutan soal IPA Mapel ${tag}` }).getByRole("listitem")).toHaveCount(1);
   } finally {
     await cleanup(client, periodId, topics);
     await client.end();
@@ -90,8 +87,8 @@ test("mapel dengan nama sama tetap terpisah berdasarkan tag di kartu dan modal",
 
     await row(page, testId).getByRole("button", { name: `Ubah tes ${testId}` }).click();
     const form = page.getByRole("dialog", { name: "Ubah rancangan tes", exact: true });
-    await expect(form.getByLabel("Mata pelajaran soal terpilih")).toContainText(`${nameAgama} ${tagX} · 2 soal`);
-    await expect(form.getByLabel("Mata pelajaran soal terpilih")).toContainText(`${nameAgama} ${tagXI} · 1 soal`);
+    await expect(form.getByRole("list", { name: `Urutan soal ${nameAgama} ${tagX}` }).getByRole("listitem")).toHaveCount(2);
+    await expect(form.getByRole("list", { name: `Urutan soal ${nameAgama} ${tagXI}` }).getByRole("listitem")).toHaveCount(1);
   } finally {
     await cleanup(client, periodId, topics);
     await client.end();

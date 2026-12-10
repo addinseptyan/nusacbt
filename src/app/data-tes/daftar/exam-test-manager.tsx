@@ -34,7 +34,6 @@ import {
 import type { ExamPeriodOption, ExamTest, ExamTimeZone } from "@/lib/exam-test-types";
 import { checkExamDateAgainstPeriod, EXAM_TEST_FORM_VERSION, EXAM_TEST_MAX_DURATION, EXAM_TEST_MAX_QUESTIONS, validateExamStart, validateExamTestTags } from "@/lib/exam-test-validation.mjs";
 import type { Question, QuestionImageSlot, QuestionTopicOption } from "@/lib/question-types";
-import { summarizeTestSubjects } from "@/lib/exam-test-subjects.mjs";
 import { matchesMultiKeyword } from "@/lib/topic-validation.mjs";
 
 const SORT_CHANGE_EVENT = "nusacbt-exam-test-sort";
@@ -93,6 +92,15 @@ function formatLocal(value: string) {
 function SubjectChip({ subject }: { subject: { name: string; tags: string[]; count?: number } }) {
   return <span className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-800 ring-1 ring-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:ring-indigo-800"><BookOpen aria-hidden="true" className="size-3.5 shrink-0" /><span className="break-words">{subject.name}</span>{subject.tags.map((tag) => <Fragment key={tag}>{" "}<span className="rounded-full bg-white/80 px-2 py-px text-[10px] font-semibold ring-1 ring-indigo-200 dark:bg-indigo-900/70 dark:ring-indigo-700">{tag}</span></Fragment>)}{subject.count !== undefined && <span className="font-semibold opacity-75">{" "}· {subject.count} soal</span>}</span>;
 }
+function randomPick<T>(items: T[], n: number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, n);
+}
+
 function excerpt(question: Question) {
   const text = question.prompt.replace(/\s+/g, " ").trim();
   return text.length > 150 ? `${text.slice(0, 150)}…` : text || (question.hasPromptImage ? "[Gambar soal]" : "[Isi soal kosong]");
@@ -144,8 +152,24 @@ function ExamTestEditor({
   const [tagDraft, setTagDraft] = useState("");
   const [error, setError] = useState<Notice>(null); const [selectionError, setSelectionError] = useState(""); const [pending, startTransition] = useTransition();
 
-  const topicByQuestionId = useMemo(() => new Map(bank.map((question) => [question.id, { topicId: question.topicId, name: question.topicName, tags: question.topicTags ?? [] }])), [bank]);
-  const selectedSubjects = useMemo(() => summarizeTestSubjects(selected, topicByQuestionId), [selected, topicByQuestionId]);
+  const [jumlah, setJumlah] = useState("");
+  const jumlahTerisi = jumlah.trim() !== "";
+  const topicOf = (id: string) => byId.get(id)?.topicId;
+  const topicSelectedCount = topicId ? selected.filter((id) => topicOf(id) === topicId).length : 0;
+  // Urutan tetap dari `selected`; tampilan dikelompokkan per mapel.
+  const selectedGroups = useMemo(() => {
+    const order: string[] = [];
+    const map = new Map<string, string[]>();
+    for (const id of selected) {
+      const tid = byId.get(id)?.topicId ?? "__hilang";
+      if (!map.has(tid)) { map.set(tid, []); order.push(tid); }
+      map.get(tid)!.push(id);
+    }
+    return order.map((tid) => {
+      const ids = map.get(tid)!;
+      return { tid, ids, sample: tid === "__hilang" ? null : byId.get(ids[0]) ?? null };
+    });
+  }, [selected, byId]);
   const activeTopic = topics.find((topic) => topic.id === topicId) ?? null;
 
   const topicQuestionCounts = useMemo(() => {
@@ -201,11 +225,39 @@ function ExamTestEditor({
     if (selected.length + added.length > EXAM_TEST_MAX_QUESTIONS) { setSelectionError("Hasil pencarian melebihi batas 1000 soal per tes. Gunakan filter atau pilih sebagian."); return; }
     setSelectionError(""); setSelected((current) => [...current, ...added]);
   }
-  function move(index: number, direction: -1 | 1) {
+  // Acak per mapel: mengganti seluruh soal mapel itu dengan N soal acak dari semua soal mapel tersebut.
+  function acakMapel(n: number) {
+    const pool = bank.filter((question) => question.topicId === topicId).map((question) => question.id);
+    if (n > pool.length) { setSelectionError(`Mapel ini hanya punya ${pool.length} soal.`); return; }
+    const others = selected.filter((id) => topicOf(id) !== topicId);
+    if (others.length + n > EXAM_TEST_MAX_QUESTIONS) { setSelectionError(`Melebihi batas ${EXAM_TEST_MAX_QUESTIONS} soal per tes.`); return; }
+    setSelectionError(""); setSelected([...others, ...randomPick(pool, n)]);
+  }
+  // Tanpa jumlah: pilih semua hasil. Dengan jumlah: acak per mapel yang difilter.
+  function pilihHasil() {
+    const raw = jumlah.trim();
+    if (raw !== "") {
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < 1) { setSelectionError("Jumlah soal acak harus bilangan bulat minimal 1."); return; }
+      if (!topicId) { setSelectionError("Pilih mata pelajaran dulu untuk acak."); return; }
+      acakMapel(n);
+      return;
+    }
+    selectAll();
+  }
+  function lepasMapel(tid: string) { setSelected((current) => current.filter((id) => topicOf(id) !== tid)); setSelectionError(""); }
+  // Naik/turun hanya di dalam mapel yang sama.
+  function moveInGroup(id: string, direction: -1 | 1) {
     setSelected((current) => {
-      const nextIndex = index + direction;
-      if (nextIndex < 0 || nextIndex >= current.length) return current;
-      const next = [...current]; [next[index], next[nextIndex]] = [next[nextIndex], next[index]]; return next;
+      const tid = topicOf(id);
+      const positions = current.reduce<number[]>((acc, item, index) => (topicOf(item) === tid ? [...acc, index] : acc), []);
+      const at = current.indexOf(id);
+      const k = positions.indexOf(at);
+      const target = positions[k + direction];
+      if (k < 0 || target === undefined) return current;
+      const next = [...current];
+      [next[at], next[target]] = [next[target], next[at]];
+      return next;
     });
   }
   function addDraftTags(rawText: string) {
@@ -345,13 +397,37 @@ function ExamTestEditor({
           <p className="text-xs leading-5 text-muted-foreground">Boleh kosong saat menyusun rancangan. Pilih maksimal 1000 soal. Saat acak soal tidak aktif, urutan mengikuti daftar soal terpilih di bawah. Perubahan isi soal di bank akan terlihat pada rancangan ini.</p>
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm dark:border-indigo-800 dark:bg-indigo-950/50" aria-label="Mata pelajaran yang difilter"><BookOpen aria-hidden="true" className="size-4 shrink-0 text-indigo-700 dark:text-indigo-300" /><span className="font-semibold text-indigo-900 dark:text-indigo-100">Mata pelajaran yang difilter:</span>{activeTopic ? <SubjectChip subject={{ name: activeTopic.name, tags: activeTopic.tags ?? [] }} /> : <span className="rounded-full bg-indigo-600 px-3 py-0.5 text-xs font-bold text-white">Semua mata pelajaran</span>}</div>
           <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><label htmlFor="test-question-search" className="text-xs font-semibold">Cari soal bank</label><Input id="test-question-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); setPreviewId(null); }} placeholder="Cari nama, tag, atau isi soal (multi kata)" className="h-10" /></div><div className="space-y-1"><label htmlFor="test-topic" className="text-xs font-semibold">Filter mata pelajaran</label><SearchableCombobox id="test-topic" options={topicOptions} value={topicId} onChange={(nextValue) => { setTopicId(nextValue); setPage(0); setPreviewId(null); }} placeholder={`Semua mata pelajaran (${bank.length} soal)`} searchPlaceholder="Cari nama atau tag (mis. matematika kelas x)..." emptyOptionLabel={`Semua mata pelajaran (${bank.length} soal)`} disabled={pending} /></div></div>
-          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{filtered.length} soal cocok · {selected.length} terpilih</p><Button type="button" variant="outline" size="sm" onClick={selectAll} disabled={!filtered.length}>Pilih semua hasil</Button></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">Dipilih {selected.length} dari {bank.length} soal bank</p><div className="flex flex-wrap items-center gap-2"><Input type="number" min={1} inputMode="numeric" aria-label="Jumlah soal acak dari mapel" placeholder="Jumlah" value={jumlah} onChange={(event) => setJumlah(event.target.value)} className="h-9 w-24" /><Button type="button" variant="outline" size="sm" onClick={pilihHasil} disabled={!filtered.length || (jumlahTerisi && !topicId)}>{jumlahTerisi ? (topicSelectedCount ? `Acak ulang ${jumlah.trim()} dari mapel ini` : `Acak ${jumlah.trim()} dari mapel ini`) : "Pilih semua hasil"}</Button></div></div>
+          {jumlahTerisi && !topicId && <p className="text-xs text-muted-foreground">Pilih mata pelajaran dulu. Acak berjalan per mapel dan mengabaikan kotak pencarian.</p>}
           {selectionError && <p role="alert" className="text-xs text-destructive">{selectionError}</p>}
           {bankStatus!=="ready" ? <QuestionBankNotice status={bankStatus} error={bankError} onRetry={retryBank} /> : !bank.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Belum ada soal. <Link href="/data-modul/soal" className="font-semibold text-primary underline">Buka Bank Soal</Link>.</p> : !filtered.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Tidak ada soal yang cocok dengan filter.</p> : <ul aria-label="Hasil soal bank" className="divide-y divide-border rounded-xl border border-border">{visible.map((question, idx) => <li key={question.id} className="min-w-0 p-3"><div className="flex items-start gap-2"><label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2"><input type="checkbox" aria-label={`Pilih soal ${question.id}`} checked={selectedSet.has(question.id)} onChange={() => toggle(question.id)} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0 text-xs leading-5"><span className="font-bold">{currentPage * PAGE_SIZE + idx + 1}. {question.topicName}</span>{(question.topicTags ?? []).length > 0 && <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">{(question.topicTags ?? []).map((tag) => <Badge key={tag} variant="outline" className="px-1.5 py-0 text-[10px] font-medium">{tag}</Badge>)}</span>}<span className="block break-words text-muted-foreground">{excerpt(question)}</span></span></label><Button type="button" variant="ghost" size="sm" aria-label={`Lihat isi soal ${question.id}`} aria-expanded={previewId === question.id} onClick={() => setPreviewId(previewId === question.id ? null : question.id)}><Eye className="size-4" /> Lihat</Button></div>{previewId === question.id && <QuestionPreview key={question.id} question={question} />}</li>)}</ul>}
           {filtered.length > PAGE_SIZE && <div className="flex items-center justify-between gap-2 text-xs"><span>Halaman {currentPage + 1} dari {pageCount}</span><div className="flex gap-2"><Button type="button" variant="outline" size="sm" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setPreviewId(null); }}><ChevronLeft className="size-4" /> Sebelumnya</Button><Button type="button" variant="outline" size="sm" disabled={currentPage + 1 >= pageCount} onClick={() => { setPage(currentPage + 1); setPreviewId(null); }}>Berikutnya <ChevronRight className="size-4" /></Button></div></div>}
-          <div className="space-y-2 border-t border-border pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold">Urutan soal terpilih ({selected.length})</p><Button type="button" variant="ghost" size="sm" disabled={!selected.length} onClick={() => { setSelected([]); setSelectionError(""); }}>Lepas semua</Button></div>
-            {selectedSubjects.length > 0 && <div className="flex flex-wrap items-center gap-1.5" aria-label="Mata pelajaran soal terpilih"><span className="text-xs font-semibold text-muted-foreground">Soal terpilih berasal dari:</span>{selectedSubjects.map((subject) => <SubjectChip key={subject.topicId} subject={subject} />)}</div>}
-            {!selected.length ? <p className="text-xs text-muted-foreground">Belum ada soal terpilih.</p> : <ol aria-label="Urutan soal terpilih" className="max-h-64 space-y-2 overflow-y-auto pr-1">{selected.map((id, index) => <li key={id} className="flex min-w-0 items-center gap-1 rounded-lg bg-muted/40 p-2 text-xs"><span className="min-w-0 flex-1 break-words">{index + 1}. {byId.has(id) ? <><span className="font-bold text-indigo-700 dark:text-indigo-300">{byId.get(id)!.topicName}</span>{(byId.get(id)!.topicTags ?? []).length > 0 && <span className="ml-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">({byId.get(id)!.topicTags!.join(", ")})</span>} · {excerpt(byId.get(id)!)}</> : "Soal tidak ditemukan; muat ulang daftar."}</span><Button type="button" variant="ghost" size="icon-sm" disabled={index === 0} aria-label={`Naikkan soal ${id}`} onClick={() => move(index, -1)}><ArrowUp className="size-4" /></Button><Button type="button" variant="ghost" size="icon-sm" disabled={index === selected.length - 1} aria-label={`Turunkan soal ${id}`} onClick={() => move(index, 1)}><ArrowDown className="size-4" /></Button><Button type="button" variant="ghost" size="icon-sm" aria-label={`Lepas soal ${id}`} onClick={() => toggle(id)}><X className="size-4" /></Button></li>)}</ol>}
+          <div className="space-y-3 border-t border-border pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold">Soal dalam tes ({selected.length})</p>
+                <p className="text-xs text-muted-foreground">Urutan per mapel mengikuti Pengaturan acak di atas.</p>
+              </div>
+              <Button type="button" variant="ghost" size="sm" disabled={!selected.length} onClick={() => { setSelected([]); setSelectionError(""); }}>Lepas semua</Button>
+            </div>
+            {!selectedGroups.length ? <p className="text-xs text-muted-foreground">Belum ada soal terpilih.</p> : selectedGroups.map((group) => (
+              <div key={group.tid} className="space-y-2 rounded-xl border border-border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {group.sample ? <SubjectChip subject={{ name: group.sample.topicName, tags: group.sample.topicTags ?? [], count: group.ids.length }} /> : <span className="text-xs font-semibold text-destructive">Soal tidak ditemukan; muat ulang daftar.</span>}
+                  <Button type="button" variant="ghost" size="sm" onClick={() => lepasMapel(group.tid)}>Lepas mapel ini</Button>
+                </div>
+                <ol aria-label={`Urutan soal ${group.sample?.topicName ?? "tidak ditemukan"}`} className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                  {group.ids.map((id, index) => (
+                    <li key={id} className="flex min-w-0 items-center gap-1 rounded-lg bg-muted/40 p-2 text-xs">
+                      <span className="min-w-0 flex-1 break-words">{index + 1}. {byId.has(id) ? excerpt(byId.get(id)!) : "Soal tidak ditemukan; muat ulang daftar."}</span>
+                      <Button type="button" variant="ghost" size="icon-sm" disabled={index === 0} aria-label={`Naikkan soal ${id}`} onClick={() => moveInGroup(id, -1)}><ArrowUp className="size-4" /></Button>
+                      <Button type="button" variant="ghost" size="icon-sm" disabled={index === group.ids.length - 1} aria-label={`Turunkan soal ${id}`} onClick={() => moveInGroup(id, 1)}><ArrowDown className="size-4" /></Button>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Lepas soal ${id}`} onClick={() => toggle(id)}><X className="size-4" /></Button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
           </div>
         </fieldset>
         {error && <ErrorNotice error={error} onReload={reload} />}

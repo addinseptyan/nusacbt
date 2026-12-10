@@ -75,7 +75,7 @@ test("admin menyusun, melihat, mengubah, dan menghapus rancangan dengan soal dan
     await form.getByLabel(`Pilih soal ${q3.id}`).check();
     await form.getByRole("button", { name: `Naikkan soal ${q3.id}` }).click();
     await form.getByRole("button", { name: `Naikkan soal ${q3.id}` }).click();
-    const order = form.getByRole("list", { name: "Urutan soal terpilih" }).getByRole("listitem");
+    const order = form.getByRole("list", { name: "Urutan soal Arab Tes " + tag }).getByRole("listitem");
     await expect(order.nth(0).getByRole("button", { name: `Lepas soal ${q3.id}` })).toBeVisible();
     await expect(order.nth(1).getByRole("button", { name: `Lepas soal ${q1.id}` })).toBeVisible();
     await expect(order.nth(2).getByRole("button", { name: `Lepas soal ${q2.id}` })).toBeVisible();

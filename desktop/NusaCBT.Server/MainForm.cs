@@ -26,11 +26,102 @@ internal sealed class MainForm : Form
         }
     }
 
+    private sealed class PulseBadge : Label
+    {
+        public bool Pulse { get; set; }
+        public float Phase { get; set; }
+
+        protected override void OnPaint(PaintEventArgs pe)
+        {
+            base.OnPaint(pe);
+            if (!Pulse) return;
+            var g = pe.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            const float cx = 13F;
+            var cy = Height / 2F;
+            var radius = 3.5F + Phase * 6F;
+            var alpha = (int)((1F - Phase) * 150F);
+            using var ring = new SolidBrush(Color.FromArgb(alpha, Color.White));
+            g.FillEllipse(ring, cx - radius, cy - radius, radius * 2F, radius * 2F);
+            using var dot = new SolidBrush(Color.White);
+            g.FillEllipse(dot, cx - 3.5F, cy - 3.5F, 7F, 7F);
+        }
+    }
+
+    private sealed record ActionStyle(Color Back, Color Fore, string Icon);
+
+    private static readonly Color ActionGreen = Color.FromArgb(22, 163, 74);
+    private static readonly Color ActionRed = Color.FromArgb(220, 38, 38);
+    private static readonly Color ActionBlue = Color.FromArgb(37, 99, 235);
+    private static readonly Color ActionIndigo = Color.FromArgb(79, 70, 229);
+    private static readonly Color ActionAmber = Color.FromArgb(245, 158, 11);
+    private static readonly Color ActionDark = Color.FromArgb(31, 41, 55);
+    private static readonly Color ActionDisabledBack = Color.FromArgb(226, 232, 240);
+    private static readonly Color ActionDisabledFore = Color.FromArgb(148, 163, 184);
+    private static readonly Color ActionBorder = Color.FromArgb(203, 213, 225);
+    private static readonly Dictionary<string, Image> IconCache = new();
+    private readonly System.Windows.Forms.Timer _pulseTimer = new() { Interval = 40 };
+
+    private int IconPx => Math.Max(16, (int)Math.Round(16 * DeviceDpi / 96.0));
+
+    private static Image? LoadIcon(string name, int px)
+    {
+        var key = $"{name}@{px}";
+        if (IconCache.TryGetValue(key, out var cached)) return cached;
+        using var stream = typeof(MainForm).Assembly.GetManifestResourceStream($"icon-{name}.png");
+        if (stream is null) return null;
+        using var source = Image.FromStream(stream);
+        var bmp = new Bitmap(px, px, PixelFormat.Format32bppArgb);
+        using (var g = Graphics.FromImage(bmp))
+        {
+            g.Clear(Color.Transparent);
+            g.InterpolationMode = InterpolationMode.HighQualityBicubic;
+            g.SmoothingMode = SmoothingMode.HighQuality;
+            g.DrawImage(source, 0, 0, px, px);
+        }
+        IconCache[key] = bmp;
+        return bmp;
+    }
+
+    private void StyleAction(Button button, ActionStyle style)
+    {
+        button.Tag = style;
+        button.UseVisualStyleBackColor = false;
+        button.FlatStyle = FlatStyle.Flat;
+        button.FlatAppearance.BorderColor = ActionBorder;
+        button.Cursor = Cursors.Hand;
+        button.ImageAlign = ContentAlignment.MiddleLeft;
+        button.TextImageRelation = TextImageRelation.ImageBeforeText;
+        button.Padding = new Padding(10, 5, 12, 5);
+        button.EnabledChanged += (_, _) => RefreshAction(button);
+        RefreshAction(button);
+    }
+
+    private void RefreshAction(Button button)
+    {
+        if (button.Tag is not ActionStyle style) return;
+        var enabled = button.Enabled;
+        var back = enabled ? style.Back : ActionDisabledBack;
+        var fore = enabled ? style.Fore : ActionDisabledFore;
+        var variant = enabled ? (style.Fore == Color.White ? "white" : "dark") : "muted";
+        button.BackColor = back;
+        button.ForeColor = fore;
+        button.FlatAppearance.BorderSize = back == Color.White ? 1 : 0;
+        button.Image = LoadIcon($"{style.Icon}-{variant}", IconPx);
+    }
+
+    private void SetActionIcon(Button button, string icon)
+    {
+        if (button.Tag is not ActionStyle style) return;
+        button.Tag = style with { Icon = icon };
+        RefreshAction(button);
+    }
+
     private readonly JobObject _job = new();
     private readonly NotifyIcon _trayIcon = new();
     private readonly ToolTip _toolTip = new();
     private readonly Label _versionBadge = new() { AutoSize = true, BackColor = Color.FromArgb(226, 232, 240), Padding = new Padding(8, 3, 8, 3), Margin = new Padding(8, 5, 4, 3) };
-    private readonly Label _stateBadge = new() { AutoSize = true, Padding = new Padding(10, 3, 10, 3), ForeColor = Color.White, Margin = new Padding(4, 5, 4, 3) };
+    private readonly PulseBadge _stateBadge = new() { AutoSize = true, Padding = new Padding(10, 3, 10, 3), ForeColor = Color.White, Margin = new Padding(4, 5, 4, 3) };
 
     private readonly Label _depRuntimeLbl = new() { AutoSize = true, MaximumSize = new Size(520, 0), Text = "Memeriksa runtime..." };
     private readonly Label _depPostgresLbl = new() { AutoSize = true, MaximumSize = new Size(520, 0), Text = "Memeriksa service PostgreSQL..." };
@@ -106,6 +197,11 @@ internal sealed class MainForm : Form
         MinimumSize = new Size(880, 560);
         Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
 
+        _pulseTimer.Tick += (_, _) =>
+        {
+            _stateBadge.Phase = (_stateBadge.Phase + 0.04F) % 1F;
+            _stateBadge.Invalidate();
+        };
         BuildUi();
         ConfigureTray();
         UpdateRunStateUi(ServerRunState.Stopped);
@@ -120,6 +216,8 @@ internal sealed class MainForm : Form
             _trayIcon.Dispose();
             _toolTip.Dispose();
             _qrPictureBox.Image?.Dispose();
+            _pulseTimer.Stop();
+            _pulseTimer.Dispose();
             _job.Dispose();
         };
     }
@@ -245,6 +343,11 @@ internal sealed class MainForm : Form
         _autoOpenCheck.Checked = _settings.AutoOpenBrowser;
         _autoOpenCheck.CheckedChanged += (_, _) => { _settings.AutoOpenBrowser = _autoOpenCheck.Checked; SaveSettings(); };
 
+        StyleAction(_startBtn, new ActionStyle(ActionGreen, Color.White, "play"));
+        StyleAction(_stopBtn, new ActionStyle(ActionRed, Color.White, "square"));
+        StyleAction(_openDashBtn, new ActionStyle(ActionBlue, Color.White, "external-link"));
+        StyleAction(_copyStudentUrlBtn, new ActionStyle(ActionIndigo, Color.White, "copy"));
+        StyleAction(_refreshBtn, new ActionStyle(Color.White, ActionDark, "refresh-cw"));
         ctrlPanel.Controls.Add(_startBtn);
         ctrlPanel.Controls.Add(_stopBtn);
         ctrlPanel.Controls.Add(_openDashBtn);
@@ -297,6 +400,8 @@ internal sealed class MainForm : Form
         var qrActions = new FlowLayoutPanel { AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, WrapContents = false, Margin = Padding.Empty };
         _zoomQrBtn.Click += (_, _) => ShowLargeQrDialog();
         _saveQrBtn.Click += (_, _) => SaveQrPng();
+        StyleAction(_zoomQrBtn, new ActionStyle(ActionBlue, Color.White, "eye"));
+        StyleAction(_saveQrBtn, new ActionStyle(ActionGreen, Color.White, "download"));
         qrActions.Controls.Add(_zoomQrBtn);
         qrActions.Controls.Add(_saveQrBtn);
         urlLeft.Controls.Add(qrActions, 0, 3);
@@ -855,6 +960,11 @@ internal sealed class MainForm : Form
                 _startBtn.Enabled = false;
                 break;
         }
+
+        _stateBadge.Pulse = state == ServerRunState.Running;
+        _stateBadge.Padding = _stateBadge.Pulse ? new Padding(26, 3, 10, 3) : new Padding(10, 3, 10, 3);
+        _stateBadge.Phase = 0F;
+        _pulseTimer.Enabled = _stateBadge.Pulse;
     }
 
     private void CopyStudentUrl()
@@ -937,26 +1047,33 @@ internal sealed class MainForm : Form
         };
         var btnBar = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.RightToLeft,
+            Anchor = AnchorStyles.None,
+            FlowDirection = FlowDirection.LeftToRight,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
             WrapContents = true,
             Margin = new Padding(0, 6, 0, 0),
         };
-        var closeBtn = new Button { Text = "Tutup", AutoSize = true, DialogResult = DialogResult.OK, Padding = new Padding(12, 5, 12, 5) };
-        var fullscreenBtn = new Button { Text = "Layar Penuh", AutoSize = true, Padding = new Padding(10, 5, 10, 5) };
-        var saveBtn = new Button { Text = "Simpan PNG...", AutoSize = true, Padding = new Padding(10, 5, 10, 5) };
-        var copyBtn = new Button { Text = "Salin Link", AutoSize = true, Padding = new Padding(10, 5, 10, 5) };
-        var toggleLinkBtn = new Button { Text = "Sembunyikan Link", AutoSize = true, Padding = new Padding(10, 5, 10, 5) };
+        var closeBtn = new Button { Text = "Tutup", AutoSize = true, DialogResult = DialogResult.OK };
+        var fullscreenBtn = new Button { Text = "Layar Penuh", AutoSize = true };
+        var saveBtn = new Button { Text = "Simpan PNG...", AutoSize = true };
+        var copyBtn = new Button { Text = "Salin Link", AutoSize = true };
+        var toggleLinkBtn = new CheckBox { Appearance = Appearance.Button, AutoSize = true, TextAlign = ContentAlignment.MiddleCenter, Padding = new Padding(10, 5, 12, 5), Cursor = Cursors.Hand, FlatStyle = FlatStyle.Flat, ImageAlign = ContentAlignment.MiddleLeft, TextImageRelation = TextImageRelation.ImageBeforeText, BackColor = Color.White, ForeColor = ActionDark };
+        toggleLinkBtn.FlatAppearance.BorderColor = ActionBorder;
+        toggleLinkBtn.FlatAppearance.BorderSize = 1;
+        toggleLinkBtn.FlatAppearance.CheckedBackColor = ActionAmber;
+        StyleAction(closeBtn, new ActionStyle(Color.White, ActionDark, "x"));
+        StyleAction(fullscreenBtn, new ActionStyle(ActionBlue, Color.White, "maximize"));
+        StyleAction(saveBtn, new ActionStyle(ActionGreen, Color.White, "download"));
+        StyleAction(copyBtn, new ActionStyle(ActionIndigo, Color.White, "copy"));
 
         var lastRenderedSize = 480;
         void RefreshQrBitmap()
         {
             var side = Math.Min(qrBox.ClientSize.Width, qrBox.ClientSize.Height);
             if (side <= 0) return;
-            var target = Math.Clamp(side - 8, 340, 2048);
-            if (Math.Abs(target - lastRenderedSize) < 24) return;
+            var target = Math.Clamp(side - 8, 160, 2048);
+            if (Math.Abs(target - lastRenderedSize) < 8) return;
             lastRenderedSize = target;
             var next = QrCodeGenerator.RenderBitmap(_currentStudentUrl, target);
             var prev = qrBox.Image;
@@ -982,6 +1099,7 @@ internal sealed class MainForm : Form
                 dlg.FormBorderStyle = FormBorderStyle.None;
                 dlg.WindowState = FormWindowState.Maximized;
                 fullscreenBtn.Text = "Keluar Layar Penuh";
+                SetActionIcon(fullscreenBtn, "minimize");
             }
             else
             {
@@ -996,19 +1114,24 @@ internal sealed class MainForm : Form
                     dlg.WindowState = FormWindowState.Maximized;
                 }
                 fullscreenBtn.Text = "Layar Penuh";
+                SetActionIcon(fullscreenBtn, "maximize");
             }
         }
 
-        toggleLinkBtn.Click += (_, _) =>
+        void UpdateLinkToggle()
         {
-            urlText.Visible = !urlText.Visible;
-            toggleLinkBtn.Text = urlText.Visible ? "Sembunyikan Link" : "Tampilkan Link";
-        };
+            var shown = toggleLinkBtn.Checked;
+            urlText.Visible = shown;
+            toggleLinkBtn.Text = shown ? "Sembunyikan Link" : "Tampilkan Link";
+            toggleLinkBtn.Image = LoadIcon(shown ? "eye-off-dark" : "link-dark", IconPx);
+        }
+        toggleLinkBtn.CheckedChanged += (_, _) => UpdateLinkToggle();
+        UpdateLinkToggle();
         copyBtn.Click += (_, _) => CopyStudentUrl();
         saveBtn.Click += (_, _) => SaveQrPng();
         fullscreenBtn.Click += (_, _) => SetFullscreen(!isFullscreen);
         qrBox.DoubleClick += (_, _) => SetFullscreen(!isFullscreen);
-        qrBox.Resize += (_, _) => RefreshQrBitmap();
+        qrBox.SizeChanged += (_, _) => RefreshQrBitmap();
         dlg.Shown += (_, _) => RefreshQrBitmap();
         dlg.KeyDown += (_, e) =>
         {
@@ -1038,11 +1161,11 @@ internal sealed class MainForm : Form
             qrBox.Image = null;
         };
 
-        btnBar.Controls.Add(closeBtn);
+        btnBar.Controls.Add(copyBtn);
         btnBar.Controls.Add(fullscreenBtn);
         btnBar.Controls.Add(saveBtn);
-        btnBar.Controls.Add(copyBtn);
         btnBar.Controls.Add(toggleLinkBtn);
+        btnBar.Controls.Add(closeBtn);
 
         layout.Controls.Add(heading, 0, 0);
         layout.Controls.Add(qrBox, 0, 1);
