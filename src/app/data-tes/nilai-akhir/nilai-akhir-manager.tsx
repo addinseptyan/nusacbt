@@ -25,7 +25,7 @@ const STATUS_CLASS: Record<FinalGradeTestStatus, string> = {
   sudah: "bg-primary text-primary-foreground",
 };
 const METHOD_LABEL = { highest: "Tertinggi", average: "Rata-rata" } as const;
-const monitorUrl = (id: string) => `/data-tes/monitoring?tes=${id}`;
+const detailUrl = (id: string) => `/data-tes/nilai-akhir/${id}`;
 const needsReview = (t: OverviewTest) => t.status === "tinjau" || t.status === "belum";
 
 export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
@@ -99,7 +99,7 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
               {review.map((t) => (
                 <li key={t.id} className="flex flex-wrap items-center gap-x-2 text-xs">
                   <strong>{t.name}</strong> · {t.detail}{t.multiNames.length > 0 && `: ${t.multiNames.join(", ")}`}
-                  <Link href={monitorUrl(t.id)} className="font-semibold underline underline-offset-2">Tinjau di Monitoring</Link>
+                  <Link href={detailUrl(t.id)} className="font-semibold underline underline-offset-2">Tinjau di detail tes</Link>
                 </li>
               ))}
             </ul>
@@ -111,7 +111,7 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
         <Alert role="status">
           <CircleAlert className="size-4" />
           <AlertTitle>Penetapan terakhir melewati {lastSkipped.length} tes</AlertTitle>
-          <AlertDescription className="text-xs">{lastSkipped.map((t) => t.name).join(", ")}. Tinjau tes ini satu per satu di Monitoring.</AlertDescription>
+          <AlertDescription className="text-xs">{lastSkipped.map((t) => t.name).join(", ")}. Tinjau tes ini satu per satu di detailnya.</AlertDescription>
         </Alert>
       )}
 
@@ -165,7 +165,7 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
                   <th scope="col" className="p-3 text-left">Peserta</th>
                   <th scope="col" className="whitespace-nowrap p-3 text-left">Status nilai akhir</th>
                   <th scope="col" className="p-3 text-left">Keterangan</th>
-                  <th scope="col" className="p-3 text-left">Tinjau</th>
+                  <th scope="col" className="p-3 text-left">Tindakan</th>
                 </tr>
               </thead>
               <tbody>
@@ -181,7 +181,7 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
                     <td className="p-3"><span className={`inline-flex whitespace-nowrap rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_CLASS[t.status]} ${t.status === "sudah" ? "border-transparent" : ""}`}>{t.label}</span></td>
                     <td className="p-3 text-xs text-muted-foreground">{t.detail}</td>
                     <td className="p-3">
-                      {needsReview(t) ? <Link href={monitorUrl(t.id)} className="text-xs font-semibold text-primary underline underline-offset-2">Buka Monitoring</Link> : <span className="text-xs text-muted-foreground">—</span>}
+                      <Link href={detailUrl(t.id)} aria-label={`Kelola nilai ${t.name}`} className="inline-flex h-8 items-center whitespace-nowrap rounded-lg border border-input bg-background px-3 text-xs font-semibold hover:bg-muted">Kelola nilai</Link>
                     </td>
                   </tr>
                 ))}

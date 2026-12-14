@@ -77,6 +77,7 @@ test('monitoring menampilkan belum mulai, seluruh pengulangan, filter zona dan e
     expect(all.some((x)=>x.includes('Pengerjaan ke-2'))).toBe(true);
     expect(all[0]).toContain('80,00');expect(all[1]).toContain('70,00');expect(all[2]).toContain('60,00');
     expect(await page.getByTestId('monitor-table-container').evaluate((el)=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await page.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     await expect(page.getByTestId('final-grade-row').filter({hasText:f.login.studentAName})).toContainText('70,00');
     const before=await page.request.get(`/data-tes/monitoring/unduh?tes=${f.login.activeTest}&urut=score_desc`);
     expect(before.status()).toBe(200);expect(before.headers()['cache-control']).toContain('no-store');

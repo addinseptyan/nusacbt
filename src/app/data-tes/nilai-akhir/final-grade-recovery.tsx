@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleAlert, Info } from "lucide-react";
 
-import { resolveFinalGradeOperation, type FinalGradeAction } from "@/app/data-tes/monitoring/final-grade-actions";
+import { resolveFinalGradeOperation, type FinalGradeAction } from "@/app/data-tes/nilai-akhir/final-grade-actions";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";

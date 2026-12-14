@@ -5,7 +5,6 @@ import { adminHasAnyPermission, adminHasPermission } from "@/lib/admin-permissio
 import { loadDefaultTimeZoneWithClient } from "@/lib/app-settings-service";
 import { monitoringDayBounds, type MonitoringFilters, type MonitoringKind, type MonitoringStatus } from "@/lib/monitoring-filter.mjs";
 import { getPostgresPool } from "@/lib/postgres";
-import { loadFinalGradeData, type FinalGradeData } from "./final-grade-data";
 
 export const MONITOR_PAGE_SIZE = 30;
 export const MONITOR_MAX_EXPORT = 5000;
@@ -21,7 +20,7 @@ export type MonitoringRow = {
   grantedAt: string | null; grantedBy: string | null; actionAt: string | null; revokedBy: string | null; finalized: boolean; finalRevision: string;
 };
 export type MonitoringOption = { id: string; name: string; tags: string[]; period: string; year: string | null; yearId: string | null; isActivePeriod: boolean };
-export type MonitoringData = { rows: MonitoringRow[]; total: number; page: number; pages: number; final: FinalGradeData | null;
+export type MonitoringData = { rows: MonitoringRow[]; total: number; page: number; pages: number;
   effectiveFilters: MonitoringFilters; defaultApplied: boolean;
   options: { years: Array<{ id: string; name: string }>; tests: MonitoringOption[]; classes: string[] } | null };
 const zones = { WIB: "Asia/Jakarta", WITA: "Asia/Makassar", WIT: "Asia/Jayapura" } as const;
@@ -111,7 +110,7 @@ function withDefaultZone(f: MonitoringFilters, zone: MonitoringFilters["zone"]):
   const toUtcExclusive = f.to ? (monitoringDayBounds(f.to, zone)?.toUtcExclusive ?? f.toUtcExclusive) : null;
   return { ...f, zone, fromUtc, toUtcExclusive };
 }
-async function read(client: PoolClient, f: MonitoringFilters, requestedPage: number, finalPage: number, exporting: boolean, applySmartDefaults: boolean, zoneExplicit: boolean): Promise<MonitoringData> {
+async function read(client: PoolClient, f: MonitoringFilters, requestedPage: number, exporting: boolean, applySmartDefaults: boolean, zoneExplicit: boolean): Promise<MonitoringData> {
   const defaultTimeZone = await loadDefaultTimeZoneWithClient(client);
   const baseFilters = zoneExplicit ? f : withDefaultZone(f, defaultTimeZone);
   const list = exporting ? null : await options(client);
@@ -126,10 +125,9 @@ async function read(client: PoolClient, f: MonitoringFilters, requestedPage: num
   const pages = Math.max(1, Math.ceil(total / MONITOR_PAGE_SIZE)); const page = exporting ? 1 : Math.min(Math.max(requestedPage,1),pages);
   const rows = (await client.query<MonitoringRow>(`${base} SELECT * FROM filtered ORDER BY ${orderSql[effective.order]},"runId","studentId",id NULLS LAST LIMIT $10::int OFFSET $11::int`,
     [...params, exporting ? MONITOR_MAX_EXPORT : MONITOR_PAGE_SIZE, exporting ? 0 : (page-1)*MONITOR_PAGE_SIZE])).rows;
-  const final = !exporting && effective.testId && list?.tests.some((t) => t.id === effective.testId) ? await loadFinalGradeData(client, effective.testId, finalPage) : null;
-  return { rows,total,page,pages,final,effectiveFilters:effective,defaultApplied,options:list };
+  return { rows,total,page,pages,effectiveFilters:effective,defaultApplied,options:list };
 }
-export async function withMonitoringSnapshot<T>(f: MonitoringFilters, page: number, finalPage: number, exporting: boolean, render: (data: MonitoringData) => T, optionsArg?: { applySmartDefaults?: boolean; zoneExplicit?: boolean }): Promise<T> {
+export async function withMonitoringSnapshot<T>(f: MonitoringFilters, page: number, exporting: boolean, render: (data: MonitoringData) => T, optionsArg?: { applySmartDefaults?: boolean; zoneExplicit?: boolean }): Promise<T> {
   const client = await getPostgresPool().connect();
   try {
     await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ");
@@ -138,7 +136,7 @@ export async function withMonitoringSnapshot<T>(f: MonitoringFilters, page: numb
       ? adminHasPermission(admin, "monitoring.view")
       : adminHasAnyPermission(admin, ["monitoring.view", "grading_overrides.manage"]);
     if (!canRead) throw new MonitoringPermissionDenied();
-    const data = await read(client,f,page,finalPage,exporting, Boolean(optionsArg?.applySmartDefaults), Boolean(optionsArg?.zoneExplicit)); const result = render(data);
+    const data = await read(client,f,page,exporting, Boolean(optionsArg?.applySmartDefaults), Boolean(optionsArg?.zoneExplicit)); const result = render(data);
     const active = await lockActiveAdminSession(client); if (!active || active.id !== admin.id) throw new MonitoringSessionExpired();
     const stillAllowed = exporting
       ? adminHasPermission(active, "monitoring.view")

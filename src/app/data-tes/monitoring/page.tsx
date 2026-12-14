@@ -3,8 +3,6 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { RetakeControl } from "@/app/data-tes/monitoring/retake-control";
 import { RetakeRecovery } from "@/app/data-tes/monitoring/retake-recovery";
-import { FinalGradeRecovery } from "@/app/data-tes/monitoring/final-grade-recovery";
-import { FinalGradePanel } from "@/app/data-tes/monitoring/final-grade-panel";
 import { AccessDenied } from "@/components/access-denied";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -23,7 +21,7 @@ export const metadata = { title: "Hasil / Monitoring Tes", robots: { index: fals
 export const dynamic = "force-dynamic";
 type Search = Record<string, string | string[] | undefined>;
 function paramsOf(input: Search) { const result = new URLSearchParams(); for (const [key,value] of Object.entries(input)) if (Array.isArray(value)) value.forEach((v) => result.append(key,v)); else if (value !== undefined) result.append(key,value); return result; }
-function pageUrl(f: MonitoringFilters, page = 1, finalPage = 1) { const p = monitoringSearchParams(f,page,finalPage).toString(); return `/data-tes/monitoring${p ? `?${p}` : ""}`; }
+function pageUrl(f: MonitoringFilters, page = 1) { const p = monitoringSearchParams(f,page).toString(); return `/data-tes/monitoring${p ? `?${p}` : ""}`; }
 const field = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm";
 
 export default async function MonitoringPage({ searchParams }: { searchParams: Promise<Search> }) {
@@ -42,7 +40,6 @@ export default async function MonitoringPage({ searchParams }: { searchParams: P
     data = await withMonitoringSnapshot(
       parsed.filters,
       parsed.page,
-      parsed.finalPage,
       false,
       (result) => result,
       { applySmartDefaults, zoneExplicit: searchList.has("zona") },
@@ -64,8 +61,8 @@ export default async function MonitoringPage({ searchParams }: { searchParams: P
   const hasDates = Boolean(f.from || f.to);
   const formKey = JSON.stringify([f.yearId, f.testId, f.className, f.kind, f.status, f.from, f.to, f.zone, f.order, f.showAll]);
   return <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9">
-    <div className="mb-6 flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"><Activity className="size-5" /></span><div><p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data tes</p><h1 className="mt-1 text-[26px] font-bold tracking-tight sm:text-[30px]">Hasil / Monitoring Tes</h1><p className="mt-2 text-[13px] text-muted-foreground">Pantau peserta terdaftar, pengerjaan, dan nilai.</p></div></div><div className="flex flex-wrap gap-2"><Button asChild variant="outline" className="rounded-xl"><Link href="/data-tes/monitoring/pengerjaan" prefetch={false}><ListChecks className="size-4" /> Detail pengerjaan tes</Link></Button><Button asChild variant="outline" className="rounded-xl"><Link href={pageUrl(f,data.page,parsed.finalPage)} prefetch={false}><RefreshCw className="size-4" /> Muat ulang</Link></Button></div></div>
-    {canOverrideGrades && <><RetakeRecovery /><FinalGradeRecovery /></>}
+    <div className="mb-6 flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"><Activity className="size-5" /></span><div><p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data tes</p><h1 className="mt-1 text-[26px] font-bold tracking-tight sm:text-[30px]">Hasil / Monitoring Tes</h1><p className="mt-2 text-[13px] text-muted-foreground">Pantau peserta terdaftar, pengerjaan, dan nilai.</p></div></div><div className="flex flex-wrap gap-2"><Button asChild variant="outline" className="rounded-xl"><Link href="/data-tes/monitoring/pengerjaan" prefetch={false}><ListChecks className="size-4" /> Detail pengerjaan tes</Link></Button><Button asChild variant="outline" className="rounded-xl"><Link href={pageUrl(f,data.page)} prefetch={false}><RefreshCw className="size-4" /> Muat ulang</Link></Button></div></div>
+    {canOverrideGrades && <RetakeRecovery />}
     <Card className="mb-5 gap-0 rounded-[20px] p-5">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
@@ -104,9 +101,8 @@ export default async function MonitoringPage({ searchParams }: { searchParams: P
           {r.id && <details open className="mt-2 text-[10px] leading-4"><summary className="cursor-pointer font-semibold text-primary">Izin mengulang</summary><p className="mt-1 text-muted-foreground">{r.permissionStatus ? `Izin ${r.permissionStatus === "pending" ? "tersedia" : r.permissionStatus === "consumed" ? "digunakan" : r.permissionStatus === "revoked" ? "dicabut" : "kedaluwarsa"}` : "Belum ada izin"}{r.grantedAt && ` · ${r.grantedAt} ${r.zone}`}{r.grantedBy && ` · ${r.grantedBy}`}{r.actionAt && ` · ${r.permissionStatus === "revoked" ? `Dicabut ${r.revokedBy ?? "admin dihapus"}` : "Digunakan"} ${r.actionAt} ${r.zone}`}</p>
             {canOverrideGrades && !r.finalized && r.latest && r.completed && r.withinWindow && (r.permissionStatus === null || r.permissionStatus === "revoked" || r.permissionStatus === "pending") && <div className="mt-2"><RetakeControl attemptId={r.id} expectedPermissionId={r.permissionId} expectedFinalRevision={r.finalRevision} mode={r.permissionStatus === "pending" ? "revoke" : "grant"} student={r.student} number={r.number ?? "—"} className={r.className} period={r.period} testName={r.testName} label={r.label} attemptNumber={r.attemptNumber ?? 1} deadline={r.deadline ?? "—"} zone={r.zone} /></div>}</details>}</td></tr>;
       })}</tbody></table></div>}
-      {data.pages > 1 && <nav aria-label="Halaman hasil" className="flex flex-wrap items-center justify-between gap-2 border-t p-5 text-xs"><span>Halaman {data.page} dari {data.pages}</span><div className="flex gap-2">{data.page > 1 && <Button asChild size="sm" variant="outline"><Link href={pageUrl(f,data.page-1,parsed.finalPage)}><ChevronLeft className="size-4" /> Sebelumnya</Link></Button>}{data.page < data.pages && <Button asChild size="sm" variant="outline"><Link href={pageUrl(f,data.page+1,parsed.finalPage)}>Berikutnya <ChevronRight className="size-4" /></Link></Button>}</div></nav>}
+      {data.pages > 1 && <nav aria-label="Halaman hasil" className="flex flex-wrap items-center justify-between gap-2 border-t p-5 text-xs"><span>Halaman {data.page} dari {data.pages}</span><div className="flex gap-2">{data.page > 1 && <Button asChild size="sm" variant="outline"><Link href={pageUrl(f,data.page-1)}><ChevronLeft className="size-4" /> Sebelumnya</Link></Button>}{data.page < data.pages && <Button asChild size="sm" variant="outline"><Link href={pageUrl(f,data.page+1)}>Berikutnya <ChevronRight className="size-4" /></Link></Button>}</div></nav>}
     </Card>
-    <Alert className="mb-5"><Info className="size-4" /><AlertTitle>Nilai pengerjaan dan nilai akhir</AlertTitle><AlertDescription>Nilai pada tabel adalah nilai tiap pengerjaan. Pilih satu tes untuk mengatur nilai akhir dan izin ulang. Panel nilai akhir tetap memakai seluruh pengerjaan selesai semua kategori, tidak dibatasi filter monitoring.{canManageControls && <> <Link href="/data-tes/pengaturan-pengerjaan" className="font-semibold underline">Buka Pengaturan Pengerjaan</Link>.</>}</AlertDescription></Alert>
-    {selectedTest && data.final && <FinalGradePanel test={selectedTest} data={data.final} attemptPage={data.page} filterQuery={monitoringSearchParams({ ...f, showAll: false }).toString()} canOverrideGrades={canOverrideGrades} />}
+    <Alert className="mb-5"><Info className="size-4" /><AlertTitle>Nilai pengerjaan dan nilai akhir</AlertTitle><AlertDescription>Nilai pada tabel adalah nilai tiap pengerjaan. Penetapan nilai akhir dan metode penilaian dilakukan di menu <Link href="/data-tes/nilai-akhir" className="font-semibold underline">Nilai Akhir</Link>. Izin ulang tetap diatur di halaman ini.{canManageControls && <> <Link href="/data-tes/pengaturan-pengerjaan" className="font-semibold underline">Buka Pengaturan Pengerjaan</Link>.</>}</AlertDescription></Alert>
   </div>;
 }

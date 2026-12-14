@@ -251,10 +251,13 @@ test("RBAC penuh: manajemen peran & pengguna, pembatasan modul & unduhan, anti-e
       const monitorExportRes = await opPage.request.get("/data-tes/monitoring/unduh", { failOnStatusCode: false });
       expect(monitorExportRes.status()).toBe(200);
 
-      // Monitoring tanpa grading_overrides.manage menyembunyikan tombol ubah metode nilai akhir
+      // Nilai akhir pindah ke menu Nilai Akhir (grading_overrides.manage). Monitoring tanpa izin itu tidak memuat nilai akhir,
+      // dan halaman detail nilai akhir tetap dibatasi.
       await opPage.goto(`/data-tes/monitoring?tes=${testId}`);
-      await expect(opPage.getByRole("heading", { name: new RegExp(`Nilai akhir · Tes RBAC ${tag}`) })).toBeVisible();
+      await expect(opPage.getByRole("heading", { name: /Nilai akhir ·/ })).toHaveCount(0);
       await expect(opPage.getByRole("button", { name: /Ubah metode/ })).toHaveCount(0);
+      await opPage.goto(`/data-tes/nilai-akhir/${testId}`);
+      await expect(opPage.getByText("Akses halaman dibatasi")).toBeVisible();
 
       // 5. Superadmin mencabut monitoring.view -> langsung berlaku pada permintaan opPage berikutnya!
       await page.goto("/pengaturan/hak-akses");
