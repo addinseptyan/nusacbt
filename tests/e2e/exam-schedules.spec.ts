@@ -241,6 +241,10 @@ test("dua rilis bersamaan untuk siswa yang sama di periode berbeda tidak dapat b
     await Promise.all([d1.getByRole("button",{name:"Ya, rilis jadwal"}).click(),d2.getByRole("button",{name:"Ya, rilis jadwal"}).click()]);
     await expect.poll(async()=>(await client.query<{n:number}>("SELECT count(*)::int AS n FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) AND published_at IS NOT NULL",[ids])).rows[0].n).toBe(2);
     // Bentrok tidak memblokir rilis: keduanya terbit, dan peringatan muncul di salah satu halaman.
-    await expect(page.getByText("Peringatan bentrok").or(second.getByText("Peringatan bentrok")).first()).toBeVisible();
+    // Locator .or() tidak boleh menggabungkan dua halaman, jadi keduanya dicek terpisah.
+    await expect(async()=>{
+      const visible=await Promise.all([page,second].map((p)=>p.getByText("Peringatan bentrok").first().isVisible()));
+      expect(visible.some(Boolean)).toBe(true);
+    }).toPass({timeout:20_000});
   } finally { await other.close(); await cleanupLoginFixture(client,f); await client.end(); }
 });
