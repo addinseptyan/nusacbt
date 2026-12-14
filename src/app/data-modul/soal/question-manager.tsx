@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } f
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, BookOpenCheck, ChevronLeft, ChevronRight, Eye, ImageIcon, Info, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { BookOpenCheck, ChevronLeft, ChevronRight, Eye, ImageIcon, Info, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 
 import { deleteQuestion, deleteQuestions, deleteTopicQuestions, loadQuestionRefsForFilter, saveQuestion } from "@/app/data-modul/soal/actions";
@@ -493,18 +493,13 @@ export function QuestionManager({
 
   return (
     <>
-      <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" size="sm" className="rounded-xl">
-          <Link href="/data-modul/topik" prefetch={false}>
-            <ArrowLeft className="size-4" /> Kembali ke Mata Pelajaran
-          </Link>
-        </Button>
-        {selectedTopic && (
+      {selectedTopic && (
+        <div className="mb-4 flex flex-wrap items-center gap-2">
           <Badge variant="secondary" className="rounded-full px-3 py-1 text-xs">
             Mata pelajaran: {formatTopicLabel(selectedTopic)} ({scopedTotal} soal)
           </Badge>
-        )}
-      </div>
+        </div>
+      )}
 
       <Alert className="mb-6 max-w-4xl rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
         <Info className="size-4 text-[#727fc8] dark:text-indigo-300" /><AlertTitle className="text-[12px] font-bold">Bank soal</AlertTitle><AlertDescription className="mt-0.5 text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">Satu mata pelajaran, lima pilihan A–E, dan satu jawaban benar. Gunakan <Link href="/data-modul/import-soal" className="font-semibold underline">Import Soal Word</Link> atau <Link href="/data-modul/export-soal" className="font-semibold underline">Export Soal Word</Link> untuk pengelolaan massal.</AlertDescription>

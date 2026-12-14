@@ -1,9 +1,8 @@
 "use client";
 
-import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronDown, ChevronRight, CircleAlert, Info, Plus, Shuffle, UsersRound } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleAlert, Info, Plus, Shuffle, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { saveSessionPlan } from "@/app/data-tes/daftar/sesi/actions";
@@ -212,12 +211,6 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
 
   return (
     <div className="max-w-6xl space-y-5">
-      <Button asChild variant="ghost" size="sm">
-        <Link href="/data-tes/daftar">
-          <ArrowLeft className="size-4" /> Kembali ke Daftar Tes
-        </Link>
-      </Button>
-
       <Alert className="rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
         <Info className="size-4" />
         <AlertTitle>Pembagian tetap per periode</AlertTitle>

@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { AlertTriangle, ArrowLeft, CalendarRange, Check, ChevronDown, ChevronRight, CircleAlert, Eye, Info, Pencil, Plus, Send, Trash2, Undo2, X } from "lucide-react";
+import { AlertTriangle, CalendarRange, Check, ChevronDown, ChevronRight, CircleAlert, Eye, Info, Pencil, Plus, Send, Trash2, Undo2, X } from "lucide-react";
 import { toast } from "sonner";
 
 import { saveExamRun, changeExamRun } from "@/app/data-tes/daftar/[id]/actions";
@@ -14,7 +14,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { PendingLink } from "@/components/pending-link";
+
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
@@ -264,7 +264,7 @@ export function ExamRunManager({
     return grouped;
   }, [runs]);
 
-  return <div className="space-y-5"><div className="flex flex-wrap gap-2"><Button asChild variant="ghost" size="sm"><PendingLink href="/data-tes/daftar"><ArrowLeft className="size-4" /> Daftar Tes</PendingLink></Button><Button asChild variant="outline" size="sm"><Link href={`/data-tes/daftar/sesi?periode=${test.periodId}`}><CalendarRange className="size-4" /> Atur kelompok sesi periode</Link></Button></div>
+  return <div className="space-y-5"><div className="flex flex-wrap gap-2"><Button asChild variant="outline" size="sm"><Link href={`/data-tes/daftar/sesi?periode=${test.periodId}`}><CalendarRange className="size-4" /> Atur kelompok sesi periode</Link></Button></div>
     <Alert className="rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200"><Info className="size-4" /><AlertTitle>Sesi tetap, jadwal per tes</AlertTitle><AlertDescription className="text-xs leading-5">Siswa memakai kelompok sesi reguler yang sama sepanjang periode. Atur waktu tiap sesi untuk tes ini, lalu rilis satu per satu. Susulan dan remidi dapat memilih peserta berbeda. Setelah peserta mulai, pelaksanaan tidak dapat ditarik untuk melindungi riwayat pengerjaan.</AlertDescription></Alert>
     <Card className="gap-0 rounded-2xl p-5 sm:p-6">
       <div className="flex flex-wrap items-start justify-between gap-3">

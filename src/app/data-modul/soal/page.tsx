@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import { BookOpenCheck, CircleAlert } from "lucide-react";
 
 import { QuestionManager } from "@/app/data-modul/soal/question-manager";
@@ -73,6 +74,7 @@ export default async function QuestionsPage({
 
   return (
     <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9">
+      <BackLink href="/data-modul/topik" className="mb-4">Kembali ke Mata Pelajaran</BackLink>
       <div className="mb-6 flex items-start gap-3">
         <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl bg-violet-50 text-violet-700 dark:bg-violet-950/60 dark:text-violet-300"><BookOpenCheck className="size-5" /></span>
         <div className="min-w-0">

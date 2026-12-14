@@ -328,3 +328,7 @@
     transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
   }
 }
+
+/* Tombol kembali (BackLink): teks primary yang lebih gelap di mode terang agar kontras >= 4.5:1. */
+.back-link { color: color-mix(in oklab, var(--primary) 80%, black); }
+.dark .back-link { color: var(--primary); }

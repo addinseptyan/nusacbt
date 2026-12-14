@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronDown, Code2, Settings2 } from "lucide-react";
+import { ChevronDown, Code2 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -25,7 +25,7 @@ import {
   SidebarMenuSubItem,
   useSidebar,
 } from "@/components/ui/sidebar";
-import { adminHasAnyPermission, adminHasPermission } from "@/lib/admin-permissions.mjs";
+import { adminHasAnyPermission } from "@/lib/admin-permissions.mjs";
 import { getAppVersionInfo } from "@/lib/app-version.mjs";
 import { navigation, navigationPageContains } from "@/lib/navigation";
 
@@ -55,25 +55,9 @@ export function AppSidebar() {
     visibleSections.find((section) => Boolean(section.pages?.some((page) => containsPage(page.href))))?.title ?? null;
   const currentOpenSection = openState && openState.forPath === pathname ? openState.section : activeSectionTitle;
 
-  const canManageAppSettings = adminHasPermission(currentUser, "app_settings.manage");
-
   function closeMobile() {
     if (isMobile) setOpenMobile(false);
   }
-
-  const footerCardContent = (
-    <>
-      <div className="flex items-center gap-2 text-[12px] font-semibold text-accent-foreground">
-        <span className="flex size-7 items-center justify-center rounded-lg bg-card text-primary shadow-xs">
-          <Settings2 className="size-3.5" />
-        </span>
-        <span className="truncate">{branding.schoolName || "Identitas sekolah"}</span>
-      </div>
-      <p className="mt-2 truncate text-[11px] leading-[1.5] text-muted-foreground">
-        {branding.appDescription || "Atur nama sekolah, logo, kop & warna."}
-      </p>
-    </>
-  );
 
   return (
     <Sidebar collapsible="offcanvas" className="border-r border-sidebar-border">
@@ -160,15 +144,6 @@ export function AppSidebar() {
       </SidebarContent>
 
       <SidebarFooter className="px-4 pb-5 pt-4">
-        {canManageAppSettings ? (
-          <Link href="/pengaturan/aplikasi" prefetch={false} onClick={closeMobile} className="block rounded-2xl border border-border bg-accent/55 p-3.5 transition-colors hover:bg-accent">
-            {footerCardContent}
-          </Link>
-        ) : (
-          <div className="block rounded-2xl border border-border bg-accent/55 p-3.5">
-            {footerCardContent}
-          </div>
-        )}
         <div className="flex items-center gap-1.5 px-1 pt-2 text-[10px] font-medium text-muted-foreground/75"><Code2 className="size-3" /> {branding.appName} · {versionInfo.tag}</div>
       </SidebarFooter>
     </Sidebar>

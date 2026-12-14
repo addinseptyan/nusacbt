@@ -1,10 +1,11 @@
+import { BackLink } from "@/components/back-link";
 import Link from "next/link";
-import { ArrowLeft } from "lucide-react";
+
 
 import { AccessDenied } from "@/components/access-denied";
 import { ParticipantResetLoginButton } from "@/components/participant-reset-login-button";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+
 import { Card } from "@/components/ui/card";
 import { requireAdminAccess } from "@/lib/admin-auth";
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
@@ -40,9 +41,7 @@ export default async function WorkStatusPage({ searchParams }: { searchParams: P
 
   return (
     <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9">
-      <Button asChild variant="ghost" className="mb-4 h-9 rounded-lg text-[12px] font-semibold text-primary">
-        <Link href="/data-tes/monitoring" prefetch={false}><ArrowLeft className="size-4" /> Kembali ke Monitoring</Link>
-      </Button>
+      <BackLink href="/data-tes/monitoring" className="mb-4">Kembali ke Monitoring</BackLink>
       <p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data tes · Monitoring</p>
       <h1 className="mt-1 text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">Detail Pengerjaan Tes</h1>
       <p className="mt-2 text-[13px] text-muted-foreground">

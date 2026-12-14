@@ -1,5 +1,4 @@
 import { BarChart3, CircleAlert, Info } from "lucide-react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 
 import { AccessDenied } from "@/components/access-denied";
@@ -62,7 +61,6 @@ export default async function FollowUpPage({ searchParams }: { searchParams: Pro
             </p>
           </div>
         </div>
-        <Button asChild variant="outline" className="rounded-xl"><Link href="/laporan/rekap" prefetch={false}>Rekap Hasil Tes</Link></Button>
       </div>
 
       <Alert className="mb-5"><Info className="size-4" /><AlertTitle>Cara membaca rekap</AlertTitle>
