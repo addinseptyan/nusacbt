@@ -2,10 +2,11 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, ChevronLeft, ChevronRight, ExternalLink, Hourglass, RotateCcw, Search, X } from "lucide-react";
 
 import { ExcelExportDialog } from "@/components/excel-export-dialog";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
   FILTER_LABEL,
@@ -22,6 +23,9 @@ import {
 type Field = FollowUpFilter["field"];
 type SortKey = "name" | "nisn" | "class" | "test" | "score";
 type SortState = { key: SortKey; dir: "asc" | "desc" } | null;
+type TableKind = "susulan" | "remidi";
+
+const PAGE_SIZES = [25, 50, 100];
 
 export type FollowUpViewProps = {
   periodName: string;
@@ -33,9 +37,7 @@ export type FollowUpViewProps = {
   remidi: FollowUpItem[];
 };
 
-const methodName = (m: "highest" | "average") => (m === "highest" ? "Tertinggi" : "Rata-rata");
-
-function exportUrl(base: string, kind: "susulan" | "remidi", periodId: string, kkm: number | null, filters: FollowUpFilter[], query: string) {
+function exportUrl(base: string, kind: TableKind, periodId: string, kkm: number | null, filters: FollowUpFilter[], query: string) {
   const params = filtersToParams(filters, query);
   params.set("jenis", kind);
   params.set("periode", periodId);
@@ -145,137 +147,276 @@ function FilterBar({ label, filters, onRemove }: { label: string; filters: Follo
   );
 }
 
-function StudentTable({ label, rows, filters, active, onPick, sort, onSort, scoreTitle }: {
-  label: string; rows: FollowUpItem[]; filters: FollowUpFilter[]; active: boolean;
-  onPick: (f: Field, v: string) => void; sort: SortState; onSort: (k: SortKey) => void; scoreTitle?: string;
+function Pager({ label, total, page, pages, size, onPage, onSize }: {
+  label: string; total: number; page: number; pages: number; size: number; onPage: (p: number) => void; onSize: (n: number) => void;
 }) {
-  if (!rows.length) {
-    return <p className="p-4 text-sm text-muted-foreground">{active ? "Tidak ada siswa yang cocok dengan pencarian atau filter." : "Tidak ada siswa."}</p>;
-  }
+  const from = total === 0 ? 0 : (page - 1) * size + 1;
+  const to = Math.min(total, page * size);
   return (
-    <div className="overflow-x-auto">
-      <table aria-label={label} className="w-full min-w-[640px] text-left text-sm">
-        <thead className="bg-muted/40 text-xs text-muted-foreground">
-          <tr>
-            <th scope="col" className="p-3 text-left">No</th>
-            <SortHeader label="Nama" sortKey="name" sort={sort} onSort={onSort} />
-            <SortHeader label="NISN" sortKey="nisn" sort={sort} onSort={onSort} />
-            <SortHeader label="Kelas" sortKey="class" sort={sort} onSort={onSort} />
-            <SortHeader label="Tes" sortKey="test" sort={sort} onSort={onSort} />
-            {scoreTitle && <SortHeader label={scoreTitle} sortKey="score" sort={sort} onSort={onSort} align="right" />}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((row, index) => (
-            <tr key={row.key} className="border-t">
-              <td className="p-3 tabular-nums">{index + 1}</td>
-              <td className="p-3 font-semibold"><PickCell value={row.name} field="name" filters={filters} onPick={onPick} /></td>
-              <td className="p-3 tabular-nums">{row.nisn}</td>
-              <td className="p-3"><PickCell value={row.className} field="class" filters={filters} onPick={onPick} /></td>
-              <td className="p-3"><PickCell value={row.testName} field="test" filters={filters} onPick={onPick} /></td>
-              {scoreTitle && <td className="p-3 text-right font-bold tabular-nums">{row.score === undefined ? "" : formatScore(row.score)}</td>}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t p-4 text-xs">
+      <span>Menampilkan {from}–{to} dari {total} baris</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="flex items-center gap-1.5">
+          Per halaman
+          <select
+            aria-label={`Baris per halaman ${label}`}
+            value={size}
+            onChange={(e) => onSize(Number(e.target.value))}
+            className="h-8 rounded-md border border-input bg-background px-2"
+          >
+            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
+          </select>
+        </label>
+        <Button type="button" size="sm" variant="outline" disabled={page <= 1} onClick={() => onPage(page - 1)} className="rounded-lg">
+          <ChevronLeft className="size-4" /> Sebelumnya
+        </Button>
+        <span className="tabular-nums">Halaman {page} dari {pages}</span>
+        <Button type="button" size="sm" variant="outline" disabled={page >= pages} onClick={() => onPage(page + 1)} className="rounded-lg">
+          Berikutnya <ChevronRight className="size-4" />
+        </Button>
+      </div>
     </div>
   );
 }
 
-function countLabel(shown: number, total: number, active: boolean) {
-  return active && shown !== total ? `${shown} dari ${total} siswa` : `${total} siswa`;
+// "N baris · M siswa": satu baris adalah satu pasangan siswa dan tes.
+function countLabel(filtered: FollowUpItem[], all: FollowUpItem[], active: boolean) {
+  const students = new Set(filtered.map((r) => r.nisn)).size;
+  const totalStudents = new Set(all.map((r) => r.nisn)).size;
+  return active
+    ? `${filtered.length} dari ${all.length} baris · ${students} siswa`
+    : `${all.length} baris · ${totalStudents} siswa`;
 }
 
-export function FollowUpView(props: FollowUpViewProps) {
-  const { periodName, periodId, tests, kkm, belum, susulan, remidi } = props;
-  const [susFilters, setSusFilters] = useState<FollowUpFilter[]>([]);
-  const [remFilters, setRemFilters] = useState<FollowUpFilter[]>([]);
-  const [susQuery, setSusQuery] = useState("");
-  const [remQuery, setRemQuery] = useState("");
-  const [susSort, setSusSort] = useState<SortState>(null);
-  const [remSort, setRemSort] = useState<SortState>(null);
-  const susActive = susFilters.length > 0 || susQuery.trim() !== "";
-  const remActive = remFilters.length > 0 || remQuery.trim() !== "";
-  const susShown = sortRows(applySearch(applyFilters(susulan, susFilters), susQuery), susSort);
-  const remShown = sortRows(applySearch(applyFilters(remidi, remFilters), remQuery), remSort);
+type PanelProps = {
+  kind: TableKind;
+  title: string;
+  description: string;
+  rows: FollowUpItem[];
+  periodName: string;
+  periodId: string;
+  kkm: number | null;
+  scoreTitle?: string;
+  hidden: boolean;
+};
+
+// Setiap tabel punya state sendiri (filter, pencarian, urutan, halaman). Tidak di-unmount saat pindah tab.
+function TablePanel({ kind, title, description, rows, periodName, periodId, kkm, scoreTitle, hidden }: PanelProps) {
+  const [filters, setFilters] = useState<FollowUpFilter[]>([]);
+  const [query, setQuery] = useState("");
+  const [sort, setSort] = useState<SortState>(null);
+  const [page, setPage] = useState(1);
+  const [size, setSize] = useState(25);
+  const active = filters.length > 0 || query.trim() !== "";
+  const filtered = sortRows(applySearch(applyFilters(rows, filters), query), sort);
+  const pages = Math.max(1, Math.ceil(filtered.length / size));
+  const current = Math.min(page, pages);
+  const visible = filtered.slice((current - 1) * size, current * size);
+
+  const pick = (field: Field, value: string) => { setFilters((prev) => toggleFilter(prev, field, value)); setPage(1); };
+  const remove = (f: FollowUpFilter) => { setFilters((prev) => removeFilter(prev, f)); setPage(1); };
+  const search = (v: string) => { setQuery(v); setPage(1); };
+  const sortBy = (k: SortKey) => { setSort((prev) => nextSort(prev, k)); setPage(1); };
+  const reset = () => { setFilters([]); setQuery(""); setPage(1); };
 
   return (
-    <div className="space-y-5">
-      <div>
-        <p className="text-sm font-semibold">{periodName} · {tests.length} tes</p>
-        <p className="text-xs text-muted-foreground">
-          {tests.map((t) => `${t.name} (${methodName(t.method)})`).join(" · ")}
-          {kkm !== null && ` · KKM ${kkm}`}
-        </p>
-      </div>
-
-      <Card className="gap-0 overflow-hidden rounded-[20px] p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b p-5">
-          <div>
-            <h2 className="font-bold">Susulan</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Siswa yang akan mengikuti susulan: terdaftar di pelaksanaan yang sudah dirilis, belum punya pengerjaan reguler selesai, dan belum punya susulan atau remidi selesai.
-            </p>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Badge variant="secondary">{countLabel(susShown.length, susulan.length, susActive)}</Badge>
+    <div hidden={hidden} role="tabpanel" aria-label={`Tabel ${title}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b p-5">
+        <div>
+          <h2 className="font-bold">{title}</h2>
+          <p className="mt-1 text-xs leading-5 text-muted-foreground">{description}</p>
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <Badge variant="secondary">{countLabel(filtered, rows, active)}</Badge>
             <ExcelExportDialog
-              label="Unduh Excel Susulan"
+              label={`Unduh Excel ${title}`}
               size="sm"
-              previewUrl={exportUrl("/laporan/rekap/susulan-remidi/pratinjau", "susulan", periodId, kkm, susFilters, susQuery)}
-              downloadUrl={exportUrl("/laporan/rekap/susulan-remidi/unduh", "susulan", periodId, kkm, susFilters, susQuery)}
-              defaultName={`Susulan - ${periodName}`}
+              previewUrl={exportUrl("/laporan/rekap/susulan-remidi/pratinjau", kind, periodId, kkm, filters, query)}
+              downloadUrl={exportUrl("/laporan/rekap/susulan-remidi/unduh", kind, periodId, kkm, filters, query)}
+              defaultName={`${title} - ${periodName}`}
             />
           </div>
         </div>
-        <div className="flex flex-col gap-3 border-b p-4">
-          <SearchBox label="Susulan" value={susQuery} onChange={setSusQuery} />
-          <FilterBar label="Susulan" filters={susFilters} onRemove={(f) => setSusFilters((prev) => removeFilter(prev, f))} />
-        </div>
-        <StudentTable label="Susulan" rows={susShown} filters={susFilters} active={susActive} sort={susSort}
-          onSort={(k) => setSusSort((prev) => nextSort(prev, k))}
-          onPick={(f, v) => setSusFilters((prev) => toggleFilter(prev, f, v))} />
-      </Card>
+      </div>
 
-      <Card className="gap-0 overflow-hidden rounded-[20px] p-0">
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b p-5">
-          <div>
-            <h2 className="font-bold">Remidi</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              {kkm !== null ? `Siswa yang akan mengikuti remidi: nilai akhir sudah ditetapkan dan di bawah KKM ${kkm}.` : "Isi KKM untuk melihat siswa yang akan remidi."}
-            </p>
-            {belum !== null && belum > 0 && (
-              <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                {belum} siswa di bawah KKM belum ditetapkan nilai akhirnya, sehingga belum masuk daftar remidi.{" "}
-                <Link href="/data-tes/nilai-akhir" className="inline-flex items-center gap-0.5 font-semibold underline underline-offset-2">
-                  Tetapkan di Nilai Akhir <ExternalLink className="size-3" aria-hidden="true" />
-                </Link>
-              </p>
-            )}
-          </div>
-          {belum !== null && (
-            <div className="flex flex-wrap items-center gap-2">
-              <Badge variant="secondary">{countLabel(remShown.length, remidi.length, remActive)}</Badge>
-              <ExcelExportDialog
-                label="Unduh Excel Remidi"
-                size="sm"
-                previewUrl={exportUrl("/laporan/rekap/susulan-remidi/pratinjau", "remidi", periodId, kkm, remFilters, remQuery)}
-                downloadUrl={exportUrl("/laporan/rekap/susulan-remidi/unduh", "remidi", periodId, kkm, remFilters, remQuery)}
-                defaultName={`Remidi - ${periodName}`}
-              />
-            </div>
+      <div className="flex flex-col gap-3 border-b p-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <SearchBox label={title} value={query} onChange={search} />
+          {active && (
+            <Button type="button" variant="ghost" size="sm" onClick={reset} className="rounded-lg">
+              <X className="size-4" /> Reset filter
+            </Button>
           )}
         </div>
-        {belum !== null && (
-          <>
-            <div className="flex flex-col gap-3 border-b p-4">
-              <SearchBox label="Remidi" value={remQuery} onChange={setRemQuery} />
-              <FilterBar label="Remidi" filters={remFilters} onRemove={(f) => setRemFilters((prev) => removeFilter(prev, f))} />
-            </div>
-            <StudentTable label="Remidi" rows={remShown} filters={remFilters} active={remActive} sort={remSort}
-              onSort={(k) => setRemSort((prev) => nextSort(prev, k))}
-              onPick={(f, v) => setRemFilters((prev) => toggleFilter(prev, f, v))} scoreTitle="Nilai akhir" />
-          </>
+        <FilterBar label={title} filters={filters} onRemove={remove} />
+      </div>
+
+      {!filtered.length ? (
+        <p className="p-4 text-sm text-muted-foreground">{active ? "Tidak ada siswa yang cocok dengan pencarian atau filter." : "Tidak ada siswa."}</p>
+      ) : (
+        <>
+          <div className="max-h-[460px] overflow-auto">
+            <table aria-label={title} className="w-full min-w-[640px] text-left text-sm">
+              <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground shadow-[inset_0_-1px_0_var(--border)]">
+                <tr>
+                  <th scope="col" className="p-3 text-left">No</th>
+                  <SortHeader label="Nama" sortKey="name" sort={sort} onSort={sortBy} />
+                  <SortHeader label="NISN" sortKey="nisn" sort={sort} onSort={sortBy} />
+                  <SortHeader label="Kelas" sortKey="class" sort={sort} onSort={sortBy} />
+                  <SortHeader label="Tes" sortKey="test" sort={sort} onSort={sortBy} />
+                  {scoreTitle && <SortHeader label={scoreTitle} sortKey="score" sort={sort} onSort={sortBy} align="right" />}
+                </tr>
+              </thead>
+              <tbody>
+                {visible.map((row, index) => (
+                  <tr key={row.key} className="border-t">
+                    <td className="p-3 tabular-nums">{(current - 1) * size + index + 1}</td>
+                    <td className="p-3 font-semibold"><PickCell value={row.name} field="name" filters={filters} onPick={pick} /></td>
+                    <td className="p-3 tabular-nums">{row.nisn}</td>
+                    <td className="p-3"><PickCell value={row.className} field="class" filters={filters} onPick={pick} /></td>
+                    <td className="p-3"><PickCell value={row.testName} field="test" filters={filters} onPick={pick} /></td>
+                    {scoreTitle && <td className="p-3 text-right font-bold tabular-nums">{row.score === undefined ? "" : formatScore(row.score)}</td>}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <Pager label={title} total={filtered.length} page={current} pages={pages} size={size} onPage={setPage} onSize={(n) => { setSize(n); setPage(1); }} />
+        </>
+      )}
+    </div>
+  );
+}
+
+// Ringkasan: warna mengikuti tabel pelaksanaan tes (Susulan biru, Remidi kuning). Belum ditetapkan netral agar tidak tertukar.
+function Summary({ susulan, remidi, belum, kkm, onShow }: {
+  susulan: FollowUpItem[]; remidi: FollowUpItem[]; belum: number | null; kkm: number | null; onShow: (key: TableKind) => void;
+}) {
+  const susulanStudents = new Set(susulan.map((r) => r.nisn)).size;
+  const remidiStudents = new Set(remidi.map((r) => r.nisn)).size;
+  const ready = kkm !== null;
+  return (
+    <section aria-label="Ringkasan" className="grid gap-3 sm:grid-cols-3">
+      <button
+        type="button"
+        onClick={() => onShow("susulan")}
+        className="flex items-start gap-3 rounded-2xl border border-blue-300 bg-blue-50/60 p-4 text-left text-blue-950 transition-shadow hover:shadow-sm dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-100"
+      >
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-900/70 dark:text-blue-300"><CalendarClock className="size-4" aria-hidden="true" /></span>
+        <span>
+          <span className="block text-xs font-semibold opacity-80">Akan susulan</span>
+          <span className="mt-0.5 block text-xl font-bold tabular-nums">{susulanStudents} siswa</span>
+          <span className="mt-0.5 block text-xs opacity-80">{susulan.length} baris, satu per tes</span>
+        </span>
+      </button>
+
+      <button
+        type="button"
+        disabled={!ready}
+        onClick={() => onShow("remidi")}
+        className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-shadow hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none ${"border-amber-300 bg-amber-50/60 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"}`}
+      >
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/70 dark:text-amber-300"><RotateCcw className="size-4" aria-hidden="true" /></span>
+        <span>
+          <span className="block text-xs font-semibold opacity-80">Akan remidi</span>
+          <span className="mt-0.5 block text-xl font-bold tabular-nums">{ready ? `${remidiStudents} siswa` : "Belum dihitung"}</span>
+          <span className="mt-0.5 block text-xs opacity-80">{ready ? `nilai akhir ditetapkan, di bawah KKM ${kkm}` : "isi KKM untuk menghitung"}</span>
+        </span>
+      </button>
+
+      <div className="flex items-start gap-3 rounded-2xl border border-slate-300 bg-slate-50 p-4 text-slate-900 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-100">
+        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><Hourglass className="size-4" aria-hidden="true" /></span>
+        <span>
+          <span className="block text-xs font-semibold opacity-80">Belum ditetapkan di bawah KKM</span>
+          <span className="mt-0.5 block text-xl font-bold tabular-nums">{belum === null ? "Belum dihitung" : `${belum} siswa`}</span>
+          <span className="mt-0.5 block text-xs opacity-80">belum masuk remidi sampai nilai akhir ditetapkan</span>
+        </span>
+      </div>
+    </section>
+  );
+}
+
+export function FollowUpView(props: FollowUpViewProps) {
+  const { periodName, periodId, kkm, belum, susulan, remidi } = props;
+  const [viewPick, setViewPick] = useState<TableKind>("susulan");
+  const remidiReady = kkm !== null;
+  // Tanpa KKM, tab Remidi nonaktif dan tampilan kembali ke Susulan.
+  const view: TableKind = remidiReady ? viewPick : "susulan";
+  const remidiDescription = remidiReady
+    ? `Siswa yang akan mengikuti remidi: nilai akhir sudah ditetapkan dan di bawah KKM ${kkm}.`
+    : "Isi KKM untuk melihat siswa yang akan remidi.";
+
+  return (
+    <div className="space-y-5">
+      <Summary
+        susulan={susulan}
+        remidi={remidi}
+        belum={belum}
+        kkm={kkm}
+        onShow={(key) => setViewPick(key)}
+      />
+
+      <Card className="gap-0 overflow-hidden rounded-[20px] py-0">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
+          <div role="group" aria-label="Pilih tabel rekap" className="inline-flex rounded-lg border border-input bg-muted/30 p-0.5">
+            {(["susulan", "remidi"] as const).map((key) => {
+              const pressed = view === key;
+              const disabled = key === "remidi" && !remidiReady;
+              const count = key === "susulan" ? `${susulan.length} baris` : `${remidi.length} baris`;
+              return (
+                <Button
+                  key={key}
+                  type="button"
+                  size="sm"
+                  variant={pressed ? "default" : "ghost"}
+                  aria-pressed={pressed}
+                  disabled={disabled}
+                  onClick={() => setViewPick(key)}
+                  className="h-8 rounded-md px-2.5 text-xs"
+                >
+                  {key === "susulan" ? "Susulan" : "Remidi"}{" "}
+                  <span className="font-normal opacity-80">· {disabled ? "isi KKM" : count}</span>
+                </Button>
+              );
+            })}
+          </div>
+          <p className="text-xs text-muted-foreground" aria-live="polite">
+            Sedang menampilkan tabel: <strong className="text-foreground">{view === "susulan" ? "Susulan" : "Remidi"}</strong>
+          </p>
+        </div>
+
+        <TablePanel
+          kind="susulan"
+          title="Susulan"
+          description="Siswa yang akan mengikuti susulan: terdaftar di pelaksanaan yang sudah dirilis, belum punya pengerjaan reguler selesai, dan belum punya susulan atau remidi selesai."
+          rows={susulan}
+          periodName={periodName}
+          periodId={periodId}
+          kkm={kkm}
+          hidden={view !== "susulan"}
+        />
+
+        {remidiReady ? (
+          <TablePanel
+            kind="remidi"
+            title="Remidi"
+            description={remidiDescription}
+            rows={remidi}
+            periodName={periodName}
+            periodId={periodId}
+            kkm={kkm}
+            scoreTitle="Nilai akhir"
+            hidden={view !== "remidi"}
+          />
+        ) : (
+          <div hidden={view !== "remidi"} className="p-5 text-sm text-muted-foreground">{remidiDescription}</div>
+        )}
+        {remidiReady && belum !== null && belum > 0 && view === "remidi" && (
+          <p className="border-t p-4 text-xs text-amber-700 dark:text-amber-400">
+            {belum} siswa di bawah KKM belum ditetapkan nilai akhirnya, sehingga belum masuk daftar remidi.{" "}
+            <Link href="/data-tes/nilai-akhir" className="inline-flex items-center gap-0.5 font-semibold underline underline-offset-2">
+              Tetapkan di Nilai Akhir <ExternalLink className="size-3" aria-hidden="true" />
+            </Link>
+          </p>
         )}
       </Card>
     </div>

@@ -253,7 +253,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
   function navigateView(nextSort: CardSort, nextGroupBy: CardGroupBy) {
     if (dirty || pending) return;
     const nextFilters: CardFilters = { ...filters, sort: nextSort, groupBy: nextGroupBy };
-    router.push(`/data-peserta/kartu?${cardSearchParams(nextFilters, 1, activePeriods.length > 1)}`);
+    router.push(`/data-peserta/kartu?${cardSearchParams(nextFilters, 1, activePeriods.length > 1)}`, { scroll: false });
   }
 
   async function post(selection: Selection, mode: "prepare" | "verify", showPasswords: boolean): Promise<ApiReply | null> {
@@ -465,7 +465,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
               <Button
                 type="button"
                 size="sm"
-                variant={filters.groupBy === "individu" ? "secondary" : "ghost"}
+                variant={filters.groupBy === "individu" ? "default" : "ghost"}
                 aria-pressed={filters.groupBy === "individu"}
                 disabled={dirty || pending}
                 onClick={() => navigateView(filters.sort, "individu")}
@@ -476,7 +476,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
               <Button
                 type="button"
                 size="sm"
-                variant={filters.groupBy === "kelas" ? "secondary" : "ghost"}
+                variant={filters.groupBy === "kelas" ? "default" : "ghost"}
                 aria-pressed={filters.groupBy === "kelas"}
                 disabled={dirty || pending}
                 onClick={() => navigateView(filters.sort, "kelas")}

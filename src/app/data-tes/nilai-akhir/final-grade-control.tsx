@@ -20,16 +20,23 @@ const serverReady = () => false;
 type Props = {
   mode: FinalGradeAction; testId: string; testName: string; period: string; method: FinalGradeMethod; methodRevision: string;
   identityId?: string; student?: string; number?: string; className?: string; stateRevision?: string;
-  digest?: string; score?: string | null; finished?: number; unfinished?: number; pendingPermissions?: number;
+  digest?: string; score?: string | null; finished?: number; unfinished?: number; pendingPermissions?: number; participants?: number;
 };
 export function FinalGradeControl(props: Props) {
   const router = useRouter(); const [open, setOpen] = useState(false); const [error, setError] = useState("");
   const [pending, startTransition] = useTransition(); const submitting = useRef(false);
   const hydrated = useSyncExternalStore(subscribe, clientReady, serverReady);
   const methodChange = props.mode === "method"; const finalizing = props.mode === "finalize";
-  const nextMethod = props.method === "highest" ? "average" : "highest";
+  // Metode tujuan dipilih admin di dialog; default: metode yang belum dipakai.
+  const [target, setTarget] = useState<FinalGradeMethod>(props.method === "highest" ? "average" : "highest");
+  const nextMethod = target;
   const methodName = (method: FinalGradeMethod) => method === "highest" ? "Tertinggi" : "Rata-rata";
-  function changeOpen(next: boolean) { if (!pending) { setOpen(next); setError(""); } }
+  function changeOpen(next: boolean) {
+    if (!pending) {
+      setOpen(next); setError("");
+      if (next) setTarget(props.method === "highest" ? "average" : "highest");
+    }
+  }
   function confirm() {
     if (submitting.current) return;
     let record: PendingFinalGrade | null;
@@ -67,9 +74,34 @@ export function FinalGradeControl(props: Props) {
         <dl className="grid gap-2 rounded-xl border bg-muted/30 p-4 text-sm">
           <div><dt className="text-xs text-muted-foreground">Tes dan periode</dt><dd className="break-words font-semibold">{props.testName} · {props.period}</dd></div>
           {!methodChange && <div><dt className="text-xs text-muted-foreground">Peserta</dt><dd className="break-words font-semibold">{props.student} · {props.number} · {props.className}</dd></div>}
-          <div><dt className="text-xs text-muted-foreground">Metode</dt><dd>{methodChange ? `${methodName(props.method)} → ${methodName(nextMethod)}` : methodName(props.method)}</dd></div>
+          {methodChange ? (
+            <div><dt className="text-xs text-muted-foreground">Metode saat ini</dt><dd>{methodName(props.method)} · {props.participants ?? 0} peserta</dd></div>
+          ) : (
+            <div><dt className="text-xs text-muted-foreground">Metode</dt><dd>{methodName(props.method)}</dd></div>
+          )}
           {!methodChange && <div><dt className="text-xs text-muted-foreground">Nilai dari {props.finished} pengerjaan selesai</dt><dd className="font-semibold tabular-nums">{props.score ?? "—"}</dd></div>}
         </dl>
+        {methodChange && (
+          <fieldset className="grid grid-cols-2 gap-2">
+            <legend className="mb-2 text-xs font-semibold">Metode tujuan</legend>
+            {(["highest", "average"] as const).map((m) => {
+              const current = m === props.method;
+              const checked = target === m;
+              return (
+                <label key={m} className={`flex items-center gap-3 rounded-xl border p-3 text-sm transition-colors ${
+                  checked ? "border-emerald-600 bg-emerald-50/70 font-semibold text-emerald-950 dark:border-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-100" : "border-border bg-background"
+                } ${current ? "cursor-not-allowed opacity-60" : "cursor-pointer hover:bg-muted/40"}`}>
+                  <input type="radio" name="final-grade-target" value={m} checked={checked} disabled={current || pending}
+                    onChange={() => setTarget(m)} className="sr-only" />
+                  <span aria-hidden="true" className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${checked ? "border-emerald-600 dark:border-emerald-400" : "border-muted-foreground/50"}`}>
+                    {checked && <span className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />}
+                  </span>
+                  <span>{methodName(m)}{current && <span className="ml-1 text-xs font-normal text-muted-foreground">(saat ini)</span>}</span>
+                </label>
+              );
+            })}
+          </fieldset>
+        )}
         <Alert role="note"><Info className="size-4" /><AlertTitle>{methodChange ? "Semua peserta pada tes ini terdampak" : finalizing ? "Kesempatan mulai baru ditutup" : "Nilai menjadi sementara"}</AlertTitle>
           <AlertDescription className="text-xs leading-5">{methodChange
             ? "Nilai akhir yang sudah ditetapkan dihitung ulang dengan metode baru, termasuk yang sudah dibagikan kepada peserta. Perubahan dicatat."

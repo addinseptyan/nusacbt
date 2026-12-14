@@ -30,7 +30,7 @@ export function FinalGradeDetail({ test, data }: Props) {
             <Badge variant="outline" className="rounded-full">{sementara} belum ditetapkan</Badge>
           </div>
         </div>
-        <FinalGradeControl mode="method" testId={test.id} testName={test.name} period={test.period} method={data.method} methodRevision={data.methodRevision} />
+        <FinalGradeControl mode="method" testId={test.id} testName={test.name} period={test.period} method={data.method} methodRevision={data.methodRevision} participants={data.total} />
       </div>
     </Card>
 

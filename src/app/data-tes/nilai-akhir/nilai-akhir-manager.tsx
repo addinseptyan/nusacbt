@@ -6,7 +6,7 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { AlertTriangle, CircleAlert, Info } from "lucide-react";
 import { toast } from "sonner";
 
-import { finalizeGradesInBulk, type BulkTestResult } from "@/app/data-tes/nilai-akhir/actions";
+import { changeMethodsInBulk, finalizeGradesInBulk, type BulkTestResult } from "@/app/data-tes/nilai-akhir/actions";
 import type { OverviewTest } from "@/app/data-tes/nilai-akhir/nilai-akhir-data";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -34,6 +34,8 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
   const [query, setQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<"" | FinalGradeTestStatus>("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [methodOpen, setMethodOpen] = useState(false);
+  const [methodTarget, setMethodTarget] = useState<"highest" | "average">("highest");
   const [lastSkipped, setLastSkipped] = useState<OverviewTest[]>([]);
   const [pending, startTransition] = useTransition();
   const toastShown = useRef(false);
@@ -45,6 +47,10 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
   const chosen = tests.filter((t) => selected.includes(t.id));
   const chosenEligible = chosen.filter((t) => t.eligible);
   const totalPart = chosenEligible.reduce((sum, t) => sum + t.pending, 0);
+  // Ubah metode massal: tes yang sudah punya nilai ditetapkan dilewati; tes dengan metode tujuan dibiarkan.
+  const methodSkipped = chosen.filter((t) => t.finalized > 0);
+  const methodChange = chosen.filter((t) => t.finalized === 0 && t.method !== methodTarget);
+  const methodSame = chosen.filter((t) => t.finalized === 0 && t.method === methodTarget);
 
   // Notifikasi saat halaman dibuka: tes yang perlu ditinjau.
   useEffect(() => {
@@ -62,6 +68,35 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
   }
   function toggleAll() {
     setSelected((prev) => (allShownSelected ? prev.filter((id) => !shownEligible.includes(id)) : Array.from(new Set([...prev, ...shownEligible]))));
+  }
+
+  function openMethod() {
+    // Metode tujuan default: kebalikan dari tes pertama yang dipilih.
+    setMethodTarget(chosen[0] ? (chosen[0].method === "highest" ? "average" : "highest") : "highest");
+    setMethodOpen(true);
+  }
+
+  function confirmMethod() {
+    const form = new FormData();
+    form.set("targetMethod", methodTarget);
+    // Semua tes yang dipilih dikirim; server yang memutuskan dilewati atau diubah.
+    chosen.forEach((t) => { form.append("testId", t.id); form.append("expectedRevision", t.methodRevision); });
+    startTransition(async () => {
+      const response = await changeMethodsInBulk(form);
+      setMethodOpen(false);
+      if (!response.ok) {
+        toast.error(response.error);
+        return;
+      }
+      const changed = response.tests.filter((r) => r.outcome === "diubah");
+      const failed = response.tests.filter((r) => r.outcome === "gagal");
+      const skipped = response.tests.filter((r) => r.outcome === "dilewati");
+      setSelected([]);
+      if (changed.length) toast.success(`Metode ${changed.length} tes diubah ke ${METHOD_LABEL[methodTarget]}`, { description: changed.map((r) => r.testName).join(", ") });
+      if (failed.length) toast.error(`${failed.length} tes gagal diubah`, { description: failed.map((r) => `${r.testName}: ${r.detail}`).join(" · "), duration: 12000 });
+      if (skipped.length) toast.warning(`${skipped.length} tes dilewati`, { description: skipped.map((r) => `${r.testName}: ${r.detail}`).join(" · "), duration: 12000 });
+      router.refresh();
+    });
   }
 
   function confirm() {
@@ -131,6 +166,9 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <Badge variant="outline" className="rounded-full">{selected.length} tes dipilih</Badge>
+            <Button type="button" variant="outline" disabled={chosenEligible.length === 0 || pending} onClick={openMethod} className="rounded-xl">
+              Ubah metode{chosenEligible.length ? ` (${chosenEligible.length} tes)` : ""}
+            </Button>
             <Button type="button" disabled={chosenEligible.length === 0 || pending} onClick={() => setConfirmOpen(true)} className="rounded-xl">
               Tetapkan nilai akhir{chosenEligible.length ? ` (${chosenEligible.length} tes)` : ""}
             </Button>
@@ -191,6 +229,63 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
         )}
       </Card>
 
+      <Dialog open={methodOpen} onOpenChange={(open) => !pending && setMethodOpen(open)}>
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Ubah metode {chosen.length} tes?</DialogTitle>
+            <DialogDescription>Pilih metode tujuan untuk semua tes yang dipilih. Setiap tes dihitung dengan revisinya sendiri.</DialogDescription>
+          </DialogHeader>
+          <fieldset className="grid grid-cols-2 gap-2">
+            <legend className="mb-2 text-xs font-semibold">Metode tujuan</legend>
+            {(["highest", "average"] as const).map((m) => {
+              const checked = methodTarget === m;
+              return (
+                <label key={m} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 text-sm transition-colors ${
+                  checked ? "border-emerald-600 bg-emerald-50/70 font-semibold text-emerald-950 dark:border-emerald-500 dark:bg-emerald-950/40 dark:text-emerald-100" : "border-border bg-background hover:bg-muted/40"
+                }`}>
+                  <input type="radio" name="method-target" value={m} checked={checked} onChange={() => setMethodTarget(m)} className="sr-only" />
+                  <span aria-hidden="true" className={`flex size-4 shrink-0 items-center justify-center rounded-full border ${checked ? "border-emerald-600 dark:border-emerald-400" : "border-muted-foreground/50"}`}>
+                    {checked && <span className="size-2 rounded-full bg-emerald-600 dark:bg-emerald-400" />}
+                  </span>
+                  <span>{METHOD_LABEL[m]}</span>
+                </label>
+              );
+            })}
+          </fieldset>
+          <ul className="max-h-60 space-y-2 overflow-y-auto rounded-xl border bg-muted/30 p-3 text-sm">
+            {chosen.map((t) => (
+              <li key={t.id} className="rounded-lg border bg-background p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <span className="font-semibold">{t.name}</span>
+                  <span className="text-xs text-muted-foreground">{t.participants} peserta</span>
+                </div>
+                <p className="mt-1 text-xs">
+                  {t.finalized > 0 ? (
+                    <span className="text-amber-800 dark:text-amber-300">Dilewati: {t.finalized} peserta sudah ditetapkan. Ubah metodenya di detail tes.</span>
+                  ) : t.method === methodTarget ? (
+                    <span className="text-muted-foreground">Tidak berubah, sudah {METHOD_LABEL[t.method]}</span>
+                  ) : (
+                    <span>{METHOD_LABEL[t.method]} → <strong>{METHOD_LABEL[methodTarget]}</strong> · {t.participants} peserta</span>
+                  )}
+                </p>
+              </li>
+            ))}
+          </ul>
+          <Alert role="note"><Info className="size-4" /><AlertTitle>{methodChange.length} tes akan berubah ke {METHOD_LABEL[methodTarget]}</AlertTitle>
+            <AlertDescription className="text-xs leading-5">Setiap tes dihitung dengan revisi metodenya sendiri. Tes yang sudah punya nilai ditetapkan tidak ikut diubah dan dilewati.</AlertDescription>
+          </Alert>
+          {methodSkipped.length > 0 && (
+            <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
+              {methodSkipped.length} tes dilewati karena sudah punya nilai ditetapkan.{methodSame.length > 0 && ` ${methodSame.length} tes sudah memakai metode ini.`}
+            </p>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setMethodOpen(false)} disabled={pending}>Batal</Button>
+            <Button type="button" onClick={confirmMethod} disabled={pending || methodChange.length === 0}>Ya, ubah metode</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
       <Dialog open={confirmOpen} onOpenChange={(open) => !pending && setConfirmOpen(open)}>
         <DialogContent className="max-w-lg">
           <DialogHeader>
@@ -201,7 +296,7 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
             {chosenEligible.map((t) => (
               <li key={t.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
                 <span className="font-semibold">{t.name}</span>
-                <span className="text-xs text-muted-foreground">{t.pending} peserta · {METHOD_LABEL[t.method]}</span>
+                <span className="text-xs text-muted-foreground">Metode {METHOD_LABEL[t.method]} · {t.pending} peserta</span>
               </li>
             ))}
           </ul>
