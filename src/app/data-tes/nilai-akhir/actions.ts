@@ -7,6 +7,7 @@ import { changeFinalGrade } from "@/app/data-tes/nilai-akhir/final-grade-actions
 import { getAdminSession, PERMISSION_DENIED_MESSAGE } from "@/lib/admin-auth";
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
 import { validDataId } from "@/lib/class-validation.mjs";
+import { examAnswerRevision } from "@/lib/exam-attempt-validation.mjs";
 import { finalGradeEvidenceDigest, type FinalEvidence } from "@/lib/exam-final-grade-server";
 import { classifyFinalGradeTest, describeFinalGradeStatus } from "@/lib/final-grade-overview.mjs";
 import { getPostgresPool } from "@/lib/postgres";
@@ -59,6 +60,72 @@ async function loadTest(testId: string) {
     byPerson.set(row.identityId, person);
   }
   return { testName: test.testName, settingsRevision: test.settingsRevision, people: Array.from(byPerson.values()) };
+}
+
+export type BulkMethodResult = {
+  testId: string;
+  testName: string;
+  outcome: "diubah" | "dilewati" | "gagal";
+  detail: string;
+};
+export type BulkMethodChangeResult = { ok: true; tests: BulkMethodResult[] } | { ok: false; error: string };
+
+/**
+ * Mengubah metode penilaian beberapa tes sekaligus. Form berisi `testId` dan `expectedRevision`
+ * berurutan (indeks sama). Tes yang sudah punya nilai ditetapkan dilewati di server, bukan hanya di
+ * tampilan. Setiap tes lain memakai changeFinalGrade, sehingga revisi metode per tes tetap diperiksa.
+ */
+export async function changeMethodsInBulk(form: FormData): Promise<BulkMethodChangeResult> {
+  const session = await getAdminSession();
+  if (!session || !adminHasPermission(session, "grading_overrides.manage")) return { ok: false, error: PERMISSION_DENIED_MESSAGE };
+  if (!(form instanceof FormData)) return { ok: false, error: "Data tidak valid. Muat ulang." };
+  const target = form.get("targetMethod");
+  const testIds = form.getAll("testId");
+  const revisions = form.getAll("expectedRevision");
+  if ((target !== "highest" && target !== "average") || !testIds.length || testIds.length !== revisions.length || testIds.length > MAX_TESTS) {
+    return { ok: false, error: "Pilihan tes tidak valid. Muat ulang." };
+  }
+  const pairs = testIds.map((value, index) => ({ testId: validDataId(typeof value === "string" ? value : null), revision: examAnswerRevision(revisions[index]) }));
+  if (pairs.some((pair) => pair.testId === null || pair.revision === null)) return { ok: false, error: "Pilihan tes tidak valid. Muat ulang." };
+
+  const pool = getPostgresPool();
+  const tests: BulkMethodResult[] = [];
+  for (const { testId, revision } of pairs as { testId: string; revision: string }[]) {
+    const row = (await pool.query<{ testName: string; method: "highest" | "average"; settingsRevision: string; finalized: number }>(
+      `SELECT t.name AS "testName",COALESCE(s.method,'highest') AS method,COALESCE(s.revision,0)::text AS "settingsRevision",
+         (SELECT count(*)::int FROM exam_final_grade_state f WHERE f.exam_test_id=t.id AND f.finalized_at IS NOT NULL) AS finalized
+       FROM exam_tests t LEFT JOIN exam_final_grade_settings s ON s.exam_test_id=t.id WHERE t.id=$1::bigint`,
+      [testId],
+    )).rows[0];
+    if (!row) {
+      tests.push({ testId, testName: "Tes tidak ditemukan", outcome: "dilewati", detail: "Tes sudah tidak ada. Muat ulang daftar." });
+      continue;
+    }
+    if (row.finalized > 0) {
+      tests.push({ testId, testName: row.testName, outcome: "dilewati", detail: `${row.finalized} peserta sudah ditetapkan. Ubah metodenya di detail tes.` });
+      continue;
+    }
+    if (row.method === target) {
+      tests.push({ testId, testName: row.testName, outcome: "dilewati", detail: "Sudah memakai metode ini." });
+      continue;
+    }
+    const fd = new FormData();
+    fd.set("operationId", randomUUID());
+    fd.set("testId", testId);
+    fd.set("identityId", "");
+    fd.set("operation", "method");
+    fd.set("expectedRevision", revision);
+    fd.set("expectedMethodRevision", revision);
+    fd.set("expectedDigest", "");
+    fd.set("targetMethod", target);
+    const result = await changeFinalGrade(fd);
+    tests.push(result.ok
+      ? { testId, testName: row.testName, outcome: "diubah", detail: `Metode diubah ke ${target === "highest" ? "Tertinggi" : "Rata-rata"}` }
+      : { testId, testName: row.testName, outcome: "gagal", detail: result.error });
+  }
+  revalidatePath("/data-tes/nilai-akhir", "layout");
+  revalidatePath("/data-tes/monitoring");
+  return { ok: true, tests };
 }
 
 /**
