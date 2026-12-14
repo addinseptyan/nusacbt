@@ -60,6 +60,36 @@ function getServerSortSnapshot(): ExamTestSortMode {
 const PAGE_SIZE = 10;
 // Posisi scroll daftar tes saat membuka Pelaksanaan, dipulihkan saat kembali ke daftar.
 const RETURN_SCROLL_KEY = "nusacbt.daftar-tes.return-scroll";
+// Jenis pelaksanaan yang dimiliki tes (draf maupun dirilis), dipakai untuk pencarian daftar tes.
+function runKindSearchLabels(test: ExamTest): string[] {
+  const summary = test.runSummary;
+  if (!summary) return [];
+  const labels: string[] = [];
+  if (summary.regular.draft + summary.regular.published > 0) labels.push("Reguler");
+  if (summary.makeup.draft + summary.makeup.published > 0) labels.push("Susulan");
+  if (summary.remedial.draft + summary.remedial.published > 0) labels.push("Remidi");
+  return labels;
+}
+
+// Kata cari daftar tes disimpan per tab agar tetap ada saat masuk pelaksanaan lalu kembali.
+const DAFTAR_TES_QUERY_KEY = "nusacbt:daftar-tes:query";
+const DAFTAR_TES_QUERY_EVENT = "nusacbt:daftar-tes-query-change";
+function subscribeQuery(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(DAFTAR_TES_QUERY_EVENT, callback);
+  return () => window.removeEventListener(DAFTAR_TES_QUERY_EVENT, callback);
+}
+function getQuerySnapshot(): string {
+  try {
+    return window.sessionStorage.getItem(DAFTAR_TES_QUERY_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+function getServerQuerySnapshot(): string {
+  return "";
+}
+
 const selectClass = "h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 const dialogClass = "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-4xl";
 type Notice = { message: string; reload?: boolean } | null;
@@ -491,7 +521,15 @@ export function ExamTestManager({
   clock: TimelineClock;
   defaultTimeZone?: ExamTimeZone;
 }) {
-  const [query, setQuery] = useState(""); const [periodId, setPeriodId] = useState(""); const [tagFilter, setTagFilter] = useState(""); const [page, setPage] = useState(0);
+  const query = useSyncExternalStore(subscribeQuery, getQuerySnapshot, getServerQuerySnapshot);
+  const [periodId, setPeriodId] = useState(""); const [tagFilter, setTagFilter] = useState(""); const [page, setPage] = useState(0);
+  function updateQuery(value: string) {
+    try {
+      window.sessionStorage.setItem(DAFTAR_TES_QUERY_KEY, value);
+    } catch { /* Abaikan error penyimpanan browser; pencarian tetap jalan. */ }
+    window.dispatchEvent(new Event(DAFTAR_TES_QUERY_EVENT));
+    setPage(0);
+  }
   const sortMode = useSyncExternalStore(subscribeSort, getSortSnapshot, getServerSortSnapshot);
   const [editorOpen, setEditorOpen] = useState(false); const [editing, setEditing] = useState<ExamTest | null>(null); const [deleting, setDeleting] = useState<ExamTest | null>(null);
   const [cascadeTest, setCascadeTest] = useState<ExamTest | null>(null);
@@ -546,7 +584,7 @@ export function ExamTestManager({
       (test) =>
         (!periodId || test.periodId === periodId) &&
         (!normalizedTag || (test.tags ?? []).some((tag) => tag.toLowerCase() === normalizedTag)) &&
-        matchesMultiKeyword(query, [test.name, test.periodName, test.id, ...(test.tags ?? [])]),
+        matchesMultiKeyword(query, [test.name, test.periodName, test.id, ...(test.tags ?? []), ...runKindSearchLabels(test)]),
     );
     return sortExamTests(matching, sortMode);
   }, [tests, periodId, normalizedTag, query, sortMode]);
@@ -560,7 +598,7 @@ export function ExamTestManager({
       <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:px-6"><div><div className="flex items-center gap-2.5"><h2 className="text-[15px] font-bold">Rancangan tes</h2><Badge variant="secondary" className="rounded-full text-[10px]">{tests.length} tes</Badge></div><p className="mt-1 text-[12px] text-muted-foreground">Kelola jadwal, susunan soal, dan akses pelaksanaan tiap tes.</p></div><div className="flex flex-wrap gap-2"><Tooltip><TooltipTrigger asChild><Button asChild variant="outline" className="h-10 rounded-xl px-4 font-semibold"><Link href="/data-tes/daftar/sesi">Atur kelompok sesi</Link></Button></TooltipTrigger><TooltipContent sideOffset={6}>Bagi siswa ke kelompok tetap per periode.</TooltipContent></Tooltip><Button onClick={() => openEditor(null)} disabled={!periods.length} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah tes</Button></div></div>
       <div className="space-y-3 border-b border-border p-5 sm:px-6">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="relative"><Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" /><Input aria-label="Cari tes" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari nama, tag, atau periode tes" className="h-10 pl-9" /></div>
+          <div className="relative"><Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" /><Input aria-label="Cari tes" value={query} onChange={(event) => updateQuery(event.target.value)} placeholder="Cari nama, tag, periode, atau jenis pelaksanaan" className="h-10 pl-9" /></div>
           <select aria-label="Filter periode tes" value={periodId} onChange={(event) => { setPeriodId(event.target.value); setPage(0); }} className={selectClass}><option value="">Semua periode</option>{periods.map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}</select>
           <div className="relative flex items-center sm:col-span-2 lg:col-span-1">
             <ArrowUpDown className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
