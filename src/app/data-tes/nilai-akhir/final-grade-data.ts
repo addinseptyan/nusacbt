@@ -12,9 +12,9 @@ export type FinalGradeRow = Omit<RawRow, "evidence"> & { digest: string; score: 
 type AuditRow = { action: "method" | "finalize" | "reopen"; oldValue: string; newValue: string; actor: string | null;
   time: string; student: string | null; number: string | null; recordedMethod: FinalGradeMethod | null;
   recordedHundredths: number | null; recordedAttemptCount: number | null; revoked: number | null };
-export type FinalGradeData = { method: FinalGradeMethod; methodRevision: string; rows: FinalGradeRow[]; total: number; page: number; pages: number; audit: AuditRow[] };
+export type FinalGradeData = { method: FinalGradeMethod; methodRevision: string; rows: FinalGradeRow[]; total: number; finalized: number; page: number; pages: number; audit: AuditRow[] };
 
-/** Dipanggil dalam transaksi snapshot monitoring, bukan dengan koneksi berbeda. */
+/** Dipanggil dalam transaksi snapshot halaman detail nilai akhir, bukan dengan koneksi berbeda. */
 export async function loadFinalGradeData(client: PoolClient, testId: string, requestedPage: number): Promise<FinalGradeData> {
   const setting = (await client.query<{ method: FinalGradeMethod; revision: string }>(
     `SELECT COALESCE(s.method,'highest') AS method,COALESCE(s.revision,0)::text AS revision
@@ -25,6 +25,9 @@ export async function loadFinalGradeData(client: PoolClient, testId: string, req
   const total = (await client.query<{ total: number }>(
     "SELECT count(DISTINCT participant_identity_id)::int AS total FROM exam_attempts WHERE exam_test_id=$1::bigint", [testId],
   )).rows[0].total;
+  const finalized = (await client.query<{ finalized: number }>(
+    "SELECT count(*)::int AS finalized FROM exam_final_grade_state WHERE exam_test_id=$1::bigint AND finalized_at IS NOT NULL", [testId],
+  )).rows[0].finalized;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE)); const page = Math.min(requestedPage, pages);
   const rows = (await client.query<RawRow>(
     `WITH people AS (
@@ -62,7 +65,7 @@ export async function loadFinalGradeData(client: PoolClient, testId: string, req
      WHERE o.exam_test_id=$1::bigint AND o.result='applied'
      ORDER BY o.created_at DESC,o.operation_id DESC LIMIT 20`, [testId],
   )).rows;
-  return { method: setting.method, methodRevision: setting.revision, total, page, pages, audit, rows: rows.map((row) => {
+  return { method: setting.method, methodRevision: setting.revision, total, finalized, page, pages, audit, rows: rows.map((row) => {
     const value = calculateFinalGrade(setting.method, row.evidence);
     const kinds = (['regular', 'makeup', 'remedial'] as Kind[]).filter((kind) => row.evidence.some((item) => item.kind === kind));
     return { identityId: row.identityId, student: row.student, number: row.number, className: row.className,

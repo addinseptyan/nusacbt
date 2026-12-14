@@ -3,7 +3,7 @@
 import { randomUUID } from "node:crypto";
 import { revalidatePath } from "next/cache";
 
-import { changeFinalGrade } from "@/app/data-tes/monitoring/final-grade-actions";
+import { changeFinalGrade } from "@/app/data-tes/nilai-akhir/final-grade-actions";
 import { getAdminSession, PERMISSION_DENIED_MESSAGE } from "@/lib/admin-auth";
 import { adminHasPermission } from "@/lib/admin-permissions.mjs";
 import { validDataId } from "@/lib/class-validation.mjs";
@@ -107,7 +107,7 @@ export async function finalizeGradesInBulk(form: FormData): Promise<BulkFinalize
       detail: failures.length ? `${applied} peserta ditetapkan, ${failures.length} dilewati` : `${applied} peserta ditetapkan`,
     });
   }
-  revalidatePath("/data-tes/nilai-akhir");
+  revalidatePath("/data-tes/nilai-akhir", "layout");
   revalidatePath("/data-tes/monitoring");
   return { ok: true, tests };
 }

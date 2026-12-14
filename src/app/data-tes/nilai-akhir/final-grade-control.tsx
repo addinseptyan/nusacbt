@@ -5,8 +5,8 @@ import { useRouter } from "next/navigation";
 import { CircleAlert, Info } from "lucide-react";
 import { toast } from "sonner";
 
-import { changeFinalGrade, type FinalGradeAction } from "@/app/data-tes/monitoring/final-grade-actions";
-import { forgetFinalGradeOperation, notifyFinalGradeUncertain, prepareFinalGradeOperation, type PendingFinalGrade } from "@/app/data-tes/monitoring/final-grade-recovery";
+import { changeFinalGrade, type FinalGradeAction } from "@/app/data-tes/nilai-akhir/final-grade-actions";
+import { forgetFinalGradeOperation, notifyFinalGradeUncertain, prepareFinalGradeOperation, type PendingFinalGrade } from "@/app/data-tes/nilai-akhir/final-grade-recovery";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";

@@ -16,7 +16,7 @@ export async function GET(request:Request) {
     if (!adminHasPermission(session, "monitoring.view")) return fail(403, PERMISSION_DENIED_MESSAGE);
     const searchParams = new URL(request.url).searchParams;
     const parsed = parseMonitoringFilters(searchParams); if (!parsed.ok) return fail(400,parsed.error);
-    const sheets = await withMonitoringSnapshot(parsed.filters,1,1,true,(data) => monitoringSheets(data,data.effectiveFilters),{ zoneExplicit: searchParams.has("zona") });
+    const sheets = await withMonitoringSnapshot(parsed.filters,1,true,(data) => monitoringSheets(data,data.effectiveFilters),{ zoneExplicit: searchParams.has("zona") });
     return new Response(JSON.stringify({ sheets: previewSheets(sheets) }),{status:200,headers:{...headers,"Content-Type":"application/json; charset=utf-8"}});
   } catch (error) {
     if (error instanceof MonitoringSessionExpired) return fail(401,"Sesi admin telah berakhir.");

@@ -178,7 +178,7 @@ export async function changeFinalGrade(form: FormData): Promise<FinalGradeResult
       throw new GradeProblem("Sesi admin berakhir. Masuk kembali dan muat ulang.");
     }
     await client.query("COMMIT"); transactionOpen = false;
-    revalidatePath("/data-tes/monitoring"); revalidatePath("/peserta"); revalidatePath("/peserta/nilai");
+    revalidatePath("/data-tes/nilai-akhir", "layout"); revalidatePath("/data-tes/monitoring"); revalidatePath("/peserta"); revalidatePath("/peserta/nilai");
     return { ok: true, message };
   } catch (error) {
     if (client && transactionOpen && operationLocked && error instanceof GradeProblem) {

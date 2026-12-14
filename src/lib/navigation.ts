@@ -231,6 +231,7 @@ const examListChild = /^\/data-tes\/daftar\/[^/]+$/;
 /** Halaman anak tetap menandai item induknya di sidebar. */
 export function navigationPageContains(href: string, pathname: string): boolean {
   return pathname === href ||
+    (href === "/data-tes/nilai-akhir" && pathname.startsWith("/data-tes/nilai-akhir/")) ||
     (href === "/data-modul/topik" && pathname === "/data-modul/soal") ||
     (href === examListParent.href && examListChild.test(pathname)) ||
     (href === "/data-tes/token" && pathname === "/data-tes/token/riwayat") ||

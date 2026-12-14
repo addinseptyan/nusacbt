@@ -39,7 +39,7 @@ export default async function NilaiAkhirPage() {
           <p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data tes</p>
           <h1 className="mt-1 text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">Nilai Akhir</h1>
           <p className="mt-2 max-w-3xl text-[13px] leading-6 text-muted-foreground">
-            Tetapkan nilai akhir banyak tes sekaligus. Tes yang punya peserta dengan lebih dari satu nilai atau masih punya pengerjaan belum selesai dilewati, lalu ditinjau di Monitoring.
+            Tetapkan nilai akhir banyak tes sekaligus. Tes yang punya peserta dengan lebih dari satu nilai atau masih punya pengerjaan belum selesai dilewati, lalu ditinjau di detail tiap tes.
           </p>
         </div>
       </div>

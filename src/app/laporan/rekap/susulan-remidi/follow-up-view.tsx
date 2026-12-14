@@ -247,8 +247,8 @@ export function FollowUpView(props: FollowUpViewProps) {
             {belum !== null && belum > 0 && (
               <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
                 {belum} siswa di bawah KKM belum ditetapkan nilai akhirnya, sehingga belum masuk daftar remidi.{" "}
-                <Link href="/data-tes/monitoring#nilai-akhir" className="inline-flex items-center gap-0.5 font-semibold underline underline-offset-2">
-                  Tetapkan di Monitoring <ExternalLink className="size-3" aria-hidden="true" />
+                <Link href="/data-tes/nilai-akhir" className="inline-flex items-center gap-0.5 font-semibold underline underline-offset-2">
+                  Tetapkan di Nilai Akhir <ExternalLink className="size-3" aria-hidden="true" />
                 </Link>
               </p>
             )}
