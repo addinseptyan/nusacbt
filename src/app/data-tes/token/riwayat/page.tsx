@@ -1,3 +1,4 @@
+import { BackLink } from "@/components/back-link";
 import { CircleAlert, History } from "lucide-react";
 import { redirect } from "next/navigation";
 import type { PoolClient } from "pg";
@@ -5,7 +6,7 @@ import type { PoolClient } from "pg";
 import { displayToken, TOKEN_COLUMNS, TOKEN_JOINS, type TokenRow } from "@/app/data-tes/token/token-data";
 import type { Zone } from "@/app/data-tes/token/token-display";
 import { TokenHistory } from "@/app/data-tes/token/token-history";
-import type { DateFilter } from "@/app/data-tes/token/token-links";
+import { tokenUrl, type DateFilter } from "@/app/data-tes/token/token-links";
 import { AccessDenied } from "@/components/access-denied";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { lockActiveAdminSession, requireAdminAccess } from "@/lib/admin-auth";
@@ -67,5 +68,5 @@ export default async function TokenHistoryPage({ searchParams }: { searchParams:
     return <div className="mx-auto w-full max-w-[1500px] px-4 py-8 sm:px-7 lg:px-9"><h1 className="text-[29px] font-bold tracking-tight">Riwayat token</h1><Alert variant="destructive" role="alert" className="mt-6 max-w-2xl"><CircleAlert className="size-4" /><AlertTitle>Riwayat belum dapat dimuat</AlertTitle><AlertDescription>Pastikan PostgreSQL berjalan dan migrasi terbaru telah dijalankan.</AlertDescription></Alert></div>;
   } finally { key?.fill(0); client?.release(); }
 
-  return <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9"><div className="mb-6 flex items-start gap-3"><span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"><History className="size-5" /></span><div className="min-w-0"><p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data tes · Token</p><h1 className="mt-1 text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">Riwayat token</h1><p className="mt-2 text-[13px] leading-6 text-muted-foreground">Catatan pembuatan, penggantian, dan pencabutan token.</p></div></div><TokenHistory history={history} page={page} pages={pages} total={total} serverNow={serverNow} keyStatus={keyStatus} keyMessage={tokenKeyMessage(keyStatus)} zone={zone} defaultTimeZone={defaultTimeZone} filter={filter} fromPage={fromPage} /></div>;
+  return <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9"><BackLink href={tokenUrl(zone, filter, fromPage, defaultTimeZone)} className="mb-4">Kembali ke Token</BackLink><div className="mb-6 flex items-start gap-3"><span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl bg-amber-50 text-amber-700 dark:bg-amber-950/60 dark:text-amber-300"><History className="size-5" /></span><div className="min-w-0"><p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data tes · Token</p><h1 className="mt-1 text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">Riwayat token</h1><p className="mt-2 text-[13px] leading-6 text-muted-foreground">Catatan pembuatan, penggantian, dan pencabutan token.</p></div></div><TokenHistory history={history} page={page} pages={pages} total={total} serverNow={serverNow} keyStatus={keyStatus} keyMessage={tokenKeyMessage(keyStatus)} zone={zone} defaultTimeZone={defaultTimeZone} filter={filter} fromPage={fromPage} /></div>;
 }

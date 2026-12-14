@@ -139,6 +139,12 @@ export const navigation: NavigationSection[] = [
         permissions: ["monitoring.view", "grading_overrides.manage"],
       },
       {
+        title: "Nilai Akhir",
+        href: "/data-tes/nilai-akhir",
+        description: "Tetapkan nilai akhir banyak tes sekaligus, dengan peringatan untuk tes yang perlu ditinjau.",
+        permissions: ["grading_overrides.manage"],
+      },
+      {
         title: "Token",
         href: "/data-tes/token",
         description: "Kelola token untuk satu tes atau seluruh tes dengan masa aktif tertentu.",
@@ -154,6 +160,12 @@ export const navigation: NavigationSection[] = [
         title: "Rekap Hasil Tes",
         href: "/laporan/rekap",
         description: "Lihat rekap hasil dengan filter kelas, siswa, tes, dan rentang waktu.",
+        permissions: ["reports.view"],
+      },
+      {
+        title: "Susulan & Remidi",
+        href: "/laporan/rekap/susulan-remidi",
+        description: "Daftar siswa per periode yang akan mengikuti susulan atau remidi.",
         permissions: ["reports.view"],
       },
     ],

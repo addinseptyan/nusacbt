@@ -1,5 +1,5 @@
-import { ArrowLeft, Clock3, KeyRound } from "lucide-react";
-import Link from "next/link";
+import { BackLink } from "@/components/back-link";
+import { Clock3, KeyRound } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
 import { StartForm } from "@/app/peserta/jadwal/[runId]/start-form";
@@ -7,7 +7,7 @@ import { PreviewSessionSync } from "@/components/preview-session-sync";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+
 import { Card } from "@/components/ui/card";
 import { validDataId } from "@/lib/class-validation.mjs";
 import { loadExamStartScreen } from "@/lib/exam-start-screen";
@@ -27,7 +27,7 @@ export default async function StartExamPage({ params }: { params: Promise<{ runI
     {previewParticipantToken && <PreviewSessionSync participantAction={{ type: "set", token: previewParticipantToken }} />}
     <div className="mx-auto max-w-3xl">
       <div className="mb-6 flex items-center justify-between gap-3">
-        <Button asChild variant="ghost" className="rounded-xl"><Link href="/peserta"><ArrowLeft className="size-4" /> Jadwal saya</Link></Button>
+        <BackLink href="/peserta">Kembali ke Jadwal saya</BackLink>
         <ThemeToggle />
       </div>
       <Card className="gap-0 rounded-[22px] p-5 sm:p-8">

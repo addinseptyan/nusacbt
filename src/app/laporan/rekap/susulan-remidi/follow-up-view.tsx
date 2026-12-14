@@ -1,7 +1,8 @@
 "use client";
 
+import Link from "next/link";
 import { useState } from "react";
-import { Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown, ExternalLink, Search, X } from "lucide-react";
 
 import { ExcelExportDialog } from "@/components/excel-export-dialog";
 import { Badge } from "@/components/ui/badge";
@@ -19,6 +20,8 @@ import {
 } from "@/lib/followup-report.mjs";
 
 type Field = FollowUpFilter["field"];
+type SortKey = "name" | "nisn" | "class" | "test" | "score";
+type SortState = { key: SortKey; dir: "asc" | "desc" } | null;
 
 export type FollowUpViewProps = {
   periodName: string;
@@ -38,6 +41,35 @@ function exportUrl(base: string, kind: "susulan" | "remidi", periodId: string, k
   params.set("periode", periodId);
   params.set("kkm", kkm === null ? "" : String(kkm));
   return `${base}?${params.toString()}`;
+}
+
+// Klik header: naik → turun → kembali ke urutan awal.
+function nextSort(prev: SortState, key: SortKey): SortState {
+  if (!prev || prev.key !== key) return { key, dir: "asc" };
+  if (prev.dir === "asc") return { key, dir: "desc" };
+  return null;
+}
+
+function sortRows(rows: FollowUpItem[], sort: SortState): FollowUpItem[] {
+  if (!sort) return rows;
+  const pick = (r: FollowUpItem): string | number =>
+    sort.key === "name" ? r.name
+      : sort.key === "nisn" ? r.nisn
+        : sort.key === "class" ? r.className
+          : sort.key === "test" ? r.testName
+            : (r.score ?? -1);
+  const sign = sort.dir === "asc" ? 1 : -1;
+  return rows
+    .map((row, index) => ({ row, index }))
+    .sort((a, b) => {
+      const x = pick(a.row);
+      const y = pick(b.row);
+      const c = typeof x === "number" && typeof y === "number"
+        ? x - y
+        : String(x).localeCompare(String(y), "id", { numeric: true, sensitivity: "base" });
+      return c * sign || a.index - b.index;
+    })
+    .map((x) => x.row);
 }
 
 function SearchBox({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
@@ -71,6 +103,27 @@ function PickCell({ value, field, filters, onPick }: { value: string; field: Fie
   );
 }
 
+function SortHeader({ label, sortKey, sort, onSort, align = "left" }: {
+  label: string; sortKey: SortKey; sort: SortState; onSort: (k: SortKey) => void; align?: "left" | "right";
+}) {
+  const active = sort?.key === sortKey;
+  const Icon = !active ? ArrowUpDown : sort.dir === "asc" ? ArrowUp : ArrowDown;
+  const ariaSort = !active ? "none" : sort.dir === "asc" ? "ascending" : "descending";
+  return (
+    <th scope="col" aria-sort={ariaSort} className={`p-3 ${align === "right" ? "text-right" : "text-left"}`}>
+      <button
+        type="button"
+        onClick={() => onSort(sortKey)}
+        title={`Urutkan berdasarkan ${label}`}
+        className={`inline-flex items-center gap-1 rounded-md px-1 -mx-1 font-semibold transition-colors hover:text-foreground ${active ? "text-foreground" : ""}`}
+      >
+        {label}
+        <Icon className={`size-3.5 ${active ? "text-primary" : "opacity-50"}`} aria-hidden="true" />
+      </button>
+    </th>
+  );
+}
+
 function FilterBar({ label, filters, onRemove }: { label: string; filters: FollowUpFilter[]; onRemove: (f: FollowUpFilter) => void }) {
   return (
     <div data-filters={label} className="flex flex-wrap gap-2">
@@ -92,9 +145,9 @@ function FilterBar({ label, filters, onRemove }: { label: string; filters: Follo
   );
 }
 
-function StudentTable({ label, rows, filters, active, onPick, scoreTitle }: {
+function StudentTable({ label, rows, filters, active, onPick, sort, onSort, scoreTitle }: {
   label: string; rows: FollowUpItem[]; filters: FollowUpFilter[]; active: boolean;
-  onPick: (f: Field, v: string) => void; scoreTitle?: string;
+  onPick: (f: Field, v: string) => void; sort: SortState; onSort: (k: SortKey) => void; scoreTitle?: string;
 }) {
   if (!rows.length) {
     return <p className="p-4 text-sm text-muted-foreground">{active ? "Tidak ada siswa yang cocok dengan pencarian atau filter." : "Tidak ada siswa."}</p>;
@@ -104,12 +157,12 @@ function StudentTable({ label, rows, filters, active, onPick, scoreTitle }: {
       <table aria-label={label} className="w-full min-w-[640px] text-left text-sm">
         <thead className="bg-muted/40 text-xs text-muted-foreground">
           <tr>
-            <th scope="col" className="p-3">No</th>
-            <th scope="col" className="p-3">Nama</th>
-            <th scope="col" className="p-3">NISN</th>
-            <th scope="col" className="p-3">Kelas</th>
-            <th scope="col" className="p-3">Tes</th>
-            {scoreTitle && <th scope="col" className="p-3 text-right">{scoreTitle}</th>}
+            <th scope="col" className="p-3 text-left">No</th>
+            <SortHeader label="Nama" sortKey="name" sort={sort} onSort={onSort} />
+            <SortHeader label="NISN" sortKey="nisn" sort={sort} onSort={onSort} />
+            <SortHeader label="Kelas" sortKey="class" sort={sort} onSort={onSort} />
+            <SortHeader label="Tes" sortKey="test" sort={sort} onSort={onSort} />
+            {scoreTitle && <SortHeader label={scoreTitle} sortKey="score" sort={sort} onSort={onSort} align="right" />}
           </tr>
         </thead>
         <tbody>
@@ -139,10 +192,12 @@ export function FollowUpView(props: FollowUpViewProps) {
   const [remFilters, setRemFilters] = useState<FollowUpFilter[]>([]);
   const [susQuery, setSusQuery] = useState("");
   const [remQuery, setRemQuery] = useState("");
+  const [susSort, setSusSort] = useState<SortState>(null);
+  const [remSort, setRemSort] = useState<SortState>(null);
   const susActive = susFilters.length > 0 || susQuery.trim() !== "";
   const remActive = remFilters.length > 0 || remQuery.trim() !== "";
-  const susShown = applySearch(applyFilters(susulan, susFilters), susQuery);
-  const remShown = applySearch(applyFilters(remidi, remFilters), remQuery);
+  const susShown = sortRows(applySearch(applyFilters(susulan, susFilters), susQuery), susSort);
+  const remShown = sortRows(applySearch(applyFilters(remidi, remFilters), remQuery), remSort);
 
   return (
     <div className="space-y-5">
@@ -177,7 +232,8 @@ export function FollowUpView(props: FollowUpViewProps) {
           <SearchBox label="Susulan" value={susQuery} onChange={setSusQuery} />
           <FilterBar label="Susulan" filters={susFilters} onRemove={(f) => setSusFilters((prev) => removeFilter(prev, f))} />
         </div>
-        <StudentTable label="Susulan" rows={susShown} filters={susFilters} active={susActive}
+        <StudentTable label="Susulan" rows={susShown} filters={susFilters} active={susActive} sort={susSort}
+          onSort={(k) => setSusSort((prev) => nextSort(prev, k))}
           onPick={(f, v) => setSusFilters((prev) => toggleFilter(prev, f, v))} />
       </Card>
 
@@ -190,7 +246,10 @@ export function FollowUpView(props: FollowUpViewProps) {
             </p>
             {belum !== null && belum > 0 && (
               <p className="mt-1 text-xs text-amber-700 dark:text-amber-400">
-                {belum} siswa di bawah KKM belum punya nilai akhir, sehingga belum masuk daftar remidi.
+                {belum} siswa di bawah KKM belum ditetapkan nilai akhirnya, sehingga belum masuk daftar remidi.{" "}
+                <Link href="/data-tes/monitoring#nilai-akhir" className="inline-flex items-center gap-0.5 font-semibold underline underline-offset-2">
+                  Tetapkan di Monitoring <ExternalLink className="size-3" aria-hidden="true" />
+                </Link>
               </p>
             )}
           </div>
@@ -213,7 +272,8 @@ export function FollowUpView(props: FollowUpViewProps) {
               <SearchBox label="Remidi" value={remQuery} onChange={setRemQuery} />
               <FilterBar label="Remidi" filters={remFilters} onRemove={(f) => setRemFilters((prev) => removeFilter(prev, f))} />
             </div>
-            <StudentTable label="Remidi" rows={remShown} filters={remFilters} active={remActive}
+            <StudentTable label="Remidi" rows={remShown} filters={remFilters} active={remActive} sort={remSort}
+              onSort={(k) => setRemSort((prev) => nextSort(prev, k))}
               onPick={(f, v) => setRemFilters((prev) => toggleFilter(prev, f, v))} scoreTitle="Nilai akhir" />
           </>
         )}

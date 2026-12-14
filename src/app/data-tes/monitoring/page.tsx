@@ -1,4 +1,4 @@
-import { Activity, ChevronLeft, ChevronRight, CircleAlert, Download, Info, ListChecks, RefreshCw, RotateCcw } from "lucide-react";
+import { Activity, CalendarX2, ChevronLeft, ChevronRight, CircleAlert, Download, Info, ListChecks, RefreshCw, RotateCcw } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { RetakeControl } from "@/app/data-tes/monitoring/retake-control";
@@ -59,6 +59,9 @@ export default async function MonitoringPage({ searchParams }: { searchParams: P
   const unknownClass = f.className && !opts.classes.includes(f.className);
   const exportUrl = `/data-tes/monitoring/unduh?${monitoringSearchParams({ ...f, showAll: false })}`;
   const previewUrl = `/data-tes/monitoring/pratinjau?${monitoringSearchParams({ ...f, showAll: false })}`;
+  // Hapus tanggal: pertahankan filter lain, buang dari/sampai, dan matikan filter "hari ini" otomatis (semua=1).
+  const clearDatesUrl = `/data-tes/monitoring?${monitoringSearchParams({ ...f, from: null, to: null, showAll: true }).toString()}`;
+  const hasDates = Boolean(f.from || f.to);
   const formKey = JSON.stringify([f.yearId, f.testId, f.className, f.kind, f.status, f.from, f.to, f.zone, f.order, f.showAll]);
   return <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9">
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3"><div className="flex items-start gap-3"><span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-blue-50 text-blue-700 dark:bg-blue-950/60 dark:text-blue-300"><Activity className="size-5" /></span><div><p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data tes</p><h1 className="mt-1 text-[26px] font-bold tracking-tight sm:text-[30px]">Hasil / Monitoring Tes</h1><p className="mt-2 text-[13px] text-muted-foreground">Pantau peserta terdaftar, pengerjaan, dan nilai.</p></div></div><div className="flex flex-wrap gap-2"><Button asChild variant="outline" className="rounded-xl"><Link href="/data-tes/monitoring/pengerjaan" prefetch={false}><ListChecks className="size-4" /> Detail pengerjaan tes</Link></Button><Button asChild variant="outline" className="rounded-xl"><Link href={pageUrl(f,data.page,parsed.finalPage)} prefetch={false}><RefreshCw className="size-4" /> Muat ulang</Link></Button></div></div>
@@ -89,7 +92,9 @@ export default async function MonitoringPage({ searchParams }: { searchParams: P
         <div className="flex flex-wrap gap-2 lg:col-span-3">
           <Button type="submit">Terapkan</Button>
           <Button asChild variant="outline"><Link href="/data-tes/monitoring?semua=1" prefetch={false}>Tampilkan semua</Link></Button>
+          {hasDates ? <Button asChild variant="outline"><Link href={clearDatesUrl} prefetch={false}><CalendarX2 className="size-4" /> Hapus tanggal</Link></Button> : <Button variant="outline" disabled><CalendarX2 className="size-4" /> Hapus tanggal</Button>}
           <Button asChild variant="ghost"><Link href="/data-tes/monitoring" prefetch={false}><RotateCcw className="size-4" /> Reset</Link></Button>
+          <p className="basis-full text-xs text-muted-foreground">Hapus tanggal mengosongkan dua tanggal jadwal dan menampilkan semua tanggal. Filter lain tetap berlaku.</p>
         </div>
       </form></Card>
     <Card className="mb-5 gap-0 overflow-hidden rounded-[20px] py-0"><div className="flex flex-wrap items-start justify-between gap-3 border-b p-5"><div><h2 className="font-bold">Daftar hasil <Badge variant="secondary">{data.total}</Badge></h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Satu baris per pengerjaan; peserta terdaftar tanpa pengerjaan muncul sebagai Belum mulai. Draf ditandai. Lama untuk pengerjaan aktif dihitung saat halaman dimuat.</p></div>{canViewMonitoring && (data.total > 0 && data.total <= MONITOR_MAX_EXPORT ? <ExcelExportDialog size="sm" label="Ekspor .xlsx" previewUrl={previewUrl} downloadUrl={exportUrl} defaultName="monitoring-tes-nusacbt" /> : <Button disabled size="sm"><Download className="size-4" /> Ekspor .xlsx</Button>)}</div>
