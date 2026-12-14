@@ -16,6 +16,9 @@ type Draft = Extract<ReturnType<typeof validateExamRun>, { ok: true }>["value"];
 type RunOperation = Extract<ReturnType<typeof validateExamRunOperation>, { ok: true }>["value"];
 type LockedTest = { id: string; periodId: string; revision: string; durationMinutes: number; questionCount: number };
 type LockedRun = { id: string; revision: string; kind: "regular" | "makeup" | "remedial"; sessionNumber: number | null; startsAt: Date; durationMinutes: number; questionMode: "inherit" | "custom"; publishedAt: Date | null };
+async function hasAttempts(client: PoolClient, runId: string) {
+  return (await client.query("SELECT 1 FROM exam_attempts WHERE run_id=$1::bigint LIMIT 1",[runId])).rowCount ? true : false;
+}
 function sqlCode(error: unknown) { return typeof error === "object" && error !== null && "code" in error ? String(error.code) : ""; }
 function constraint(error: unknown) { return typeof error === "object" && error !== null && "constraint" in error ? String(error.constraint) : ""; }
 
@@ -113,6 +116,7 @@ export async function saveExamRunValue(raw: unknown): Promise<ScheduleActionResu
     if (draft.runId && draft.runRevision) {
       run = await lockRun(client,test,draft.runId,draft.runRevision);
       if (run.publishedAt) throw new ScheduleProblem("Tarik rilis pelaksanaan sebelum mengubahnya.",true);
+      if (await hasAttempts(client,run.id)) throw new ScheduleProblem("Pelaksanaan sudah pernah dikerjakan. Waktu, soal, dan peserta dikunci; riwayat tetap tersimpan.",true);
       if (run.kind !== draft.kind) throw new ScheduleProblem("Jenis pelaksanaan tidak dapat diubah. Buat pelaksanaan baru.");
     }
     if (draft.kind !== "remedial" && draft.durationMinutes !== test.durationMinutes) throw new ScheduleProblem("Durasi reguler dan susulan harus sama dengan rancangan tes. Muat ulang halaman.",true);
@@ -155,7 +159,7 @@ export async function saveExamRunValue(raw: unknown): Promise<ScheduleActionResu
   } finally { client?.release(); }
 }
 
-async function validatePublication(client: PoolClient, test: LockedTest, run: LockedRun) {
+async function validatePublication(client: PoolClient, test: LockedTest, run: LockedRun): Promise<string | null> {
   if (test.questionCount < 1) throw new ScheduleProblem("Rancangan tes belum memiliki soal. Tambahkan soal sebelum merilis.");
   if (run.kind !== "remedial" && run.durationMinutes !== test.durationMinutes) throw new ScheduleProblem("Durasi reguler/susulan tidak sesuai rancangan. Perbaiki draf dahulu.",true);
   if (run.questionMode === "custom") {
@@ -181,14 +185,21 @@ async function validatePublication(client: PoolClient, test: LockedTest, run: Lo
   }
   // Lock siswa (di atas) menyerialkan rilis untuk orang yang sama bahkan
   // lintas periode. Interval setengah terbuka mengizinkan sesi berurutan.
-  const conflict=await client.query(
-    `SELECT 1 FROM exam_schedule_participants p JOIN exam_schedule_runs r ON r.id=p.run_id
+  // Bentrok hanya diberi peringatan. Peserta tetap dapat menerima kedua jadwal; pengerjaan kedua
+  // baru bisa dimulai setelah pengerjaan pertama selesai (lihat exam-attempt-start).
+  const conflict=await client.query<{student:string;test:string;label:string}>(
+    `SELECT s.name AS student,t.name AS test,r.label FROM exam_schedule_participants p
+     JOIN exam_schedule_runs r ON r.id=p.run_id JOIN exam_tests t ON t.id=r.exam_test_id
+     JOIN school_students s ON s.id=p.student_id
      WHERE p.student_id=ANY($1::bigint[]) AND r.id<>$2::bigint AND r.published_at IS NOT NULL
        AND r.starts_at < $3::timestamptz + $4::integer * interval '1 minute'
-       AND $3::timestamptz < r.starts_at + r.duration_minutes * interval '1 minute' LIMIT 1`,
+       AND $3::timestamptz < r.starts_at + r.duration_minutes * interval '1 minute'
+     ORDER BY s.name,r.id LIMIT 20`,
     [ids,run.id,run.startsAt,run.durationMinutes],
   );
-  if (conflict.rowCount) throw new ScheduleProblem("Ada peserta dengan jadwal lain yang sudah dirilis dan waktunya bertabrakan. Sesuaikan waktu atau peserta sebelum merilis.",true);
+  if (!conflict.rowCount) return null;
+  const list=conflict.rows.slice(0,5).map((row)=>`${row.student} (${row.test} · ${row.label})`).join("; ");
+  return `Peringatan bentrok: ${list}${conflict.rows.length>5 ? "; dan lainnya" : ""}. Rilis tetap berjalan.`;
 }
 
 export async function changeExamRunValue(raw: unknown): Promise<ScheduleActionResult> {
@@ -200,25 +211,26 @@ export async function changeExamRunValue(raw: unknown): Promise<ScheduleActionRe
     if (!adminHasPermission(admin, "exams.manage")) throw new ScheduleProblem(PERMISSION_DENIED_MESSAGE);
     const test=await lockTest(client,request.testId,request.testRevision);
     const run=await lockRun(client,test,request.runId,request.runRevision);
+    let warning: string | null = null;
     if (request.operation==="publish") {
       if (run.publishedAt) throw new ScheduleProblem("Pelaksanaan sudah dirilis. Muat ulang halaman.",true);
       if (run.kind === "regular") await verifyPlanRevision(client,test.periodId,request.planRevision);
-      await validatePublication(client,test,run);
+      warning = await validatePublication(client,test,run);
       await client.query("UPDATE exam_schedule_runs SET published_at=clock_timestamp(),published_by=$2::bigint,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=$1::bigint",[run.id,admin.id]);
     } else if (request.operation==="unpublish") {
       if (!run.publishedAt) throw new ScheduleProblem("Pelaksanaan belum dirilis. Muat ulang halaman.",true);
-      // lockRun menserialkan pengecekan ini dengan pembuatan attempt. Jadwal
-      // yang pernah dikerjakan tidak boleh ditarik lalu diubah/diakali.
-      const started=await client.query("SELECT 1 FROM exam_attempts WHERE run_id=$1::bigint LIMIT 1",[run.id]);
-      if (started.rowCount) throw new ScheduleProblem("Pelaksanaan tidak dapat ditarik karena sudah ada peserta yang mulai. Riwayat pengerjaan harus dipertahankan.",true);
+      // Penarikan tidak menghapus percobaan. Peserta yang sudah mulai tetap menyelesaikan
+      // pengerjaannya; yang belum mulai tidak bisa memulai lagi karena jadwal tidak dirilis.
       await client.query("UPDATE exam_schedule_runs SET published_at=NULL,published_by=NULL,updated_at=GREATEST(clock_timestamp(),updated_at+interval '1 microsecond') WHERE id=$1::bigint",[run.id]);
     } else {
       if (run.publishedAt) throw new ScheduleProblem("Tarik rilis sebelum menghapus pelaksanaan.");
+      if (await hasAttempts(client,run.id)) throw new ScheduleProblem("Pelaksanaan sudah pernah dikerjakan dan tidak dapat dihapus. Riwayat harus dipertahankan.");
       await client.query("DELETE FROM exam_schedule_runs WHERE id=$1::bigint",[run.id]);
     }
     const stillActive=await lockActiveAdminSession(client); if (!stillActive || stillActive.id!==admin.id) throw new ScheduleProblem("Sesi admin berakhir. Masuk kembali.");
     await client.query("COMMIT");
-    return {ok:true,message:request.operation==="publish" ? "Jadwal dirilis untuk peserta yang dipilih." : request.operation==="unpublish" ? "Rilis ditarik; jadwal tidak lagi tampil bagi peserta." : "Draf pelaksanaan dihapus."};
+    const message=request.operation==="publish" ? "Jadwal dirilis untuk peserta yang dipilih." : request.operation==="unpublish" ? "Rilis ditarik; jadwal tidak lagi tampil bagi peserta. Riwayat pengerjaan tetap tersimpan." : "Draf pelaksanaan dihapus.";
+    return warning ? {ok:true,message,warning} : {ok:true,message};
   } catch (error) { if (client) await client.query("ROLLBACK").catch(()=>{}); return problemResult(error); }
   finally { client?.release(); }
 }

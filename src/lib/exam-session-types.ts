@@ -9,7 +9,7 @@ export type SessionPlanPage = {
   periods: SessionPeriod[]; selected: SessionPeriod | null; selectionMissing: boolean;
   revision: string | null; groups: SessionGroup[]; students: SessionStudent[];
 };
-export type ScheduleActionResult = { ok: true; message: string } | { ok: false; error: string; reload?: boolean };
+export type ScheduleActionResult = { ok: true; message: string; warning?: string } | { ok: false; error: string; reload?: boolean };
 export type ExamRunKind = "regular" | "makeup" | "remedial";
 export type ExamRun = {
   id: string; revision: string; kind: ExamRunKind; label: string; sessionNumber: number | null;

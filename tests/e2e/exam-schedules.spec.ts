@@ -154,7 +154,7 @@ test("kelompok campuran tetap, rilis selektif, susulan/remidi, perubahan kelas, 
     await page.goto(`/data-tes/daftar/${exam}`);
     form=await newRun(page,"makeup","Susulan bentrok","2040-07-01T07:30"); await form.getByLabel(`Peserta ${f.studentAName} ${fNisn}`).check(); await saveRun(form);
     await page.getByRole("button",{name:"Rilis Susulan bentrok"}).click(); dialog=page.getByRole("dialog",{name:"Rilis jadwal pelaksanaan?"});
-    await dialog.getByRole("button",{name:"Ya, rilis jadwal"}).click(); await expect(dialog.getByRole("alert")).toContainText("bertabrakan"); await dialog.getByRole("button",{name:"Batal", exact: true }).click();
+    await dialog.getByRole("button",{name:"Ya, rilis jadwal"}).click(); await expect(page.getByText("Peringatan bentrok")).toBeVisible();
     form=await newRun(page,"makeup","Susulan A","2040-07-02T07:00"); await form.getByLabel(`Peserta ${f.studentAName} ${fNisn}`).check(); await saveRun(form); await publish(page,"Susulan A");
     form=await newRun(page,"makeup","Susulan RPL","2040-07-02T09:00"); await form.getByLabel(`Peserta ${r1.name} ${r1.nisn}`).check(); await saveRun(form); await publish(page,"Susulan RPL");
 
@@ -239,14 +239,12 @@ test("dua rilis bersamaan untuk siswa yang sama di periode berbeda tidak dapat b
     await Promise.all([page.getByRole("button",{name:"Rilis Balapan 1"}).click(),second.getByRole("button",{name:"Rilis Balapan 2"}).click()]);
     const d1=page.getByRole("dialog",{name:"Rilis jadwal pelaksanaan?"}),d2=second.getByRole("dialog",{name:"Rilis jadwal pelaksanaan?"});
     await Promise.all([d1.getByRole("button",{name:"Ya, rilis jadwal"}).click(),d2.getByRole("button",{name:"Ya, rilis jadwal"}).click()]);
-    await expect.poll(async()=>(await client.query<{n:number}>("SELECT count(*)::int AS n FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) AND published_at IS NOT NULL",[ids])).rows[0].n).toBe(1);
-    const state=(await client.query<{id:string;published:boolean}>("SELECT id::text AS id,(published_at IS NOT NULL) AS published FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) ORDER BY id",[ids])).rows;
-    const loser=state.findIndex((s)=>!s.published); const loserPage=loser===0?page:second; const loserDialog=loser===0?d1:d2;
-    await expect(loserDialog.getByRole("alert")).toContainText("bertabrakan"); await loserDialog.getByRole("button",{name:"Batal", exact: true }).click();
-    // Sesi tepat setelah akhir sesi lain tidak dianggap bertabrakan.
-    await loserPage.getByRole("button",{name:`Ubah pelaksanaan Balapan ${loser+1}`}).click();
-    const editor=loserPage.getByRole("dialog",{name:"Ubah draf pelaksanaan"}); await editor.getByLabel("Tanggal dan waktu mulai").fill("2041-01-01T08:00");
-    await saveRun(editor); await publish(loserPage,`Balapan ${loser+1}`);
-    expect((await client.query<{n:number}>("SELECT count(*)::int AS n FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) AND published_at IS NOT NULL",[ids])).rows[0].n).toBe(2);
+    await expect.poll(async()=>(await client.query<{n:number}>("SELECT count(*)::int AS n FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) AND published_at IS NOT NULL",[ids])).rows[0].n).toBe(2);
+    // Bentrok tidak memblokir rilis: keduanya terbit, dan peringatan muncul di salah satu halaman.
+    // Locator .or() tidak boleh menggabungkan dua halaman, jadi keduanya dicek terpisah.
+    await expect(async()=>{
+      const visible=await Promise.all([page,second].map((p)=>p.getByText("Peringatan bentrok").first().isVisible()));
+      expect(visible.some(Boolean)).toBe(true);
+    }).toPass({timeout:20_000});
   } finally { await other.close(); await cleanupLoginFixture(client,f); await client.end(); }
 });

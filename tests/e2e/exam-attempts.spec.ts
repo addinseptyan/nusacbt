@@ -78,13 +78,14 @@ test("token khusus, snapshot gambar/kunci, resume, penilaian dan perlindungan ri
     const same = (await client.query<{ started: string; deadline: string }>("SELECT started_at::text AS started,deadline::text AS deadline FROM exam_attempts WHERE id=$1", [attempt])).rows[0];
     expect(same).toEqual({ started: metadata.started, deadline: metadata.deadline });
 
-    // UI admin tidak dapat menarik rilis atau menimpa riwayat yang sudah dimulai.
+    // Admin dapat menarik rilis walau sudah ada peserta yang mulai; riwayat tetap utuh dan pengerjaan yang berjalan tetap dapat diselesaikan.
     await loginAsAdmin(admin); await admin.goto(`/data-tes/daftar/${f.login.activeTest}`);
     await admin.getByRole("button", { name: "Tarik rilis Jadwal fiktif" }).click();
     const dialog = admin.getByRole("dialog", { name: "Tarik rilis jadwal?" });
     await dialog.getByRole("button", { name: "Ya, tarik rilis" }).click();
-    await expect(dialog.getByRole("alert")).toContainText("sudah ada peserta yang mulai");
-    expect((await client.query<{ published: boolean }>("SELECT published_at IS NOT NULL AS published FROM exam_schedule_runs WHERE id=$1", [f.runId])).rows[0].published).toBe(true);
+    await expect(dialog).toBeHidden();
+    expect((await client.query<{ published: boolean }>("SELECT published_at IS NOT NULL AS published FROM exam_schedule_runs WHERE id=$1", [f.runId])).rows[0].published).toBe(false);
+    expect((await client.query<{ n: number }>("SELECT count(*)::int AS n FROM exam_attempts WHERE id=$1", [attempt])).rows[0].n).toBe(1);
 
     await page.bringToFront();
     // Fixture khusus: pindahkan deadline attempt ke dalam lima menit terakhir.
