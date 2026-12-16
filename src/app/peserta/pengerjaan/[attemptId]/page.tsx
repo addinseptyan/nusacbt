@@ -12,6 +12,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { validDataId } from "@/lib/class-validation.mjs";
 import { examQuestionPosition } from "@/lib/exam-attempt-validation.mjs";
+import { appIdentityLabel } from "@/lib/app-identity-label.mjs";
+import { getPublicAppSettingsSafe } from "@/lib/app-settings-service";
 import { loadExamAttempt, type AttemptView } from "@/lib/exam-attempt-work";
 import { getPreviewParticipantTokenForClient, isPreviewIframeAuthEnabled } from "@/lib/preview-session";
 
@@ -31,10 +33,11 @@ export default async function ExamWorkPage({ params, searchParams }: Props) {
   if (view === "missing") notFound();
   const previewParticipantToken = isPreviewIframeAuthEnabled() ? await getPreviewParticipantTokenForClient() : null;
   if (view.state === "working") {
+    const branding = await getPublicAppSettingsSafe();
     return (
       <>
         {previewParticipantToken && <PreviewSessionSync participantAction={{ type: "set", token: previewParticipantToken }} />}
-        <ExamWork key={`${view.attemptId}:${view.position}:${view.question.revision}:${view.serverNow}`} view={view} />
+        <ExamWork key={`${view.attemptId}:${view.position}:${view.question.revision}:${view.serverNow}`} view={view} branding={{ hasLogo: branding.hasLogo, revision: branding.revision, appName: branding.appName, identityLabel: appIdentityLabel(branding) }} />
       </>
     );
   }

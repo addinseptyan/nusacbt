@@ -60,7 +60,7 @@ jobs:
     needs: changes
     # A failed/unknown classifier falls back to full CI. A skipped job is a successful check.
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.docs_only != 'true') }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     services:
       postgres:
         image: postgres:18

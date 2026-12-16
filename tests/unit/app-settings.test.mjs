@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import sharp from "sharp";
 
+import { appIdentityLabel } from "../../src/lib/app-identity-label.mjs";
 import { normalizeBrandingImage } from "../../src/lib/app-settings-image.mjs";
 import { isValidPalette, isValidTimeZone, validateAppSettingsInput } from "../../src/lib/app-settings-validation.mjs";
 
@@ -157,4 +158,17 @@ test("normalizeBrandingImage menerima PNG/JPEG statis untuk logo dan menolak jen
   const huge = Buffer.alloc(1_048_577, 0xff);
   const hugeResult = await normalizeBrandingImage(huge, "logo");
   assert.equal(hugeResult.ok, false);
+});
+
+test("appIdentityLabel memakai nama sekolah, lalu keterangan aplikasi jika sekolah kosong", () => {
+  assert.equal(
+    appIdentityLabel({ appName: "NusaCBT", schoolName: "SMKS Nusantara Banyuwangi", appDescription: "Platform ujian sekolah" }),
+    "NusaCBT · SMKS Nusantara Banyuwangi",
+  );
+  assert.equal(
+    appIdentityLabel({ appName: "NusaCBT", schoolName: "  ", appDescription: "Platform ujian sekolah" }),
+    "NusaCBT · Platform ujian sekolah",
+  );
+  assert.equal(appIdentityLabel({ appName: "NusaCBT", schoolName: "", appDescription: "" }), "NusaCBT");
+  assert.equal(appIdentityLabel({ appName: " ", schoolName: "", appDescription: "" }), "NusaCBT");
 });
