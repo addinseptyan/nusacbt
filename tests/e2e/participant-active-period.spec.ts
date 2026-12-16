@@ -5,6 +5,7 @@ import { participantAttemptBucket } from "../../src/lib/participant-login-valida
 import { loginAsAdmin } from "./helpers";
 import { insertLegacyPassword } from "./legacy-password-fixture";
 import { activateLoginPeriod, cleanupLoginFixture, clearAllLoginPeriods, deactivateLoginPeriod, loginParticipant, loginTestDatabase, openParticipantLogin, resetLoginGlobal, seedLoginFixture } from "./participant-login-helpers";
+import { selectOption } from "./native-controls";
 
 const loginError = (page: Page) => page.getByRole("alert").filter({ hasText: "Username atau kata sandi" });
 
@@ -380,14 +381,14 @@ test("multi-periode aktif bersamaan menampilkan pemilih periode di login dan fil
     // Halaman login peserta menampilkan dropdown Periode ujian dengan kedua periode
     await page.goto("/peserta/login");
     await expect(page.getByLabel("Periode ujian")).toBeVisible();
-    await page.getByLabel("Periode ujian").selectOption(f.periodA);
+    await page.getByLabel("Periode ujian").click(); await page.getByRole("option", { name: f.periodAName, exact: true }).click();
     await page.getByLabel("Username peserta").fill(f.username);
     await page.getByLabel("Kata sandi", { exact: true }).fill(f.passwordA);
     await page.getByRole("button", { name: "Masuk sebagai peserta" }).click();
     await expect(page.getByRole("heading", { name: `Halo, ${f.studentAName}!` })).toBeVisible();
 
     await second.goto("/peserta/login");
-    await second.getByLabel("Periode ujian").selectOption(f.periodB);
+    await second.getByLabel("Periode ujian").click(); await second.getByRole("option", { name: f.periodBName, exact: true }).click();
     await second.getByLabel("Username peserta").fill(f.username);
     await second.getByLabel("Kata sandi", { exact: true }).fill(f.passwordB);
     await second.getByRole("button", { name: "Masuk sebagai peserta" }).click();
@@ -396,7 +397,7 @@ test("multi-periode aktif bersamaan menampilkan pemilih periode di login dan fil
     // Halaman cetak kartu menampilkan switcher Periode aktif saat >= 2 periode aktif
     await admin.goto("/data-peserta/kartu");
     await expect(admin.getByLabel("Periode aktif")).toBeVisible();
-    await admin.getByLabel("Periode aktif").selectOption(f.periodB);
+    await selectOption(admin.getByLabel("Periode aktif"), f.periodB);
     await admin.getByRole("button", { name: "Terapkan" }).click();
     await expect(admin.getByRole("table", { name: "Daftar peserta untuk kartu" })).toContainText(f.studentBName);
 

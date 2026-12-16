@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { useMemo, useState } from "react";
 import { SearchableCombobox, type ComboboxOption } from "@/components/searchable-combobox";
 
@@ -30,9 +31,9 @@ export function MatrixTestFilter({
 
   return (
     <div>
-      <label htmlFor="matrix-test" className="mb-1 block text-xs font-semibold">
+      <Label htmlFor="matrix-test" className="mb-1 block text-xs font-semibold">
         Tes
-      </label>
+      </Label>
       <SearchableCombobox
         id="matrix-test"
         name="tes"

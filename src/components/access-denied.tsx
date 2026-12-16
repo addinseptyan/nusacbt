@@ -37,7 +37,7 @@ export function AccessDenied({
               <AlertTitle className="font-bold">Akses halaman dibatasi</AlertTitle>
               <AlertDescription>{detail}</AlertDescription>
             </Alert>
-            <Button asChild variant="outline" className="h-9 rounded-xl">
+            <Button asChild variant="outline" className="h-9 ">
               <Link href="/" prefetch={false}>
                 <ArrowLeft className="size-4" /> Kembali ke dashboard
               </Link>

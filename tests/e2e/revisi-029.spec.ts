@@ -4,6 +4,7 @@ import { strFromU8, unzipSync } from "fflate";
 import { cleanupAttemptFixture, seedAttemptFixture, seedAttemptToken } from "./exam-attempt-helpers";
 import { loginAsAdmin } from "./helpers";
 import { loginTestDatabase, resetLoginGlobal } from "./participant-login-helpers";
+import { selectOption } from "./native-controls";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -179,7 +180,7 @@ test("9 revisi UI & fitur: sticky ringkasan, theme spin, pagination riwayat, tim
     // 4. MENU DAFTAR TES - TIMELINE TES: Atur maksimal 1 hari dan persisten saat pindah menu
     await page.goto("/data-tes/daftar");
     const timeline = page.getByLabel("Timeline tes", { exact: true });
-    await timeline.getByLabel("Maksimal hari timeline").selectOption("1");
+    await selectOption(timeline.getByLabel("Maksimal hari timeline"), "1");
     await expect(page.getByText("Maksimal rentang timeline disimpan menjadi 1 hari.")).toBeVisible();
     await expect(timeline.getByTestId("timeline-day")).toHaveCount(1);
     await expect(timeline).toContainText("Rentang tanggal · maksimal 1 hari");
@@ -207,7 +208,7 @@ test("9 revisi UI & fitur: sticky ringkasan, theme spin, pagination riwayat, tim
     // Kembali ke Daftar Tes -> Timeline tetap 1 hari
     await page.goto("/data-tes/daftar");
     const timelineAfterNav = page.getByLabel("Timeline tes", { exact: true });
-    await expect(timelineAfterNav.getByLabel("Maksimal hari timeline")).toHaveValue("1");
+    await expect(timelineAfterNav.getByLabel("Maksimal hari timeline")).toHaveAttribute("data-value", "1");
     await expect(timelineAfterNav.getByTestId("timeline-day")).toHaveCount(1);
     await expect(timelineAfterNav).toContainText("Rentang tanggal · maksimal 1 hari");
 
@@ -219,7 +220,7 @@ test("9 revisi UI & fitur: sticky ringkasan, theme spin, pagination riwayat, tim
     await expect(timelineAfterNav.getByRole("button", { name: "Terapkan rentang" })).toBeDisabled();
 
     // Kembalikan ke 7 hari
-    await timelineAfterNav.getByLabel("Maksimal hari timeline").selectOption("7");
+    await selectOption(timelineAfterNav.getByLabel("Maksimal hari timeline"), "7");
     await expect(timelineAfterNav.getByTestId("timeline-day")).toHaveCount(7);
 
     // 5. MENU PENGATURAN PENGERJAAN: Berjajar horizontal >= 1366px tanpa horizontal scrollbar

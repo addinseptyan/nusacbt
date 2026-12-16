@@ -3,6 +3,7 @@ import pg from "pg";
 
 import { loginAsAdmin } from "./helpers";
 import { cleanupTopics, createQuestion, createTopic, selectComboboxOption, sessionDigest, suffix, testDatabase } from "./question-helpers";
+import { selectOption } from "./native-controls";
 
 async function period(client: pg.Client, tag: string) {
   return (await client.query<{ id: string }>("INSERT INTO exam_periods(name,start_date) VALUES($1,'2026-01-01') RETURNING id::text AS id", [`Keamanan Tes ${tag}`])).rows[0].id;
@@ -51,7 +52,7 @@ test("aksi menolak asal asing, anonim, field ganda, soal ganda dan jadwal palsu;
     });
     await page.getByRole("button", { name: "Tambah tes", exact: true }).click(); const form = page.getByRole("dialog", { name: "Tambah rancangan tes" });
     const name = `<img src=x onerror=alert(1)> ' OR 1=1 -- ${tag}`;
-    await form.getByLabel("Nama tes").fill(name); await form.getByLabel("Periode ujian").selectOption(periodId);
+    await form.getByLabel("Nama tes").fill(name); await selectOption(form.getByLabel("Periode ujian"), periodId);
     await form.getByLabel("Tanggal dan waktu mulai").fill("2026-11-17T08:30"); await form.getByLabel("Cari soal bank").fill(tag);
     await form.getByLabel(`Pilih soal ${q.id}`).check();
     const capturedRequest = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/data-tes/daftar");
@@ -87,7 +88,7 @@ test("periode yang dihapus saat penyimpanan menunggu menyebabkan seluruh pembuat
   try {
     periodId = await period(client, tag); await loginAsAdmin(page); await page.goto("/data-tes/daftar");
     await page.getByRole("button", { name: "Tambah tes", exact: true }).click(); const form = page.getByRole("dialog", { name: "Tambah rancangan tes" });
-    await form.getByLabel("Nama tes").fill(`Jangan ada ${tag}`); await form.getByLabel("Periode ujian").selectOption(periodId); await form.getByLabel("Tanggal dan waktu mulai").fill("2026-11-17T08:30");
+    await form.getByLabel("Nama tes").fill(`Jangan ada ${tag}`); await selectOption(form.getByLabel("Periode ujian"), periodId); await form.getByLabel("Tanggal dan waktu mulai").fill("2026-11-17T08:30");
     await blocker.query("BEGIN"); await blocker.query("DELETE FROM exam_periods WHERE id=$1", [periodId]);
     await form.getByRole("button", { name: "Simpan rancangan" }).click();
     await expect.poll(async () => (await client.query<{ waiting: boolean }>("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND wait_event_type='Lock' AND query LIKE '%FROM exam_periods WHERE id=%FOR KEY SHARE%') AS waiting")).rows[0].waiting, { timeout: 10_000 }).toBe(true);
@@ -123,11 +124,11 @@ test("batas 1000 soal diterapkan pada pilih semua dan dapat disimpan sebagai sat
     await client.query(`INSERT INTO question_bank(topic_id,prompt_text,option_a_text,option_b_text,option_c_text,option_d_text,option_e_text,correct_option)
       SELECT $1, $2 || CASE WHEN n<=1000 THEN ' PILIH ' ELSE ' EXTRA ' END || n::text, 'A','B','C','D','E','A' FROM generate_series(1,1001) AS n`, [topics[0], tag]);
     await loginAsAdmin(page); await page.goto("/data-tes/daftar"); await page.getByRole("button", { name: "Tambah tes", exact: true }).click();
-    const form = page.getByRole("dialog", { name: "Tambah rancangan tes" }); await form.getByLabel("Nama tes").fill(`Batas ${tag}`); await form.getByLabel("Periode ujian").selectOption(periodId); await form.getByLabel("Tanggal dan waktu mulai").fill("2026-11-17T08:30");
+    const form = page.getByRole("dialog", { name: "Tambah rancangan tes" }); await form.getByLabel("Nama tes").fill(`Batas ${tag}`); await selectOption(form.getByLabel("Periode ujian"), periodId); await form.getByLabel("Tanggal dan waktu mulai").fill("2026-11-17T08:30");
     await selectComboboxOption(form, "Filter mata pelajaran", `Batas Tes ${tag}`); await form.getByRole("button", { name: "Pilih semua hasil" }).click();
     await expect(form.getByRole("alert")).toContainText("melebihi batas 1000 soal");
     await form.getByLabel("Cari soal bank").fill(`${tag} PILIH`); await form.getByRole("button", { name: "Pilih semua hasil" }).click();
-    await expect(form.getByText("Urutan soal terpilih (1000)")).toBeVisible(); await form.getByRole("button", { name: "Simpan rancangan" }).click();
+    await expect(form.getByText("Soal dalam tes (1000)")).toBeVisible(); await form.getByRole("button", { name: "Simpan rancangan" }).click();
     await expect(form).toBeHidden({ timeout: 60_000 });
     const result = await client.query<{ id: string; count: string }>("SELECT e.id::text AS id,count(eq.question_id)::text AS count FROM exam_tests e LEFT JOIN exam_test_questions eq ON eq.exam_test_id=e.id WHERE e.period_id=$1 GROUP BY e.id", [periodId]);
     expect(result.rows).toHaveLength(1); expect(result.rows[0].count).toBe("1000");

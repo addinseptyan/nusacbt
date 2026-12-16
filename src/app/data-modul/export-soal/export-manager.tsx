@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { CheckSquare, CircleAlert, Download, FileText, Image as ImageIcon, Info, Search, Square } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -15,6 +16,7 @@ import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import type { QuestionLetter, QuestionTopicOption } from "@/lib/question-types";
 import { formatTopicLabel } from "@/lib/topic-validation.mjs";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 export type ExportQuestionSummary = {
   id: string;
@@ -179,9 +181,9 @@ export function ExportWordManager({
         </p>
         <form action="/data-modul/export-soal" method="get" className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
           <div>
-            <label htmlFor="export-topic" className="mb-1 block text-xs font-semibold">
+            <Label htmlFor="export-topic" className="mb-1 block text-xs font-semibold">
               Topik / Mata Pelajaran
-            </label>
+            </Label>
             <SearchableCombobox
               id="export-topic"
               name="topik"
@@ -195,9 +197,9 @@ export function ExportWordManager({
             />
           </div>
           <div>
-            <label htmlFor="export-search" className="mb-1 block text-xs font-semibold">
+            <Label htmlFor="export-search" className="mb-1 block text-xs font-semibold">
               Cari isi soal
-            </label>
+            </Label>
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
               <input
@@ -211,8 +213,8 @@ export function ExportWordManager({
             </div>
           </div>
           <div className="flex flex-wrap gap-2">
-            <Button type="submit" className="rounded-xl">Terapkan filter</Button>
-            <Button asChild variant="outline" className="rounded-xl">
+            <Button type="submit" className="">Terapkan filter</Button>
+            <Button asChild variant="outline" className="">
               <Link href="/data-modul/export-soal" prefetch={false}>Reset</Link>
             </Button>
           </div>
@@ -286,8 +288,7 @@ export function ExportWordManager({
                 const imgCount = (item.hasPromptImage ? 1 : 0) + item.optionImageCount;
                 return (
                   <li key={item.id} className="flex items-start gap-3 px-5 py-4 hover:bg-muted/30">
-                    <input
-                      type="checkbox"
+                    <FormCheckbox
                       aria-label={`Pilih soal nomor ${idx + 1}`}
                       checked={checked}
                       disabled={pending}
@@ -344,9 +345,9 @@ export function ExportWordManager({
 
           <div className="mt-4 space-y-4">
             <div>
-              <label htmlFor="export-title" className="mb-1.5 block text-xs font-semibold">
+              <Label htmlFor="export-title" className="mb-1.5 block text-xs font-semibold">
                 Judul dokumen Word
-              </label>
+              </Label>
               <input
                 id="export-title"
                 value={title}
@@ -357,9 +358,8 @@ export function ExportWordManager({
               />
             </div>
 
-            <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted/30 p-3.5 text-sm">
-              <input
-                type="checkbox"
+            <Label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted/30 p-3.5 text-sm">
+              <FormCheckbox
                 checked={includeKeys}
                 onChange={(e) => setIncludeKeys(e.target.checked)}
                 className="mt-1 size-4 accent-primary"
@@ -370,7 +370,7 @@ export function ExportWordManager({
                   Centang agar kolom Jawaban terisi 1 dan 0 sehingga dapat langsung diimpor ulang ke NusaCBT. Kosongkan jika ingin naskah latihan tanpa kunci.
                 </span>
               </span>
-            </label>
+            </Label>
 
             <Alert className="rounded-xl">
               <Info className="size-4" />
@@ -383,7 +383,7 @@ export function ExportWordManager({
               type="button"
               onClick={handleExport}
               disabled={pending || selectedIds.length === 0}
-              className="h-11 w-full rounded-xl font-semibold"
+              className="h-11 w-full font-semibold"
             >
               {pending ? <Spinner aria-hidden="true" /> : <Download className="size-4" />}{" "}
               {pending ? "Menyiapkan Word..." : `Ekspor ${selectedIds.length} soal ke Word (.docx)`}

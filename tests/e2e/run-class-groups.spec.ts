@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 
 import { loginAsAdmin } from "./helpers";
 import { cleanupTopics, createQuestion, createTopic, suffix, testDatabase } from "./question-helpers";
+import { selectOption } from "./native-controls";
 
 // Semua data fiktif dan testDatabase() menolak DB lain.
 test("peserta pelaksanaan dikelompokkan per kelas dengan pilih semua per kelas", async ({ page }) => {
@@ -39,7 +40,7 @@ test("peserta pelaksanaan dikelompokkan per kelas dengan pilih semua per kelas",
     await page.getByRole("button", { name: "Tambah pelaksanaan" }).click();
     const form = page.getByRole("dialog", { name: "Tambah pelaksanaan" });
     await expect(form).toBeVisible();
-    await form.getByLabel("Jenis pelaksanaan").selectOption("makeup");
+    await selectOption(form.getByLabel("Jenis pelaksanaan"), "makeup");
     await form.getByLabel("Nama pelaksanaan").fill(`Susulan kelas ${tag}`);
     await form.getByLabel("Tanggal dan waktu mulai").fill("2040-07-01T07:30");
 

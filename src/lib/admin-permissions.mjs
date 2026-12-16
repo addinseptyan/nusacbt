@@ -160,6 +160,13 @@ export const ADMIN_PERMISSION_DEFINITIONS = [
     description: "Membuat, mengubah matriks hak akses peran, dan menghapus peran tak terpakai.",
     sensitive: true,
   },
+  {
+    key: "templates.manage",
+    section: "Pengaturan",
+    label: "Template Soal & Peserta",
+    description: "Mengunggah versi baru, memilih versi aktif, dan menghapus versi template unduhan soal (Word) dan peserta (Excel).",
+    sensitive: false,
+  },
 ];
 
 export const ADMIN_PERMISSION_KEYS = ADMIN_PERMISSION_DEFINITIONS.map((item) => item.key);

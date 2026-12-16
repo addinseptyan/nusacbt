@@ -217,7 +217,7 @@ test("enam gambar disimpan atomik, hanya admin dapat mengakses, dan perubahan ti
 
     // Menghapus gambar pada soal kosong ditolak, sehingga keenam gambar utuh.
     let edit = await editor(page, id);
-    await edit.locator('input[name="remove_prompt"]').check();
+    await edit.getByRole("checkbox", { name: "Hapus Gambar soal tersimpan" }).check();
     await edit.getByRole("button", { name: "Simpan soal" }).click();
     await expect(edit.getByRole("alert")).toContainText("Isi soal harus berisi teks atau gambar");
     let again = (await client.query(query, [topics[0]])).rows[0];
@@ -228,13 +228,13 @@ test("enam gambar disimpan atomik, hanya admin dapat mengakses, dan perubahan ti
     const promptEditor = edit.getByRole("textbox", { name: "Isi soal", exact: true });
     await expect(promptEditor).toHaveAttribute("contenteditable", "true");
     await promptEditor.fill(`Teks pengganti ${tag}`);
-    await edit.locator('input[name="remove_A"]').check();
+    await edit.getByRole("checkbox", { name: "Hapus Gambar pilihan A tersimpan" }).check();
     await edit.getByLabel("Gambar pilihan A", { exact: true }).setInputFiles({ name: "baru.jpg", mimeType: "image/jpeg", buffer: jpeg });
     await edit.getByRole("button", { name: "Simpan soal" }).click();
     await expect(edit.getByRole("alert")).toContainText("pilih mengganti atau menghapus gambar, bukan keduanya");
     again = (await client.query(query, [topics[0]])).rows[0];
     expect(again.revision).toBe(revision);
-    await edit.locator('input[name="remove_A"]').uncheck();
+    await edit.getByRole("checkbox", { name: "Hapus Gambar pilihan A tersimpan" }).uncheck();
     await edit.getByRole("button", { name: "Simpan soal" }).click();
     await expect(edit).toBeHidden({ timeout: 30_000 });
     stored = (await client.query(query, [topics[0]])).rows[0];
@@ -250,7 +250,7 @@ test("enam gambar disimpan atomik, hanya admin dapat mengakses, dan perubahan ti
     expect(await newImage.body()).toEqual(stored.option_a_image);
 
     edit = await editor(page, id);
-    await edit.locator('input[name="remove_A"]').check();
+    await edit.getByRole("checkbox", { name: "Hapus Gambar pilihan A tersimpan" }).check();
     await edit.getByRole("button", { name: "Simpan soal" }).click();
     await expect(edit.getByRole("alert")).toContainText("Pilihan A harus berisi teks atau gambar");
     const optionAEditor = edit.getByLabel("Pilihan A", { exact: true });

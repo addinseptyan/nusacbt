@@ -53,7 +53,7 @@ export default async function RestoreDatabasePage() {
             </p>
           </div>
         </div>
-        <Button asChild variant="outline" className="h-9 rounded-xl">
+        <Button asChild variant="outline" className="h-9 ">
           <Link href="/tool/backup" prefetch={false}>
             <DatabaseBackup className="size-4" /> Backup Database
           </Link>

@@ -21,7 +21,7 @@ export function ProjectDialog() {
   return (
     <Dialog>
       <DialogTrigger asChild>
-        <Button variant="outline" className="h-10 rounded-xl bg-card px-4 font-semibold"><Info className="size-4" /> Info sistem</Button>
+        <Button variant="outline" className="h-10 bg-card px-4 font-semibold"><Info className="size-4" /> Info sistem</Button>
       </DialogTrigger>
       <DialogContent className="rounded-2xl sm:max-w-md">
         <DialogHeader>

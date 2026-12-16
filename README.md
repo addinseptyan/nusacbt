@@ -11,14 +11,14 @@ Kedua gambar berikut adalah tangkapan layar dari aplikasi NusaCBT yang berjalan.
 <p align="center">
   <img src="docs/images/nusacbt-dashboard.png" alt="Dashboard admin NusaCBT" width="100%">
 </p>
-<p align="center"><em>Dashboard admin: ringkasan peserta, bank soal, tes, dan monitoring.</em></p>
+<p align="center"><em>Dashboard admin: status peserta hari ini, token live, dan monitoring pelaksanaan tes.</em></p>
 
 <p align="center">
   <img src="docs/images/nusacbt-participant-exam.png" alt="Tampilan peserta saat mengerjakan ujian NusaCBT" width="100%">
 </p>
-<p align="center"><em>Pengerjaan tes peserta: sisa waktu, pilihan jawaban, progres, navigasi soal, dan status penyimpanan.</em></p>
+<p align="center"><em>Pengerjaan tes peserta: identitas, sisa waktu, pilihan jawaban, navigasi soal, dan status penyimpanan.</em></p>
 
-**Unduh v1.1.5:** [Installer Windows 64-bit](https://github.com/addinseptyan/nusacbt/releases/download/v1.1.5/NusaCBT-Setup-v1.1.5-win64.exe) · [Paket portable](https://github.com/addinseptyan/nusacbt/releases/download/v1.1.5/NusaCBT-v1.1.5-win64-portable.zip) · [Checksum SHA-256](https://github.com/addinseptyan/nusacbt/releases/download/v1.1.5/SHA256SUMS.txt) · [Semua rilis](https://github.com/addinseptyan/nusacbt/releases)
+**Unduh rilis terbaru:** [Semua rilis NusaCBT](https://github.com/addinseptyan/nusacbt/releases)
 
 ## Yang bisa dilakukan
 

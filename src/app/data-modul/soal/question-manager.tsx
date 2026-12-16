@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -22,6 +23,8 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { QUESTION_IMAGE_SLOTS, QUESTION_LETTERS, type Question, type QuestionImageSlot, type QuestionTopicOption } from "@/lib/question-types";
 import { formatTopicLabel } from "@/lib/topic-validation.mjs";
+import { FormCheckbox } from "@/components/form-checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 
 const PAGE_SIZE = 25;
 // Batas yang sama dengan server (QUESTION_BATCH_MAX).
@@ -47,11 +50,11 @@ function ImageField({ question, slot, hasImage, disabled }: { question: Question
   const id = `image-${slot}`;
   return (
     <div className="space-y-2 rounded-xl border border-dashed border-border bg-muted/20 p-3">
-      <label htmlFor={id} className="flex items-center gap-2 text-[12px] font-semibold"><ImageIcon className="size-4" /> {label}</label>
+      <Label htmlFor={id} className="flex items-center gap-2 text-[12px] font-semibold"><ImageIcon className="size-4" /> {label}</Label>
       {question && hasImage && <QuestionImage question={question} slot={slot} alt={`${label} yang tersimpan`} />}
       <Input id={id} type="file" name={`image_${slot}`} accept="image/png,image/jpeg" disabled={disabled} className="h-auto max-w-full py-2 text-xs" />
       <p className="text-[11px] leading-5 text-muted-foreground">PNG/JPEG, maksimal 1 MiB sebelum dan sesudah diproses. {hasImage ? "Pilih file baru untuk mengganti; gambar baru tampil setelah disimpan." : "Gambar baru tampil setelah disimpan."}</p>
-      {hasImage && <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" name={`remove_${slot}`} value="1" disabled={disabled} className="accent-primary" /> Hapus gambar tersimpan</label>}
+      {hasImage && <Label className="flex items-center gap-2 text-[12px]"><FormCheckbox name={`remove_${slot}`} value="1" aria-label={`Hapus ${label} tersimpan`} disabled={disabled} className="accent-primary" /> Hapus gambar tersimpan</Label>}
     </div>
   );
 }
@@ -129,7 +132,7 @@ function QuestionEditor({
         <form key={`${question?.id ?? "baru"}-${lockedTopicId || defaultTopicId}-${open}`} onSubmit={submit} className="space-y-5 pt-1">
           <p className="text-[11px] leading-5 text-muted-foreground">Untuk rumus Word, aktifkan “Copy MathML to the clipboard as plain text”, lalu salin satu Equation dan tempel pada posisi kursor. Salin teks/tabel terpisah dari rumus. Word 2013 belum diuji langsung.</p>
           <div className="space-y-2">
-            <label htmlFor="question-topic" className="text-sm font-semibold">Topik / mata pelajaran <span className="text-destructive">*</span></label>
+            <Label htmlFor="question-topic" className="text-sm font-semibold">Topik / mata pelajaran <span className="text-destructive">*</span></Label>
             <SearchableCombobox
               id="question-topic"
               name="topicId"
@@ -148,25 +151,25 @@ function QuestionEditor({
             )}
           </div>
           <div className="space-y-2">
-            <label htmlFor="question-prompt" className="text-sm font-semibold">Isi soal</label>
+            <Label htmlFor="question-prompt" className="text-sm font-semibold">Isi soal</Label>
             <QuestionRichEditor id="question-prompt" field="prompt" label="Isi soal" initialText={question?.prompt ?? ""} initialDocument={question?.promptRich ?? null} disabled={pending} />
             <p className="text-[11px] text-muted-foreground">Maksimal 5.000 karakter. Gunakan RTL untuk paragraf Arab. Periksa format dan rumus yang ditempel sebelum menyimpan.</p>
             <ImageField question={question} slot="prompt" hasImage={Boolean(question?.hasPromptImage)} disabled={pending} />
           </div>
-          <fieldset className="space-y-3" disabled={pending}>
+          <RadioGroup asChild name="correctOption" defaultValue={question?.correctOption ?? undefined} required><fieldset className="space-y-3" disabled={pending}>
             <legend className="text-sm font-bold">Pilihan jawaban A–E</legend>
             <p className="text-[12px] leading-5 text-muted-foreground">Setiap pilihan harus memiliki teks atau gambar. Tandai tepat satu jawaban benar.</p>
             {QUESTION_LETTERS.map((letter) => {
               const option = question?.options.find((item) => item.letter === letter);
               return (
                 <div key={letter} className="space-y-3 rounded-2xl border border-border p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor={`option-${letter}`} className="text-sm font-bold">Pilihan {letter}</label><label className="flex items-center gap-2 text-[12px] font-semibold"><input type="radio" name="correctOption" value={letter} defaultChecked={question?.correctOption === letter} required className="accent-primary" /> Jawaban {letter} benar</label></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><Label htmlFor={`option-${letter}`} className="text-sm font-bold">Pilihan {letter}</Label><Label className="flex items-center gap-2 text-[12px] font-semibold"><RadioGroupItem value={letter} className="accent-primary" /> Jawaban {letter} benar</Label></div>
                   <QuestionRichEditor id={`option-${letter}`} field={`option_${letter}`} label={`Pilihan ${letter}`} initialText={option?.text ?? ""} initialDocument={option?.rich ?? null} disabled={pending} />
                   <ImageField question={question} slot={letter} hasImage={Boolean(option?.hasImage)} disabled={pending} />
                 </div>
               );
             })}
-          </fieldset>
+          </fieldset></RadioGroup>
           <p className="text-[11px] leading-5 text-muted-foreground">Teks pilihan maksimal 2.000 karakter. Periksa setiap rumus yang ditempel; bentuk yang tidak didukung ditolak. Gambar tetap diunggah lewat file.</p>
           {error && <ErrorNotice error={error} onReload={reload} />}
           <DialogFooter className="mt-5 -mx-4 -mb-4 rounded-b-2xl">
@@ -288,10 +291,10 @@ function BatchDeleteDialog({ items, onClose, onDeleted }: { items: { id: string;
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-md" showCloseButton={!pending} onEscapeKeyDown={(event) => { if (pending) event.preventDefault(); }} onInteractOutside={(event) => { if (pending) event.preventDefault(); }}>
         <DialogHeader><DialogTitle className="text-lg font-bold">Hapus {items?.length ?? 0} soal terpilih?</DialogTitle><DialogDescription>{release ? "Soal yang dipilih beserta gambarnya akan dihapus permanen, termasuk yang masih dipakai. Relasi di tes dan jadwal dilepas; riwayat pengerjaan siswa tetap tersimpan. Tindakan ini tidak dapat dibatalkan." : "Soal yang dipilih beserta gambarnya akan dihapus permanen. Soal yang masih dipakai di tes atau jadwal ujian akan dilewati."}</DialogDescription></DialogHeader>
         {canRelease && (
-          <label className="flex items-start gap-2 rounded-lg border border-amber-400 p-3 text-sm dark:border-amber-700">
-            <input type="checkbox" className="mt-1 size-4" checked={release} disabled={pending} onChange={(event) => setRelease(event.target.checked)} />
+          <Label className="flex items-start gap-2 rounded-lg border border-amber-400 p-3 text-sm dark:border-amber-700">
+            <FormCheckbox className="mt-1 size-4" checked={release} disabled={pending} onChange={(event) => setRelease(event.target.checked)} />
             <span>Mode Dev: lepaskan juga soal yang masih dipakai tes atau jadwal, lalu hapus</span>
-          </label>
+          </Label>
         )}
         {error && <ErrorNotice error={error} onReload={reload} />}
         <DialogFooter className="flex-wrap gap-2 rounded-b-2xl">
@@ -336,14 +339,14 @@ function TopicDeleteDialog({ topic, total, onClose, onDeleted }: { topic: { id: 
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-md" showCloseButton={!pending} onEscapeKeyDown={(event) => { if (pending) event.preventDefault(); }} onInteractOutside={(event) => { if (pending) event.preventDefault(); }}>
         <DialogHeader><DialogTitle className="text-lg font-bold">Hapus semua soal mata pelajaran?</DialogTitle><DialogDescription>{release ? `Hingga ${total} soal di ${topic?.name} akan dihapus permanen, termasuk yang masih dipakai. Relasi di tes dan jadwal dilepas; riwayat pengerjaan siswa tetap tersimpan. Tindakan ini tidak dapat dibatalkan.` : `Hingga ${total} soal di ${topic?.name} akan dihapus permanen beserta gambarnya. Soal yang masih dipakai di tes atau jadwal ujian akan dilewati.`}</DialogDescription></DialogHeader>
         <div className="space-y-2">
-          <label htmlFor="confirm-topic-name" className="text-sm font-semibold">Ketik “{topic?.name}” untuk konfirmasi</label>
+          <Label htmlFor="confirm-topic-name" className="text-sm font-semibold">Ketik “{topic?.name}” untuk konfirmasi</Label>
           <Input id="confirm-topic-name" value={typed} onChange={(event) => setTyped(event.target.value)} disabled={pending} autoComplete="off" />
         </div>
         {canRelease && (
-          <label className="flex items-start gap-2 rounded-lg border border-amber-400 p-3 text-sm dark:border-amber-700">
-            <input type="checkbox" className="mt-1 size-4" checked={release} disabled={pending} onChange={(event) => setRelease(event.target.checked)} />
+          <Label className="flex items-start gap-2 rounded-lg border border-amber-400 p-3 text-sm dark:border-amber-700">
+            <FormCheckbox className="mt-1 size-4" checked={release} disabled={pending} onChange={(event) => setRelease(event.target.checked)} />
             <span>Mode Dev: lepaskan juga soal yang masih dipakai tes atau jadwal, lalu hapus</span>
-          </label>
+          </Label>
         )}
         {error && <ErrorNotice error={error} onReload={reload} />}
         <DialogFooter className="flex-wrap gap-2 rounded-b-2xl">
@@ -494,7 +497,7 @@ export function QuestionManager({
   return (
     <>
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <Button asChild variant="outline" size="sm" className="rounded-xl">
+        <Button asChild variant="outline" size="sm" className="">
           <Link href="/data-modul/topik" prefetch={false}>
             <ArrowLeft className="size-4" /> Kembali ke Mata Pelajaran
           </Link>
@@ -506,8 +509,8 @@ export function QuestionManager({
         )}
       </div>
 
-      <Alert className="mb-6 max-w-4xl rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
-        <Info className="size-4 text-[#727fc8] dark:text-indigo-300" /><AlertTitle className="text-[12px] font-bold">Bank soal</AlertTitle><AlertDescription className="mt-0.5 text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">Satu mata pelajaran, lima pilihan A–E, dan satu jawaban benar. Gunakan <Link href="/data-modul/import-soal" className="font-semibold underline">Import Soal Word</Link> atau <Link href="/data-modul/export-soal" className="font-semibold underline">Export Soal Word</Link> untuk pengelolaan massal.</AlertDescription>
+      <Alert className="mb-6 max-w-4xl rounded-2xl border-border bg-accent px-4 py-3 text-accent-foreground dark:bg-accent/40">
+        <Info className="size-4 text-primary" /><AlertTitle className="text-[12px] font-bold">Bank soal</AlertTitle><AlertDescription className="mt-0.5 text-[12px] leading-5 text-accent-foreground/80">Satu mata pelajaran, lima pilihan A–E, dan satu jawaban benar. Gunakan <Link href="/data-modul/import-soal" className="font-semibold underline">Import Soal Word</Link> atau <Link href="/data-modul/export-soal" className="font-semibold underline">Export Soal Word</Link> untuk pengelolaan massal.</AlertDescription>
       </Alert>
       {topics.length === 0 && <Alert className="mb-6 max-w-4xl rounded-2xl"><Info className="size-4" /><AlertTitle>Siapkan kategori terlebih dahulu</AlertTitle><AlertDescription>Buka <Link href="/data-modul/topik">Mata Pelajaran</Link> untuk menambah mata pelajaran sebelum membuat soal.</AlertDescription></Alert>}
       <Card className="max-w-5xl gap-0 overflow-visible overflow-x-clip rounded-[18px] bg-card py-0 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
@@ -516,10 +519,10 @@ export function QuestionManager({
           <div className="flex flex-wrap items-center gap-2">{isTopicScoped && scopedTotal > 0 && <Button variant="outline" onClick={() => setTopicDeleting(true)} className="h-10 rounded-xl px-4 font-semibold text-destructive"><Trash2 className="size-4" /> Hapus semua soal</Button>}<Button onClick={() => openEditor(null)} disabled={topics.length === 0} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah soal</Button></div>
         </div>
         <div className={isTopicScoped ? "grid gap-4 border-b border-border px-5 py-4 sm:px-6" : "grid gap-4 border-b border-border px-5 py-4 sm:grid-cols-2 sm:px-6"}>
-          <div><label htmlFor="question-search" className="mb-2 block text-[12px] font-semibold">Cari soal</label><div className="relative"><Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" /><Input id="question-search" value={query} maxLength={200} onChange={(event) => changeSearch(event.target.value)} placeholder="Cari teks soal, pilihan, atau tag (multi kata)" className="h-11 rounded-xl pl-9" /></div></div>
+          <div><Label htmlFor="question-search" className="mb-2 block text-[12px] font-semibold">Cari soal</Label><div className="relative"><Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" /><Input id="question-search" value={query} maxLength={200} onChange={(event) => changeSearch(event.target.value)} placeholder="Cari teks soal, pilihan, atau tag (multi kata)" className="h-11 rounded-xl pl-9" /></div></div>
           {!isTopicScoped && (
             <div>
-              <label htmlFor="question-filter-topic" className="mb-2 block text-[12px] font-semibold">Filter mata pelajaran</label>
+              <Label htmlFor="question-filter-topic" className="mb-2 block text-[12px] font-semibold">Filter mata pelajaran</Label>
               <SearchableCombobox
                 id="question-filter-topic"
                 options={topicOptions}
@@ -537,7 +540,7 @@ export function QuestionManager({
         {isTopicScoped && scopedTotal > 0 && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-5 py-3 text-[12px] sm:px-6">
             <div className="flex flex-wrap items-center gap-4">
-              <label className="flex items-center gap-2 font-semibold"><input type="checkbox" className="size-4 accent-primary" checked={allFilteredSelected} disabled={matching === 0 || selectingAll} onChange={toggleFiltered} /> Pilih semua hasil filter ({matching})</label>
+              <Label className="flex items-center gap-2 font-semibold"><FormCheckbox className="size-4 accent-primary" checked={allFilteredSelected} disabled={matching === 0 || selectingAll} onChange={toggleFiltered} /> Pilih semua hasil filter ({matching})</Label>
               {selectedCount > 0 && <span aria-live="polite" className="text-muted-foreground">{selectedCount} soal dipilih{overBatchLimit ? ` · maksimal ${BATCH_DELETE_MAX} soal per penghapusan` : ""}</span>}
             </div>
             {selectedCount > 0 && (
@@ -554,7 +557,7 @@ export function QuestionManager({
               const rowNumber = currentPage * PAGE_SIZE + idx + 1;
               return (
                 <li key={question.id} data-question-id={question.id} className="flex min-w-0 flex-col gap-3 p-5 sm:flex-row sm:items-start sm:gap-5 sm:px-6">
-                  <div className="flex min-w-0 flex-1 items-start gap-3">{isTopicScoped && <input type="checkbox" className="mt-1 size-4 shrink-0 accent-primary" checked={selected.has(question.id)} onChange={() => toggleQuestion(question)} aria-label={`Pilih soal ${question.id}`} />}
+                  <div className="flex min-w-0 flex-1 items-start gap-3">{isTopicScoped && <FormCheckbox className="mt-1 size-4 shrink-0 accent-primary" checked={selected.has(question.id)} onChange={() => toggleQuestion(question)} aria-label={`Pilih soal ${question.id}`} />}
                     <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-xs font-bold tabular-nums text-white shadow-xs dark:bg-emerald-500 dark:text-slate-950" aria-label={`Nomor ${rowNumber}`}>
                       {rowNumber}.
                     </span>

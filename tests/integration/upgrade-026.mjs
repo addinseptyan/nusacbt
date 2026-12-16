@@ -107,12 +107,26 @@ try {
     'tokens.manage',
   ]);
 
+  // Izin yang diizinkan constraint milik migrasi 026. Izin baru (mis. templates.manage dari 035)
+  // ditambahkan migrasi berikutnya, jadi daftarnya dibaca dari constraint, bukan dari kode aplikasi.
+  const constraintDef = (await client.query(
+    `SELECT pg_get_constraintdef(c.oid) AS def FROM pg_constraint c
+       JOIN pg_class t ON t.oid = c.conrelid JOIN pg_namespace n ON n.oid = t.relnamespace
+      WHERE n.nspname = $1 AND t.relname = 'admin_role_permissions'
+        AND c.conname = 'admin_role_permissions_permission_key_check'`,
+    [schema],
+  )).rows[0]?.def;
+  assert.ok(constraintDef, 'Constraint admin_role_permissions_permission_key_check harus ada setelah 026.');
+  const allowedKeys = [...constraintDef.matchAll(/'([a-z_]+\.[a-z_]+)'/g)].map((m) => m[1]).sort();
+  assert.equal(allowedKeys.length, 21, 'Migrasi 026 harus mengizinkan 21 kode izin.');
+  for (const key of allowedKeys) assert.ok(ADMIN_PERMISSION_KEYS.includes(key), `Kode izin ${key} tidak dikenal kode aplikasi.`);
+
   // Seluruh 21 kode izin valid harus diterima constraint CHECK.
   const customRoleId = (await client.query(
     "INSERT INTO admin_roles(slug, name, description, updated_by) VALUES('semua_izin', 'Semua Izin', 'Tes 21 izin', $1::bigint) RETURNING id::text AS id",
     [legacyAdmin],
   )).rows[0].id;
-  for (const key of ADMIN_PERMISSION_KEYS) {
+  for (const key of allowedKeys) {
     await client.query('INSERT INTO admin_role_permissions(role_id, permission_key) VALUES($1::bigint, $2)', [customRoleId, key]);
   }
 

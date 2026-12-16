@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Pencil, Tags, Trash2 } from "lucide-react";
@@ -75,7 +76,7 @@ export function TagManager({ usage, canManage }: { usage: TagUsage[]; canManage:
           {usage.map((item) => (
             <li key={item.tag.toLowerCase()} className="flex flex-wrap items-center justify-between gap-3 px-5 py-3 sm:px-6">
               <div className="flex min-w-0 flex-wrap items-center gap-2">
-                <span className="break-words rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-800 ring-1 ring-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:ring-indigo-800">{item.tag}</span>
+                <span className="break-words rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-foreground ring-1 ring-border dark:bg-accent/40 dark:text-accent-foreground dark:ring-border">{item.tag}</span>
                 <span className="text-xs text-muted-foreground">{item.count} mata pelajaran</span>
               </div>
               {canManage && (
@@ -105,7 +106,7 @@ export function TagManager({ usage, canManage }: { usage: TagUsage[]; canManage:
               </DialogHeader>
               {target.mode === "rename" && (
                 <div className="space-y-2">
-                  <label htmlFor="tag-new-name" className="text-xs font-semibold">Nama tag baru</label>
+                  <Label htmlFor="tag-new-name" className="text-xs font-semibold">Nama tag baru</Label>
                   <Input id="tag-new-name" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={30} disabled={pending} autoFocus />
                   {mergeTarget && <p className="text-xs text-amber-700 dark:text-amber-300">Tag &quot;{mergeTarget.tag}&quot; sudah ada. Keduanya akan digabung.</p>}
                 </div>

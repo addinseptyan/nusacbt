@@ -5,6 +5,7 @@ import { digestExamToken } from "../../src/lib/exam-token.mjs";
 import { loginAsAdmin } from "./helpers";
 import { suffix, testDatabase } from "./question-helpers";
 import { cleanupTokens, confirmIssue, fixtureTokenKey, globalPanel, issueForm, makeTest, openTokenHistory, showAllTokenDates, testPanel, tokenBaseline, tokenRow, visibleCode } from "./token-helpers";
+import { selectOption } from "./native-controls";
 
 test("token global dan khusus enam digit tetap terlihat, ada timer, dropdown, penggantian dan pencabutan", async ({ page }) => {
   test.setTimeout(90_000); const client = testDatabase(); await client.connect(); const before = await tokenBaseline(client); const periods: string[] = []; const tag = suffix(); const key = await fixtureTokenKey();
@@ -16,7 +17,7 @@ test("token global dan khusus enam digit tetap terlihat, ada timer, dropdown, pe
     await expect(page).toHaveURL(/\/data-tes\/token$/); await expect(page.getByText("Persiapan admin, belum untuk ujian")).toBeVisible();
     await showAllTokenDates(page);
     await expect(testPanel(page, future.testId)).toContainText("Mendatang"); await expect(testPanel(page, active.testId)).toContainText("Berlangsung (jadwal)"); await expect(testPanel(page, past.testId)).toHaveCount(0);
-    expect(await page.getByLabel("Durasi token global").locator("option").allTextContents()).toEqual(["5 menit", "15 menit", "30 menit", "1 jam", "2 jam", "6 jam", "1 hari"]);
+    await page.getByLabel("Durasi token global").click(); expect(await page.getByRole("option").allTextContents()).toEqual(["5 menit", "15 menit", "30 menit", "1 jam", "2 jam", "6 jam", "1 hari"]); await page.keyboard.press("Escape");
     await expect(globalPanel(page)).toContainText("Durasi token baru"); await expect(testPanel(page, future.testId)).toContainText("Durasi token baru");
     let form = await issueForm(page, "global", "5"); await expect(form).toContainText("dihitung segera"); await confirmIssue(form);
     let code = await visibleCode(page); const firstCode = code;
@@ -155,7 +156,7 @@ test("auto-generate token global aktifkan rotasi otomatis saat kedaluwarsa dan n
     await expect(testPanel(page, testWithTags.testId)).toContainText("IPA");
     await expect(testPanel(page, testWithTags.testId)).toContainText("Kelas-XI");
 
-    await page.getByLabel("Durasi token global").selectOption("15");
+    await selectOption(page.getByLabel("Durasi token global"), "15");
     const autoSwitch = page.getByRole("switch", { name: /Auto-generate token global/i });
     await expect(autoSwitch).toHaveAttribute("aria-checked", "false");
     await autoSwitch.click();
@@ -167,7 +168,7 @@ test("auto-generate token global aktifkan rotasi otomatis saat kedaluwarsa dan n
     expect((await client.query("SELECT enabled, duration_minutes FROM global_token_auto_rotate WHERE id=1")).rows[0]).toEqual({ enabled: true, duration_minutes: 15 });
 
     // Ubah durasi saat auto-generate aktif -> sinkron interval di DB
-    await page.getByLabel("Durasi token global").selectOption("30");
+    await selectOption(page.getByLabel("Durasi token global"), "30");
     await expect.poll(async () => (await client.query<{ duration_minutes: number }>("SELECT duration_minutes FROM global_token_auto_rotate WHERE id=1")).rows[0].duration_minutes).toBe(30);
 
     // Persingkat sisa waktu menjadi 4 detik agar hitungan mundur alami memicu auto-rotate + auto-refresh UI

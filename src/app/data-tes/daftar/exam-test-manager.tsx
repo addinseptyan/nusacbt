@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore, useTransition, type FormEvent, type KeyboardEvent, Fragment } from "react";
+import { Label } from "@/components/ui/label";
+import { useEffect, useMemo, useState, useSyncExternalStore, useTransition, type FormEvent, type KeyboardEvent, Fragment } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -34,8 +35,9 @@ import {
 import type { ExamPeriodOption, ExamTest, ExamTimeZone } from "@/lib/exam-test-types";
 import { checkExamDateAgainstPeriod, EXAM_TEST_FORM_VERSION, EXAM_TEST_MAX_DURATION, EXAM_TEST_MAX_QUESTIONS, validateExamStart, validateExamTestTags } from "@/lib/exam-test-validation.mjs";
 import type { Question, QuestionImageSlot, QuestionTopicOption } from "@/lib/question-types";
-import { summarizeTestSubjects } from "@/lib/exam-test-subjects.mjs";
 import { matchesMultiKeyword } from "@/lib/topic-validation.mjs";
+import { FormSelect } from "@/components/form-select";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 const SORT_CHANGE_EVENT = "nusacbt-exam-test-sort";
 function subscribeSort(callback: () => void) {
@@ -59,6 +61,38 @@ function getServerSortSnapshot(): ExamTestSortMode {
 }
 
 const PAGE_SIZE = 10;
+// Posisi scroll daftar tes saat membuka Pelaksanaan, dipulihkan saat kembali ke daftar.
+const RETURN_SCROLL_KEY = "nusacbt.daftar-tes.return-scroll";
+// Jenis pelaksanaan yang dimiliki tes (draf maupun dirilis), dipakai untuk pencarian daftar tes.
+function runKindSearchLabels(test: ExamTest): string[] {
+  const summary = test.runSummary;
+  if (!summary) return [];
+  const labels: string[] = [];
+  if (summary.regular.draft + summary.regular.published > 0) labels.push("Reguler");
+  if (summary.makeup.draft + summary.makeup.published > 0) labels.push("Susulan");
+  if (summary.remedial.draft + summary.remedial.published > 0) labels.push("Remidi");
+  return labels;
+}
+
+// Kata cari daftar tes disimpan per tab agar tetap ada saat masuk pelaksanaan lalu kembali.
+const DAFTAR_TES_QUERY_KEY = "nusacbt:daftar-tes:query";
+const DAFTAR_TES_QUERY_EVENT = "nusacbt:daftar-tes-query-change";
+function subscribeQuery(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  window.addEventListener(DAFTAR_TES_QUERY_EVENT, callback);
+  return () => window.removeEventListener(DAFTAR_TES_QUERY_EVENT, callback);
+}
+function getQuerySnapshot(): string {
+  try {
+    return window.sessionStorage.getItem(DAFTAR_TES_QUERY_KEY) ?? "";
+  } catch {
+    return "";
+  }
+}
+function getServerQuerySnapshot(): string {
+  return "";
+}
+
 const selectClass = "h-11 w-full rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 const dialogClass = "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-4xl";
 type Notice = { message: string; reload?: boolean } | null;
@@ -91,8 +125,17 @@ function formatLocal(value: string) {
   return `${value.slice(8, 10)}/${value.slice(5, 7)}/${value.slice(0, 4)} ${value.slice(11, 16)}`;
 }
 function SubjectChip({ subject }: { subject: { name: string; tags: string[]; count?: number } }) {
-  return <span className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full bg-indigo-50 px-3 py-1 text-xs font-bold text-indigo-800 ring-1 ring-indigo-200 dark:bg-indigo-950/60 dark:text-indigo-200 dark:ring-indigo-800"><BookOpen aria-hidden="true" className="size-3.5 shrink-0" /><span className="break-words">{subject.name}</span>{subject.tags.map((tag) => <Fragment key={tag}>{" "}<span className="rounded-full bg-white/80 px-2 py-px text-[10px] font-semibold ring-1 ring-indigo-200 dark:bg-indigo-900/70 dark:ring-indigo-700">{tag}</span></Fragment>)}{subject.count !== undefined && <span className="font-semibold opacity-75">{" "}· {subject.count} soal</span>}</span>;
+  return <span className="inline-flex max-w-full flex-wrap items-center gap-1.5 rounded-full bg-accent px-3 py-1 text-xs font-bold text-accent-foreground ring-1 ring-border dark:bg-accent/40 dark:text-accent-foreground dark:ring-border"><BookOpen aria-hidden="true" className="size-3.5 shrink-0" /><span className="break-words">{subject.name}</span>{subject.tags.map((tag) => <Fragment key={tag}>{" "}<span className="rounded-full bg-white/80 px-2 py-px text-[10px] font-semibold ring-1 ring-border dark:bg-accent/50 dark:ring-border">{tag}</span></Fragment>)}{subject.count !== undefined && <span className="font-semibold opacity-75">{" "}· {subject.count} soal</span>}</span>;
 }
+function randomPick<T>(items: T[], n: number): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy.slice(0, n);
+}
+
 function excerpt(question: Question) {
   const text = question.prompt.replace(/\s+/g, " ").trim();
   return text.length > 150 ? `${text.slice(0, 150)}…` : text || (question.hasPromptImage ? "[Gambar soal]" : "[Isi soal kosong]");
@@ -144,8 +187,24 @@ function ExamTestEditor({
   const [tagDraft, setTagDraft] = useState("");
   const [error, setError] = useState<Notice>(null); const [selectionError, setSelectionError] = useState(""); const [pending, startTransition] = useTransition();
 
-  const topicByQuestionId = useMemo(() => new Map(bank.map((question) => [question.id, { topicId: question.topicId, name: question.topicName, tags: question.topicTags ?? [] }])), [bank]);
-  const selectedSubjects = useMemo(() => summarizeTestSubjects(selected, topicByQuestionId), [selected, topicByQuestionId]);
+  const [jumlah, setJumlah] = useState("");
+  const jumlahTerisi = jumlah.trim() !== "";
+  const topicOf = (id: string) => byId.get(id)?.topicId;
+  const topicSelectedCount = topicId ? selected.filter((id) => topicOf(id) === topicId).length : 0;
+  // Urutan tetap dari `selected`; tampilan dikelompokkan per mapel.
+  const selectedGroups = useMemo(() => {
+    const order: string[] = [];
+    const map = new Map<string, string[]>();
+    for (const id of selected) {
+      const tid = byId.get(id)?.topicId ?? "__hilang";
+      if (!map.has(tid)) { map.set(tid, []); order.push(tid); }
+      map.get(tid)!.push(id);
+    }
+    return order.map((tid) => {
+      const ids = map.get(tid)!;
+      return { tid, ids, sample: tid === "__hilang" ? null : byId.get(ids[0]) ?? null };
+    });
+  }, [selected, byId]);
   const activeTopic = topics.find((topic) => topic.id === topicId) ?? null;
 
   const topicQuestionCounts = useMemo(() => {
@@ -201,11 +260,39 @@ function ExamTestEditor({
     if (selected.length + added.length > EXAM_TEST_MAX_QUESTIONS) { setSelectionError("Hasil pencarian melebihi batas 1000 soal per tes. Gunakan filter atau pilih sebagian."); return; }
     setSelectionError(""); setSelected((current) => [...current, ...added]);
   }
-  function move(index: number, direction: -1 | 1) {
+  // Acak per mapel: mengganti seluruh soal mapel itu dengan N soal acak dari semua soal mapel tersebut.
+  function acakMapel(n: number) {
+    const pool = bank.filter((question) => question.topicId === topicId).map((question) => question.id);
+    if (n > pool.length) { setSelectionError(`Mapel ini hanya punya ${pool.length} soal.`); return; }
+    const others = selected.filter((id) => topicOf(id) !== topicId);
+    if (others.length + n > EXAM_TEST_MAX_QUESTIONS) { setSelectionError(`Melebihi batas ${EXAM_TEST_MAX_QUESTIONS} soal per tes.`); return; }
+    setSelectionError(""); setSelected([...others, ...randomPick(pool, n)]);
+  }
+  // Tanpa jumlah: pilih semua hasil. Dengan jumlah: acak per mapel yang difilter.
+  function pilihHasil() {
+    const raw = jumlah.trim();
+    if (raw !== "") {
+      const n = Number(raw);
+      if (!Number.isInteger(n) || n < 1) { setSelectionError("Jumlah soal acak harus bilangan bulat minimal 1."); return; }
+      if (!topicId) { setSelectionError("Pilih mata pelajaran dulu untuk acak."); return; }
+      acakMapel(n);
+      return;
+    }
+    selectAll();
+  }
+  function lepasMapel(tid: string) { setSelected((current) => current.filter((id) => topicOf(id) !== tid)); setSelectionError(""); }
+  // Naik/turun hanya di dalam mapel yang sama.
+  function moveInGroup(id: string, direction: -1 | 1) {
     setSelected((current) => {
-      const nextIndex = index + direction;
-      if (nextIndex < 0 || nextIndex >= current.length) return current;
-      const next = [...current]; [next[index], next[nextIndex]] = [next[nextIndex], next[index]]; return next;
+      const tid = topicOf(id);
+      const positions = current.reduce<number[]>((acc, item, index) => (topicOf(item) === tid ? [...acc, index] : acc), []);
+      const at = current.indexOf(id);
+      const k = positions.indexOf(at);
+      const target = positions[k + direction];
+      if (k < 0 || target === undefined) return current;
+      const next = [...current];
+      [next[at], next[target]] = [next[target], next[at]];
+      return next;
     });
   }
   function addDraftTags(rawText: string) {
@@ -261,11 +348,11 @@ function ExamTestEditor({
       <form onSubmit={submit} className="space-y-5 pt-1">
         <input type="hidden" name="timeZone" value={defaultTimeZone} />
         <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2 sm:col-span-2"><label htmlFor="test-name" className="text-sm font-semibold">Nama tes <span className="text-destructive">*</span></label><Input id="test-name" name="name" maxLength={200} defaultValue={test?.name ?? ""} required disabled={pending} placeholder="Contoh: Matematika Semester Ganjil" className="h-11 rounded-xl" /></div>
-          <div className="space-y-2"><label htmlFor="test-period" className="text-sm font-semibold">Periode ujian <span className="text-destructive">*</span></label><select id="test-period" name="periodId" value={periodId} onChange={(event) => setPeriodId(event.target.value)} required disabled={pending} className={selectClass}><option value="">Pilih periode</option>{periods.map((period) => <option key={period.id} value={period.id}>{period.name} ({period.startDate}{period.endDate ? ` – ${period.endDate}` : " dan seterusnya"})</option>)}</select></div>
+          <div className="space-y-2 sm:col-span-2"><Label htmlFor="test-name" className="text-sm font-semibold">Nama tes <span className="text-destructive">*</span></Label><Input id="test-name" name="name" maxLength={200} defaultValue={test?.name ?? ""} required disabled={pending} placeholder="Contoh: Matematika Semester Ganjil" className="h-11 rounded-xl" /></div>
+          <div className="space-y-2"><Label htmlFor="test-period" className="text-sm font-semibold">Periode ujian <span className="text-destructive">*</span></Label><FormSelect id="test-period" name="periodId" value={periodId} onChange={(event) => setPeriodId(event.target.value)} required disabled={pending} className={selectClass}><option value="">Pilih periode</option>{periods.map((period) => <option key={period.id} value={period.id}>{period.name} ({period.startDate}{period.endDate ? ` – ${period.endDate}` : " dan seterusnya"})</option>)}</FormSelect></div>
           <div className="space-y-2"><span className="block text-sm font-semibold">Zona waktu</span><div className="flex h-11 items-center rounded-xl border border-input bg-muted/40 px-3 text-sm font-medium text-muted-foreground">{defaultTimeZone} · mengikuti Pengaturan Aplikasi</div></div>
-          <div className="space-y-2"><label htmlFor="test-start" className="text-sm font-semibold">Tanggal dan waktu mulai <span className="text-destructive">*</span></label><Input id="test-start" name="startLocal" type="datetime-local" min="2000-01-01T00:00" max="2100-12-31T23:59" step={60} value={startLocal} onChange={(event) => setStartLocal(event.target.value)} required disabled={pending} className="h-11 rounded-xl" /></div>
-          <div className="space-y-2"><label htmlFor="test-duration" className="text-sm font-semibold">Durasi (menit) <span className="text-destructive">*</span></label><Input id="test-duration" name="durationMinutes" type="number" min={1} max={EXAM_TEST_MAX_DURATION} step={1} value={duration} onChange={(event) => setDuration(event.target.value)} required disabled={pending} className="h-11 rounded-xl" /></div>
+          <div className="space-y-2"><Label htmlFor="test-start" className="text-sm font-semibold">Tanggal dan waktu mulai <span className="text-destructive">*</span></Label><Input id="test-start" name="startLocal" type="datetime-local" min="2000-01-01T00:00" max="2100-12-31T23:59" step={60} value={startLocal} onChange={(event) => setStartLocal(event.target.value)} required disabled={pending} className="h-11 rounded-xl" /></div>
+          <div className="space-y-2"><Label htmlFor="test-duration" className="text-sm font-semibold">Durasi (menit) <span className="text-destructive">*</span></Label><Input id="test-duration" name="durationMinutes" type="number" min={1} max={EXAM_TEST_MAX_DURATION} step={1} value={duration} onChange={(event) => setDuration(event.target.value)} required disabled={pending} className="h-11 rounded-xl" /></div>
         </div>
         {periodDateWarning && (
           <Alert role="status" className="rounded-xl border-amber-300 bg-amber-50/80 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
@@ -277,9 +364,9 @@ function ExamTestEditor({
         <p className="rounded-xl bg-muted/50 p-3 text-xs leading-5 text-muted-foreground">Ini adalah jadwal dasar rancangan; waktu tiap sesi diatur pada Pelaksanaan. Waktu memakai zona sekolah ({defaultTimeZone}), bukan zona browser. Akhir terjadwal = mulai + durasi.{end && <> Perkiraan akhir: <strong className="text-foreground">{formatLocal(end)} {defaultTimeZone}</strong>.</>} Peserta yang masuk terlambat hanya mendapat sisa waktu hingga akhir terjadwal.</p>
 
         <div className="space-y-2 rounded-xl border border-border p-4">
-          <label htmlFor="test-tag-input" className="flex items-center gap-1.5 text-sm font-bold">
+          <Label htmlFor="test-tag-input" className="flex items-center gap-1.5 text-sm font-bold">
             <Tag className="size-3.5 text-primary" /> Tag tes (opsional)
-          </label>
+          </Label>
           <div className="flex gap-2">
             <Input
               id="test-tag-input"
@@ -340,18 +427,42 @@ function ExamTestEditor({
           <p className="text-[11px] leading-5 text-muted-foreground">Tag diurutkan otomatis secara alfabet dan memudahkan pencarian tes di monitoring maupun rekap. Maksimal 10 tag (30 karakter/tag).</p>
         </div>
 
-        <fieldset disabled={pending} className="space-y-2 rounded-xl border border-border p-4"><legend className="px-1 text-sm font-bold">Pengaturan acak</legend><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="shuffleQuestions" value="1" defaultChecked={test?.shuffleQuestions ?? false} className="size-4 accent-primary" /> Acak urutan soal</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="shuffleOptions" value="1" defaultChecked={test?.shuffleOptions ?? false} className="size-4 accent-primary" /> Acak urutan pilihan jawaban</label><p className="text-xs leading-5 text-muted-foreground">Urutan diacak saat mulai sesuai pengaturan ini dan tetap untuk pengerjaan yang sama.</p></fieldset>
+        <fieldset disabled={pending} className="space-y-2 rounded-xl border border-border p-4"><legend className="px-1 text-sm font-bold">Pengaturan acak</legend><Label className="flex items-center gap-2 text-sm"><FormCheckbox name="shuffleQuestions" value="1" defaultChecked={test?.shuffleQuestions ?? false} className="size-4 accent-primary" /> Acak urutan soal</Label><Label className="flex items-center gap-2 text-sm"><FormCheckbox name="shuffleOptions" value="1" defaultChecked={test?.shuffleOptions ?? false} className="size-4 accent-primary" /> Acak urutan pilihan jawaban</Label><p className="text-xs leading-5 text-muted-foreground">Urutan diacak saat mulai sesuai pengaturan ini dan tetap untuk pengerjaan yang sama.</p></fieldset>
         <fieldset disabled={pending} className="space-y-3 rounded-xl border border-border p-4"><legend className="px-1 text-sm font-bold">Pilih soal dari bank</legend>
           <p className="text-xs leading-5 text-muted-foreground">Boleh kosong saat menyusun rancangan. Pilih maksimal 1000 soal. Saat acak soal tidak aktif, urutan mengikuti daftar soal terpilih di bawah. Perubahan isi soal di bank akan terlihat pada rancangan ini.</p>
-          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm dark:border-indigo-800 dark:bg-indigo-950/50" aria-label="Mata pelajaran yang difilter"><BookOpen aria-hidden="true" className="size-4 shrink-0 text-indigo-700 dark:text-indigo-300" /><span className="font-semibold text-indigo-900 dark:text-indigo-100">Mata pelajaran yang difilter:</span>{activeTopic ? <SubjectChip subject={{ name: activeTopic.name, tags: activeTopic.tags ?? [] }} /> : <span className="rounded-full bg-indigo-600 px-3 py-0.5 text-xs font-bold text-white">Semua mata pelajaran</span>}</div>
-          <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><label htmlFor="test-question-search" className="text-xs font-semibold">Cari soal bank</label><Input id="test-question-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); setPreviewId(null); }} placeholder="Cari nama, tag, atau isi soal (multi kata)" className="h-10" /></div><div className="space-y-1"><label htmlFor="test-topic" className="text-xs font-semibold">Filter mata pelajaran</label><SearchableCombobox id="test-topic" options={topicOptions} value={topicId} onChange={(nextValue) => { setTopicId(nextValue); setPage(0); setPreviewId(null); }} placeholder={`Semua mata pelajaran (${bank.length} soal)`} searchPlaceholder="Cari nama atau tag (mis. matematika kelas x)..." emptyOptionLabel={`Semua mata pelajaran (${bank.length} soal)`} disabled={pending} /></div></div>
-          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">{filtered.length} soal cocok · {selected.length} terpilih</p><Button type="button" variant="outline" size="sm" onClick={selectAll} disabled={!filtered.length}>Pilih semua hasil</Button></div>
+          <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border bg-accent p-3 text-sm dark:border-border dark:bg-accent/40" aria-label="Mata pelajaran yang difilter"><BookOpen aria-hidden="true" className="size-4 shrink-0 text-primary dark:text-primary" /><span className="font-semibold text-accent-foreground dark:text-accent-foreground">Mata pelajaran yang difilter:</span>{activeTopic ? <SubjectChip subject={{ name: activeTopic.name, tags: activeTopic.tags ?? [] }} /> : <span className="rounded-full bg-primary px-3 py-0.5 text-xs font-bold text-white">Semua mata pelajaran</span>}</div>
+          <div className="grid gap-3 sm:grid-cols-2"><div className="space-y-1"><Label htmlFor="test-question-search" className="text-xs font-semibold">Cari soal bank</Label><Input id="test-question-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); setPreviewId(null); }} placeholder="Cari nama, tag, atau isi soal (multi kata)" className="h-10" /></div><div className="space-y-1"><Label htmlFor="test-topic" className="text-xs font-semibold">Filter mata pelajaran</Label><SearchableCombobox id="test-topic" options={topicOptions} value={topicId} onChange={(nextValue) => { setTopicId(nextValue); setPage(0); setPreviewId(null); }} placeholder={`Semua mata pelajaran (${bank.length} soal)`} searchPlaceholder="Cari nama atau tag (mis. matematika kelas x)..." emptyOptionLabel={`Semua mata pelajaran (${bank.length} soal)`} disabled={pending} /></div></div>
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-muted-foreground">Dipilih {selected.length} dari {bank.length} soal bank</p><div className="flex flex-wrap items-center gap-2"><Input type="number" min={1} inputMode="numeric" aria-label="Jumlah soal acak dari mapel" placeholder="Jumlah" value={jumlah} onChange={(event) => setJumlah(event.target.value)} className="h-9 w-24" /><Button type="button" variant="outline" size="sm" onClick={pilihHasil} disabled={!filtered.length || (jumlahTerisi && !topicId)}>{jumlahTerisi ? (topicSelectedCount ? `Acak ulang ${jumlah.trim()} dari mapel ini` : `Acak ${jumlah.trim()} dari mapel ini`) : "Pilih semua hasil"}</Button></div></div>
+          {jumlahTerisi && !topicId && <p className="text-xs text-muted-foreground">Pilih mata pelajaran dulu. Acak berjalan per mapel dan mengabaikan kotak pencarian.</p>}
           {selectionError && <p role="alert" className="text-xs text-destructive">{selectionError}</p>}
-          {bankStatus!=="ready" ? <QuestionBankNotice status={bankStatus} error={bankError} onRetry={retryBank} /> : !bank.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Belum ada soal. <Link href="/data-modul/soal" className="font-semibold text-primary underline">Buka Bank Soal</Link>.</p> : !filtered.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Tidak ada soal yang cocok dengan filter.</p> : <ul aria-label="Hasil soal bank" className="divide-y divide-border rounded-xl border border-border">{visible.map((question, idx) => <li key={question.id} className="min-w-0 p-3"><div className="flex items-start gap-2"><label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2"><input type="checkbox" aria-label={`Pilih soal ${question.id}`} checked={selectedSet.has(question.id)} onChange={() => toggle(question.id)} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0 text-xs leading-5"><span className="font-bold">{currentPage * PAGE_SIZE + idx + 1}. {question.topicName}</span>{(question.topicTags ?? []).length > 0 && <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">{(question.topicTags ?? []).map((tag) => <Badge key={tag} variant="outline" className="px-1.5 py-0 text-[10px] font-medium">{tag}</Badge>)}</span>}<span className="block break-words text-muted-foreground">{excerpt(question)}</span></span></label><Button type="button" variant="ghost" size="sm" aria-label={`Lihat isi soal ${question.id}`} aria-expanded={previewId === question.id} onClick={() => setPreviewId(previewId === question.id ? null : question.id)}><Eye className="size-4" /> Lihat</Button></div>{previewId === question.id && <QuestionPreview key={question.id} question={question} />}</li>)}</ul>}
+          {bankStatus!=="ready" ? <QuestionBankNotice status={bankStatus} error={bankError} onRetry={retryBank} /> : !bank.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Belum ada soal. <Link href="/data-modul/soal" className="font-semibold text-primary underline">Buka Bank Soal</Link>.</p> : !filtered.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Tidak ada soal yang cocok dengan filter.</p> : <ul aria-label="Hasil soal bank" className="divide-y divide-border rounded-xl border border-border">{visible.map((question, idx) => <li key={question.id} className="min-w-0 p-3"><div className="flex items-start gap-2"><Label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2"><FormCheckbox aria-label={`Pilih soal ${question.id}`} checked={selectedSet.has(question.id)} onChange={() => toggle(question.id)} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0 text-xs leading-5"><span className="font-bold">{currentPage * PAGE_SIZE + idx + 1}. {question.topicName}</span>{(question.topicTags ?? []).length > 0 && <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">{(question.topicTags ?? []).map((tag) => <Badge key={tag} variant="outline" className="px-1.5 py-0 text-[10px] font-medium">{tag}</Badge>)}</span>}<span className="block break-words text-muted-foreground">{excerpt(question)}</span></span></Label><Button type="button" variant="ghost" size="sm" aria-label={`Lihat isi soal ${question.id}`} aria-expanded={previewId === question.id} onClick={() => setPreviewId(previewId === question.id ? null : question.id)}><Eye className="size-4" /> Lihat</Button></div>{previewId === question.id && <QuestionPreview key={question.id} question={question} />}</li>)}</ul>}
           {filtered.length > PAGE_SIZE && <div className="flex items-center justify-between gap-2 text-xs"><span>Halaman {currentPage + 1} dari {pageCount}</span><div className="flex gap-2"><Button type="button" variant="outline" size="sm" disabled={currentPage === 0} onClick={() => { setPage(currentPage - 1); setPreviewId(null); }}><ChevronLeft className="size-4" /> Sebelumnya</Button><Button type="button" variant="outline" size="sm" disabled={currentPage + 1 >= pageCount} onClick={() => { setPage(currentPage + 1); setPreviewId(null); }}>Berikutnya <ChevronRight className="size-4" /></Button></div></div>}
-          <div className="space-y-2 border-t border-border pt-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-bold">Urutan soal terpilih ({selected.length})</p><Button type="button" variant="ghost" size="sm" disabled={!selected.length} onClick={() => { setSelected([]); setSelectionError(""); }}>Lepas semua</Button></div>
-            {selectedSubjects.length > 0 && <div className="flex flex-wrap items-center gap-1.5" aria-label="Mata pelajaran soal terpilih"><span className="text-xs font-semibold text-muted-foreground">Soal terpilih berasal dari:</span>{selectedSubjects.map((subject) => <SubjectChip key={subject.topicId} subject={subject} />)}</div>}
-            {!selected.length ? <p className="text-xs text-muted-foreground">Belum ada soal terpilih.</p> : <ol aria-label="Urutan soal terpilih" className="max-h-64 space-y-2 overflow-y-auto pr-1">{selected.map((id, index) => <li key={id} className="flex min-w-0 items-center gap-1 rounded-lg bg-muted/40 p-2 text-xs"><span className="min-w-0 flex-1 break-words">{index + 1}. {byId.has(id) ? <><span className="font-bold text-indigo-700 dark:text-indigo-300">{byId.get(id)!.topicName}</span>{(byId.get(id)!.topicTags ?? []).length > 0 && <span className="ml-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-300">({byId.get(id)!.topicTags!.join(", ")})</span>} · {excerpt(byId.get(id)!)}</> : "Soal tidak ditemukan; muat ulang daftar."}</span><Button type="button" variant="ghost" size="icon-sm" disabled={index === 0} aria-label={`Naikkan soal ${id}`} onClick={() => move(index, -1)}><ArrowUp className="size-4" /></Button><Button type="button" variant="ghost" size="icon-sm" disabled={index === selected.length - 1} aria-label={`Turunkan soal ${id}`} onClick={() => move(index, 1)}><ArrowDown className="size-4" /></Button><Button type="button" variant="ghost" size="icon-sm" aria-label={`Lepas soal ${id}`} onClick={() => toggle(id)}><X className="size-4" /></Button></li>)}</ol>}
+          <div className="space-y-3 border-t border-border pt-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="space-y-0.5">
+                <p className="text-sm font-bold">Soal dalam tes ({selected.length})</p>
+                <p className="text-xs text-muted-foreground">Urutan per mapel mengikuti Pengaturan acak di atas.</p>
+              </div>
+              <Button type="button" variant="ghost" size="sm" disabled={!selected.length} onClick={() => { setSelected([]); setSelectionError(""); }}>Lepas semua</Button>
+            </div>
+            {!selectedGroups.length ? <p className="text-xs text-muted-foreground">Belum ada soal terpilih.</p> : selectedGroups.map((group) => (
+              <div key={group.tid} className="space-y-2 rounded-xl border border-border p-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  {group.sample ? <SubjectChip subject={{ name: group.sample.topicName, tags: group.sample.topicTags ?? [], count: group.ids.length }} /> : <span className="text-xs font-semibold text-destructive">Soal tidak ditemukan; muat ulang daftar.</span>}
+                  <Button type="button" variant="ghost" size="sm" onClick={() => lepasMapel(group.tid)}>Lepas mapel ini</Button>
+                </div>
+                <ol aria-label={`Urutan soal ${[group.sample?.topicName ?? "tidak ditemukan", ...(group.sample?.topicTags ?? [])].join(" ")}`} className="max-h-64 space-y-2 overflow-y-auto pr-1">
+                  {group.ids.map((id, index) => (
+                    <li key={id} className="flex min-w-0 items-center gap-1 rounded-lg bg-muted/40 p-2 text-xs">
+                      <span className="min-w-0 flex-1 break-words">{index + 1}. {byId.has(id) ? excerpt(byId.get(id)!) : "Soal tidak ditemukan; muat ulang daftar."}</span>
+                      <Button type="button" variant="ghost" size="icon-sm" disabled={index === 0} aria-label={`Naikkan soal ${id}`} onClick={() => moveInGroup(id, -1)}><ArrowUp className="size-4" /></Button>
+                      <Button type="button" variant="ghost" size="icon-sm" disabled={index === group.ids.length - 1} aria-label={`Turunkan soal ${id}`} onClick={() => moveInGroup(id, 1)}><ArrowDown className="size-4" /></Button>
+                      <Button type="button" variant="ghost" size="icon-sm" aria-label={`Lepas soal ${id}`} onClick={() => toggle(id)}><X className="size-4" /></Button>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ))}
           </div>
         </fieldset>
         {error && <ErrorNotice error={error} onReload={reload} />}
@@ -413,7 +524,15 @@ export function ExamTestManager({
   clock: TimelineClock;
   defaultTimeZone?: ExamTimeZone;
 }) {
-  const [query, setQuery] = useState(""); const [periodId, setPeriodId] = useState(""); const [tagFilter, setTagFilter] = useState(""); const [page, setPage] = useState(0);
+  const query = useSyncExternalStore(subscribeQuery, getQuerySnapshot, getServerQuerySnapshot);
+  const [periodId, setPeriodId] = useState(""); const [tagFilter, setTagFilter] = useState(""); const [page, setPage] = useState(0);
+  function updateQuery(value: string) {
+    try {
+      window.sessionStorage.setItem(DAFTAR_TES_QUERY_KEY, value);
+    } catch { /* Abaikan error penyimpanan browser; pencarian tetap jalan. */ }
+    window.dispatchEvent(new Event(DAFTAR_TES_QUERY_EVENT));
+    setPage(0);
+  }
   const sortMode = useSyncExternalStore(subscribeSort, getSortSnapshot, getServerSortSnapshot);
   const [editorOpen, setEditorOpen] = useState(false); const [editing, setEditing] = useState<ExamTest | null>(null); const [deleting, setDeleting] = useState<ExamTest | null>(null);
   const [cascadeTest, setCascadeTest] = useState<ExamTest | null>(null);
@@ -426,6 +545,30 @@ export function ExamTestManager({
     window.dispatchEvent(new Event(SORT_CHANGE_EVENT));
     setPage(0);
   }
+
+  useEffect(() => {
+    const remember = (event: MouseEvent) => {
+      const link = event.target instanceof Element ? event.target.closest("a[href]") : null;
+      if (!link?.getAttribute("href")?.startsWith("/data-tes/daftar/")) return;
+      try { window.sessionStorage.setItem(RETURN_SCROLL_KEY, String(window.scrollY)); } catch { /* Abaikan error penyimpanan browser. */ }
+    };
+    document.addEventListener("click", remember, true);
+    return () => document.removeEventListener("click", remember, true);
+  }, []);
+
+  useEffect(() => {
+    // requestAnimationFrame agar setelah Next.js menggulir halaman baru ke atas.
+    const frame = window.requestAnimationFrame(() => {
+      let saved: string | null = null;
+      try {
+        saved = window.sessionStorage.getItem(RETURN_SCROLL_KEY);
+        window.sessionStorage.removeItem(RETURN_SCROLL_KEY);
+      } catch { /* Abaikan error penyimpanan browser. */ }
+      const y = saved === null ? NaN : Number(saved);
+      if (Number.isFinite(y) && y > 0) window.scrollTo(0, y);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, []);
 
   const allTestTags = useMemo(() => {
     const map = new Map<string, string>();
@@ -444,31 +587,31 @@ export function ExamTestManager({
       (test) =>
         (!periodId || test.periodId === periodId) &&
         (!normalizedTag || (test.tags ?? []).some((tag) => tag.toLowerCase() === normalizedTag)) &&
-        matchesMultiKeyword(query, [test.name, test.periodName, test.id, ...(test.tags ?? [])]),
+        matchesMultiKeyword(query, [test.name, test.periodName, test.id, ...(test.tags ?? []), ...runKindSearchLabels(test)]),
     );
     return sortExamTests(matching, sortMode);
   }, [tests, periodId, normalizedTag, query, sortMode]);
   const pages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE)); const currentPage = Math.min(page, pages - 1); const visible = filtered.slice(currentPage * PAGE_SIZE, (currentPage + 1) * PAGE_SIZE);
   function openEditor(test: ExamTest | null) { setEditing(test); setEditorOpen(true); }
   return <TooltipProvider delayDuration={350}>
-    <Alert className="mb-6 max-w-4xl rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200"><Info className="size-4" /><AlertTitle className="text-[12px] font-bold">Pengelolaan jadwal &amp; pelaksanaan tes</AlertTitle><AlertDescription className="text-[12px] leading-5">Peserta hanya melihat pelaksanaan yang dirilis untuknya. Atur kelompok sesi per periode, buat pelaksanaan reguler, susulan, atau remidi pada tiap tes, lalu rilis sesuai jadwal.</AlertDescription></Alert>
+    <Alert className="mb-6 max-w-4xl rounded-2xl border-border bg-accent px-4 py-3 text-accent-foreground dark:bg-accent/40"><Info className="size-4" /><AlertTitle className="text-[12px] font-bold">Pengelolaan jadwal &amp; pelaksanaan tes</AlertTitle><AlertDescription className="text-[12px] leading-5">Peserta hanya melihat pelaksanaan yang dirilis untuknya. Atur kelompok sesi per periode, buat pelaksanaan reguler, susulan, atau remidi pada tiap tes, lalu rilis sesuai jadwal.</AlertDescription></Alert>
     {!periods.length && <Alert className="mb-5 rounded-2xl"><Info className="size-4" /><AlertTitle>Periode diperlukan</AlertTitle><AlertDescription>Buat periode terlebih dahulu di <Link href="/data-peserta/periode" className="font-semibold text-primary underline">Periode Ujian</Link>.</AlertDescription></Alert>}
     <ExamTimeline items={timeline} clock={clock} defaultTimeZone={defaultTimeZone} onEditBase={(id) => { const test = tests.find((item) => item.id === id); if (test) openEditor(test); }} />
     <Card className="gap-0 overflow-hidden rounded-[18px] bg-card py-0 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:px-6"><div><div className="flex items-center gap-2.5"><h2 className="text-[15px] font-bold">Rancangan tes</h2><Badge variant="secondary" className="rounded-full text-[10px]">{tests.length} tes</Badge></div><p className="mt-1 text-[12px] text-muted-foreground">Kelola jadwal, susunan soal, dan akses pelaksanaan tiap tes.</p></div><div className="flex flex-wrap gap-2"><Tooltip><TooltipTrigger asChild><Button asChild variant="outline" className="h-10 rounded-xl px-4 font-semibold"><Link href="/data-tes/daftar/sesi">Atur kelompok sesi</Link></Button></TooltipTrigger><TooltipContent sideOffset={6}>Bagi siswa ke kelompok tetap per periode.</TooltipContent></Tooltip><Button onClick={() => openEditor(null)} disabled={!periods.length} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah tes</Button></div></div>
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:px-6"><div><div className="flex items-center gap-2.5"><h2 className="text-[15px] font-bold">Rancangan tes</h2><Badge variant="secondary" className="rounded-full text-[10px]">{tests.length} tes</Badge></div><p className="mt-1 text-[12px] text-muted-foreground">Kelola jadwal, susunan soal, dan akses pelaksanaan tiap tes.</p></div><div className="flex flex-wrap gap-2"><Tooltip><TooltipTrigger asChild><Button asChild variant="outline" className="h-10 px-4 font-semibold"><Link href="/data-tes/daftar/sesi">Atur kelompok sesi</Link></Button></TooltipTrigger><TooltipContent sideOffset={6}>Bagi siswa ke kelompok tetap per periode.</TooltipContent></Tooltip><Button onClick={() => openEditor(null)} disabled={!periods.length} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah tes</Button></div></div>
       <div className="space-y-3 border-b border-border p-5 sm:px-6">
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          <div className="relative"><Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" /><Input aria-label="Cari tes" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari nama, tag, atau periode tes" className="h-10 pl-9" /></div>
-          <select aria-label="Filter periode tes" value={periodId} onChange={(event) => { setPeriodId(event.target.value); setPage(0); }} className={selectClass}><option value="">Semua periode</option>{periods.map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}</select>
+          <div className="relative"><Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" /><Input aria-label="Cari tes" value={query} onChange={(event) => updateQuery(event.target.value)} placeholder="Cari nama, tag, periode, atau jenis pelaksanaan" className="h-10 pl-9" /></div>
+          <FormSelect aria-label="Filter periode tes" value={periodId} onChange={(event) => { setPeriodId(event.target.value); setPage(0); }} className={selectClass}><option value="">Semua periode</option>{periods.map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}</FormSelect>
           <div className="relative flex items-center sm:col-span-2 lg:col-span-1">
             <ArrowUpDown className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
-            <select aria-label="Urutkan daftar tes" value={sortMode} onChange={(event) => changeSort(event.target.value)} className={`${selectClass} pl-9`}>
+            <FormSelect aria-label="Urutkan daftar tes" value={sortMode} onChange={(event) => changeSort(event.target.value)} className={`${selectClass} pl-9`}>
               {EXAM_TEST_SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   Urutkan: {option.label}
                 </option>
               ))}
-            </select>
+            </FormSelect>
           </div>
         </div>
         {allTestTags.length > 0 && (

@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -39,6 +40,8 @@ import {
 } from "@/lib/participant-card-filter.mjs";
 import type { CardListRow, CardPageData, PreparedCards } from "@/lib/participant-card-types";
 import type { PasswordCandidate } from "@/lib/participant-password-types";
+import { FormSelect } from "@/components/form-select";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 type Selection = { filters: string; candidates: PasswordCandidate[] };
 type Preview = { selection: Selection; includePassword: boolean; result: PreparedCards };
@@ -71,17 +74,11 @@ function GroupCheckbox({
   ariaLabel: string;
   onChange: (checked: boolean) => void;
 }) {
-  const ref = useRef<HTMLInputElement>(null);
-  useEffect(() => {
-    if (ref.current) ref.current.indeterminate = Boolean(indeterminate);
-  }, [indeterminate]);
   return (
-    <input
-      ref={ref}
-      type="checkbox"
+    <FormCheckbox
       className="size-4 shrink-0 accent-primary"
       aria-label={ariaLabel}
-      checked={checked}
+      checked={indeterminate ? "indeterminate" : checked}
       disabled={disabled}
       onChange={(event) => onChange(event.target.checked)}
     />
@@ -314,8 +311,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
   const renderStudentRow = (row: CardListRow) => (
     <tr key={row.studentId} data-student-row="true" className="border-t border-border hover:bg-muted/20">
       <td className="w-11 px-4 py-3 align-middle">
-        <input
-          type="checkbox"
+        <FormCheckbox
           className="size-4 shrink-0 accent-primary"
           aria-label={`Pilih ${row.studentName} NISN ${row.nisn}`}
           checked={chosen.has(row.studentId)}
@@ -349,10 +345,10 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
         {filters.sort !== "nama_az" && <input type="hidden" name="urut" value={filters.sort} />}
         {filters.groupBy !== "individu" && <input type="hidden" name="kelompok" value={filters.groupBy} />}
         {activePeriods.length > 1 && (
-          <div><label htmlFor="card-period" className="mb-1 block text-xs font-semibold">Periode aktif</label><select id="card-period" name="periode" value={formPeriod} onChange={(event) => setFormPeriod(event.target.value)} className={selectClass}>{activePeriods.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></div>
+          <div><Label htmlFor="card-period" className="mb-1 block text-xs font-semibold">Periode aktif</Label><FormSelect id="card-period" name="periode" value={formPeriod} onChange={(event) => setFormPeriod(event.target.value)} className={selectClass}>{activePeriods.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</FormSelect></div>
         )}
         <div>
-          <label htmlFor="card-class" className="mb-1 block text-xs font-semibold">Kelas / rombel</label>
+          <Label htmlFor="card-class" className="mb-1 block text-xs font-semibold">Kelas / rombel</Label>
           <Popover open={classOpen} onOpenChange={(open) => { setClassOpen(open); if (open) setClassSearch(""); }}>
             <PopoverTrigger asChild>
               <button
@@ -399,20 +395,19 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
               </div>
               <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
                 {unknownClasses.filter((id) => formClassIds.includes(id)).map((id) => (
-                  <label key={id} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-amber-700 hover:bg-muted dark:text-amber-300">
+                  <Label key={id} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-amber-700 hover:bg-muted dark:text-amber-300">
                     <span className="flex min-w-0 items-center gap-2">
-                      <input type="checkbox" className="size-4 accent-primary" checked onChange={() => toggleFormClass(id)} />
+                      <FormCheckbox className="size-4 accent-primary" checked onChange={() => toggleFormClass(id)} />
                       <span className="truncate">Kelas tidak tersedia ({id})</span>
                     </span>
-                  </label>
+                  </Label>
                 ))}
                 {filteredClasses.length === 0 ? (
                   <p className="px-2 py-3 text-center text-xs text-muted-foreground">Tidak ada kelas yang cocok.</p>
                 ) : filteredClasses.map((item) => (
-                  <label key={item.id} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
+                  <Label key={item.id} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
                     <span className="flex min-w-0 items-center gap-2">
-                      <input
-                        type="checkbox"
+                      <FormCheckbox
                         className="size-4 shrink-0 accent-primary"
                         checked={formClassIds.includes(item.id)}
                         onChange={() => toggleFormClass(item.id)}
@@ -422,13 +417,13 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
                     {typeof item.studentCount === "number" && (
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{item.studentCount}</span>
                     )}
-                  </label>
+                  </Label>
                 ))}
               </div>
             </PopoverContent>
           </Popover>
         </div>
-        <div><label htmlFor="card-student" className="mb-1 block text-xs font-semibold">Nama siswa / NISN / username</label><input id="card-student" name="siswa" value={formStudent} onChange={(event) => setFormStudent(event.target.value)} maxLength={100} disabled={!canUsePeriodFilters} className={inputClass} placeholder="Cari peserta" /></div>
+        <div><Label htmlFor="card-student" className="mb-1 block text-xs font-semibold">Nama siswa / NISN / username</Label><input id="card-student" name="siswa" value={formStudent} onChange={(event) => setFormStudent(event.target.value)} maxLength={100} disabled={!canUsePeriodFilters} className={inputClass} placeholder="Cari peserta" /></div>
         <div className="flex flex-wrap gap-2"><Button type="submit" disabled={!canUsePeriodFilters} className="rounded-lg">Terapkan</Button><Button asChild variant="outline" className="rounded-lg"><Link href="/data-peserta/kartu" prefetch={false}>Reset filter</Link></Button>{dirty && <span role="status" className="self-center text-xs text-amber-700 dark:text-amber-300">Filter berubah; terapkan sebelum memilih peserta.</span>}</div>
       </form>
       {formClassIds.length > 0 && (
@@ -486,8 +481,8 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
               </Button>
             </div>
             <div className="flex items-center gap-1.5">
-              <label htmlFor="card-sort" className="text-xs font-medium text-muted-foreground">Urutkan:</label>
-              <select
+              <Label htmlFor="card-sort" className="text-xs font-medium text-muted-foreground">Urutkan:</Label>
+              <FormSelect
                 id="card-sort"
                 aria-label="Urutkan daftar peserta"
                 value={filters.sort}
@@ -499,7 +494,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
                 <option value="nama_za">Nama (Z–A)</option>
                 <option value="kelas_az">Kelas (A–Z)</option>
                 <option value="kelas_za">Kelas (Z–A)</option>
-              </select>
+              </FormSelect>
             </div>
             <Button type="button" variant="outline" size="sm" onClick={() => window.location.reload()} disabled={pending}><RefreshCw className="size-4" /> Muat ulang</Button>
           </div>
@@ -559,7 +554,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
                         <tr data-class-group-id={group.classId} className="border-t border-border bg-muted/50">
                           <td colSpan={7} className="px-4 py-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-foreground">
+                              <Label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-foreground">
                                 <GroupCheckbox
                                   checked={groupAllChosen}
                                   indeterminate={groupIndeterminate}
@@ -569,7 +564,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
                                 />
                                 <span>{group.classLabel}</span>
                                 <Badge variant="secondary">{group.rows.length} peserta</Badge>
-                              </label>
+                              </Label>
                               <span className="text-xs text-muted-foreground tabular-nums">
                                 {groupSelectable.length > 0
                                   ? `${groupChosenCount}/${groupSelectable.length} beridentitas dipilih`
@@ -593,7 +588,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
       </Card>
       <Card className="gap-0 rounded-[20px] p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="font-bold">Siapkan kartu</h2><p className="mt-1 text-xs leading-5 text-muted-foreground"><strong>{selectedRows.length}</strong> peserta dipilih pada halaman ini. Maksimal {PARTICIPANT_CARD_BATCH_SIZE} kartu per batch; untuk lebih banyak, cetak halaman berikutnya.</p></div><Button type="button" disabled={dirty || pending || !selectedRows.length || (canIncludePassword && includePassword && missingPassword > 0)} onClick={() => (canIncludePassword && includePassword) ? setConfirmOpen(true) : void prepare(false)} className="rounded-xl">{pending ? <Spinner aria-hidden="true" /> : <Printer className="size-4" />} {pending ? "Menyiapkan..." : "Pratinjau kartu"}</Button></div>
         {canIncludePassword ? (
-          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm dark:border-amber-900 dark:bg-amber-950/25"><input type="checkbox" className="mt-1 size-4 accent-primary" checked={includePassword} disabled={dirty || pending || !selectedRows.length} onChange={(event) => setIncludePassword(event.target.checked)} /><span><strong>Sertakan sandi pada kartu</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Opsional dan awalnya tidak dicentang. Sandi hanya diminta setelah konfirmasi; setiap sandi yang berhasil disiapkan dicatat. Kartu dan PDF yang memuatnya harus dijaga rahasia.</span></span></label>
+          <Label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm dark:border-amber-900 dark:bg-amber-950/25"><FormCheckbox className="mt-1 size-4 accent-primary" checked={includePassword} disabled={dirty || pending || !selectedRows.length} onChange={(event) => setIncludePassword(event.target.checked)} /><span><strong>Sertakan sandi pada kartu</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Opsional dan awalnya tidak dicentang. Sandi hanya diminta setelah konfirmasi; setiap sandi yang berhasil disiapkan dicatat. Kartu dan PDF yang memuatnya harus dijaga rahasia.</span></span></Label>
         ) : (
           <div className="mt-4 rounded-xl border border-border bg-muted/40 p-4 text-xs leading-5 text-muted-foreground">
             <strong>Cetak kartu tanpa sandi</strong>: akun Anda tidak memiliki hak akses <em>Sandi Peserta</em>, sehingga kartu disiapkan tanpa menampilkan sandi peserta.

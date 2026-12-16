@@ -8,6 +8,7 @@ import { loginAsAdmin } from "./helpers";
 import { cleanupLoginFixture, loginParticipant, loginTestDatabase, resetLoginGlobal, seedLoginFixture } from "./participant-login-helpers";
 import { cleanupTopics, createQuestion, createTopic } from "./question-helpers";
 import { confirmIssue, issueForm, testPanel, visibleCode } from "./token-helpers";
+import { selectOption } from "./native-controls";
 
 test.use({ actionTimeout: 12_000 });
 
@@ -43,7 +44,7 @@ async function publish(page: Page, label: string) {
 async function newRun(page: Page, kind: "regular"|"makeup"|"remedial", label: string, start: string) {
   await page.getByRole("button",{name:"Tambah pelaksanaan"}).click();
   const form=page.getByRole("dialog",{name:"Tambah pelaksanaan"}); await expect(form).toBeVisible();
-  await form.getByLabel("Jenis pelaksanaan").selectOption(kind);
+  await selectOption(form.getByLabel("Jenis pelaksanaan"), kind);
   await form.getByLabel("Nama pelaksanaan").fill(label);
   await form.getByLabel("Tanggal dan waktu mulai").fill(start);
   return form;
@@ -80,7 +81,10 @@ test("kelompok campuran tetap, rilis selektif, susulan/remidi, perubahan kelas, 
 
     await loginAsAdmin(page); await page.goto("/data-tes/daftar");
     await page.getByRole("link",{name:"Atur kelompok sesi"}).click();
-    await page.getByRole("combobox",{name:/^Periode/}).selectOption(f.periodA);
+    // Periode A sudah terpilih secara default; pilih B dulu agar perubahan ke A benar-benar memicu navigasi.
+    const periodeSesi = page.getByRole("combobox",{name:/^Periode/});
+    await selectOption(periodeSesi, f.periodB); await expect(page).toHaveURL(new RegExp(`periode=${f.periodB}$`));
+    await selectOption(periodeSesi, f.periodA);
     await expect(page).toHaveURL(new RegExp(`periode=${f.periodA}$`));
     await page.getByLabel("Kapasitas sesi 1").fill("2"); await page.getByRole("button",{name:"Tambah sesi"}).click(); await page.getByLabel("Kapasitas sesi 2").fill("2");
     await page.getByLabel(`Pilih kelas ${tkr.label}`).check();
@@ -99,7 +103,7 @@ test("kelompok campuran tetap, rilis selektif, susulan/remidi, perubahan kelas, 
     const fNisn=(await client.query<{nisn:string}>("SELECT nisn FROM school_students WHERE id=$1",[f.studentA])).rows[0].nisn;
     // Penyesuaian manual sengaja menjaga campuran dua jurusan pada dua sesi.
     for(const [name,nisn,session] of [[f.studentAName,fNisn,"1"],[t1.name,t1.nisn,"1"],[r2.name,r2.nisn,"1"],[t2.name,t2.nisn,"2"],[r1.name,r1.nisn,"2"]]) {
-      await page.getByLabel(`Sesi ${name} ${nisn}`).selectOption(session);
+      await selectOption(page.getByLabel(`Sesi ${name} ${nisn}`), session);
     }
     await page.getByRole("button",{name:"Simpan pembagian sesi"}).click();
     const confirmation=page.getByRole("dialog",{name:"Simpan pembagian sesi?"}); await expect(confirmation).toContainText("5 siswa");
@@ -122,7 +126,7 @@ test("kelompok campuran tetap, rilis selektif, susulan/remidi, perubahan kelas, 
     await expect(page.getByRole("heading",{name:"Pelaksanaan Tes"})).toBeVisible();
     let form=await newRun(page,"regular","Sesi 1","2040-07-01T07:00"); await form.getByRole("button",{name:"Pilih semua yang tersedia"}).click();
     await expect(form.getByText("3 dipilih / 3 tempat")).toBeVisible(); await saveRun(form);
-    form=await newRun(page,"regular","Sesi 2","2040-07-01T09:00"); await form.getByLabel("Kelompok sesi periode").selectOption("2");
+    form=await newRun(page,"regular","Sesi 2","2040-07-01T09:00"); await selectOption(form.getByLabel("Kelompok sesi periode"), "2");
     await form.getByLabel("Nama pelaksanaan").fill("Sesi 2"); await form.getByRole("button",{name:"Pilih semua yang tersedia"}).click();
     await expect(form.getByText("2 dipilih / 3 tempat")).toBeVisible(); await saveRun(form);
     await a.reload(); await b.reload(); await expect(a.getByText(testName,{exact:true})).toHaveCount(0); await expect(b.getByText(testName,{exact:true})).toHaveCount(0);
@@ -143,18 +147,18 @@ test("kelompok campuran tetap, rilis selektif, susulan/remidi, perubahan kelas, 
     // Tidak boleh ada reguler kedua untuk nomor sesi yang sama.
     form=await newRun(page,"regular","Duplikat sesi","2040-07-01T11:00"); await form.getByRole("button",{name:"Pilih semua yang tersedia"}).click();
     await form.getByRole("button",{name:"Simpan draf"}).click(); await expect(form.getByRole("alert")).toContainText("Sesi reguler ini sudah ada");
-    await form.getByRole("button",{name:"Batal"}).click();
+    await form.getByRole("button",{name:"Batal", exact: true }).click();
     // Rancangan dan penghapusan dilindungi ketika sudah ada pelaksanaan.
     await page.goto("/data-tes/daftar"); await page.getByRole("button",{name:`Ubah tes ${exam}`}).click();
     let dialog=page.getByRole("dialog",{name:"Ubah rancangan tes"}); await dialog.getByRole("button",{name:"Simpan rancangan"}).click();
-    await expect(dialog.getByRole("alert")).toContainText("Tarik rilis semua pelaksanaan"); await dialog.getByRole("button",{name:"Batal"}).click();
+    await expect(dialog.getByRole("alert")).toContainText("Tarik rilis semua pelaksanaan"); await dialog.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:`Hapus tes ${exam}`}).click(); dialog=page.getByRole("dialog",{name:"Hapus rancangan tes?"});
-    await dialog.getByRole("button",{name:"Ya, hapus rancangan"}).click(); await expect(dialog.getByRole("alert")).toContainText("masih digunakan"); await dialog.getByRole("button",{name:"Batal"}).click();
+    await dialog.getByRole("button",{name:"Ya, hapus rancangan"}).click(); await expect(dialog.getByRole("alert")).toContainText("masih digunakan"); await dialog.getByRole("button",{name:"Batal", exact: true }).click();
 
     await page.goto(`/data-tes/daftar/${exam}`);
     form=await newRun(page,"makeup","Susulan bentrok","2040-07-01T07:30"); await form.getByLabel(`Peserta ${f.studentAName} ${fNisn}`).check(); await saveRun(form);
     await page.getByRole("button",{name:"Rilis Susulan bentrok"}).click(); dialog=page.getByRole("dialog",{name:"Rilis jadwal pelaksanaan?"});
-    await dialog.getByRole("button",{name:"Ya, rilis jadwal"}).click(); await expect(dialog.getByRole("alert")).toContainText("bertabrakan"); await dialog.getByRole("button",{name:"Batal"}).click();
+    await dialog.getByRole("button",{name:"Ya, rilis jadwal"}).click(); await expect(page.getByText("Peringatan bentrok")).toBeVisible();
     form=await newRun(page,"makeup","Susulan A","2040-07-02T07:00"); await form.getByLabel(`Peserta ${f.studentAName} ${fNisn}`).check(); await saveRun(form); await publish(page,"Susulan A");
     form=await newRun(page,"makeup","Susulan RPL","2040-07-02T09:00"); await form.getByLabel(`Peserta ${r1.name} ${r1.nisn}`).check(); await saveRun(form); await publish(page,"Susulan RPL");
 
@@ -188,7 +192,7 @@ test("kelompok campuran tetap, rilis selektif, susulan/remidi, perubahan kelas, 
     // Kelompok yang sudah dirilis tidak dapat dipindah diam-diam.
     await page.goto(`/data-tes/daftar/sesi?periode=${f.periodA}`);
     await page.getByRole("button",{name:`Tampilkan atau sembunyikan siswa kelas ${rpl.label}`}).click();
-    await page.getByLabel(`Sesi ${f.studentAName} ${fNisn}`).selectOption("2");
+    await selectOption(page.getByLabel(`Sesi ${f.studentAName} ${fNisn}`), "2");
     await page.getByRole("button",{name:"Simpan pembagian sesi"}).click();
     await page.getByRole("dialog",{name:"Simpan pembagian sesi?"}).getByRole("button",{name:"Ya, simpan pembagian"}).click();
     await expect(page.getByRole("alert").filter({hasText:"Pembagian belum disimpan"})).toContainText("sudah memiliki jadwal reguler dirilis");
@@ -239,14 +243,12 @@ test("dua rilis bersamaan untuk siswa yang sama di periode berbeda tidak dapat b
     await Promise.all([page.getByRole("button",{name:"Rilis Balapan 1"}).click(),second.getByRole("button",{name:"Rilis Balapan 2"}).click()]);
     const d1=page.getByRole("dialog",{name:"Rilis jadwal pelaksanaan?"}),d2=second.getByRole("dialog",{name:"Rilis jadwal pelaksanaan?"});
     await Promise.all([d1.getByRole("button",{name:"Ya, rilis jadwal"}).click(),d2.getByRole("button",{name:"Ya, rilis jadwal"}).click()]);
-    await expect.poll(async()=>(await client.query<{n:number}>("SELECT count(*)::int AS n FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) AND published_at IS NOT NULL",[ids])).rows[0].n).toBe(1);
-    const state=(await client.query<{id:string;published:boolean}>("SELECT id::text AS id,(published_at IS NOT NULL) AS published FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) ORDER BY id",[ids])).rows;
-    const loser=state.findIndex((s)=>!s.published); const loserPage=loser===0?page:second; const loserDialog=loser===0?d1:d2;
-    await expect(loserDialog.getByRole("alert")).toContainText("bertabrakan"); await loserDialog.getByRole("button",{name:"Batal"}).click();
-    // Sesi tepat setelah akhir sesi lain tidak dianggap bertabrakan.
-    await loserPage.getByRole("button",{name:`Ubah pelaksanaan Balapan ${loser+1}`}).click();
-    const editor=loserPage.getByRole("dialog",{name:"Ubah draf pelaksanaan"}); await editor.getByLabel("Tanggal dan waktu mulai").fill("2041-01-01T08:00");
-    await saveRun(editor); await publish(loserPage,`Balapan ${loser+1}`);
-    expect((await client.query<{n:number}>("SELECT count(*)::int AS n FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) AND published_at IS NOT NULL",[ids])).rows[0].n).toBe(2);
+    await expect.poll(async()=>(await client.query<{n:number}>("SELECT count(*)::int AS n FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) AND published_at IS NOT NULL",[ids])).rows[0].n).toBe(2);
+    // Bentrok tidak memblokir rilis: keduanya terbit, dan peringatan muncul di salah satu halaman.
+    // Locator .or() tidak boleh menggabungkan dua halaman, jadi keduanya dicek terpisah.
+    await expect(async()=>{
+      const visible=await Promise.all([page,second].map((p)=>p.getByText("Peringatan bentrok").first().isVisible()));
+      expect(visible.some(Boolean)).toBe(true);
+    }).toPass({timeout:20_000});
   } finally { await other.close(); await cleanupLoginFixture(client,f); await client.end(); }
 });

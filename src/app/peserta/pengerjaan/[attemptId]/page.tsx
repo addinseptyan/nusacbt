@@ -46,6 +46,6 @@ export default async function ExamWorkPage({ params, searchParams }: Props) {
     <p className="mt-5 text-sm leading-6">{view.reason === "time_expired" ? "Waktu tes telah habis. Jawaban terakhir yang tersimpan di server telah dikumpulkan otomatis." : "Jawaban yang tersimpan di server telah dikumpulkan."}</p>
     {view.score !== null ? <div className="mt-5 rounded-2xl border border-emerald-200 bg-emerald-50 p-4 dark:border-emerald-800 dark:bg-emerald-950/40"><p className="text-xs font-semibold text-emerald-800 dark:text-emerald-200">Nilai pengerjaan</p><ScoreReveal score={view.score} /><p className="mt-1 text-xs text-emerald-800 dark:text-emerald-200">Nilai satu pengerjaan, bukan nilai akhir gabungan.</p></div>
       : <p className="mt-3 text-sm leading-6 text-muted-foreground">Nilai belum dibagikan oleh pengawas.</p>}
-    <Button asChild className="mt-6 w-fit rounded-xl"><Link href="/peserta">Kembali ke jadwal</Link></Button>
+    <Button asChild className="mt-6 w-fit"><Link href="/peserta">Kembali ke jadwal</Link></Button>
   </Card></main>;
 }

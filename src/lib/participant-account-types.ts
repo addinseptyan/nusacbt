@@ -20,6 +20,7 @@ export type AccountControl = {
   identityId: string;
   identityRevision: string;
   loginEnabled: boolean;
+  suspensionReason: string | null;
   loggedInToday: boolean;
   lastLoginAt: string | null;
   hasSession: boolean;

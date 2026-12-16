@@ -53,7 +53,7 @@ export default async function AdminRolesPage() {
           </div>
         </div>
         {adminHasPermission(admin, "users.manage") && (
-          <Button asChild variant="outline" className="h-9 rounded-xl">
+          <Button asChild variant="outline" className="h-9 ">
             <Link href="/pengaturan/user" prefetch={false}>
               <Users className="size-4" /> Kelola user panel
             </Link>

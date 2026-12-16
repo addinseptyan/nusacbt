@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { BookOpenText, GraduationCap, Info, Pencil, Plus, Trash2 } from "lucide-react";
@@ -66,7 +67,7 @@ function MajorEditor({ major, open, onOpenChange }: { major: SchoolMajor | null;
         <form key={`${major?.id ?? "baru"}-${open}`} onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && <Alert variant="destructive" role="alert"><Info className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="space-y-2">
-            <label htmlFor="major-name" className="text-sm font-semibold">Nama / kode jurusan <span className="text-destructive">*</span></label>
+            <Label htmlFor="major-name" className="text-sm font-semibold">Nama / kode jurusan <span className="text-destructive">*</span></Label>
             <Input id="major-name" name="name" maxLength={60} defaultValue={major?.name ?? ""} placeholder="Contoh: AK" required disabled={pending} className="h-11 rounded-xl" />
             <p className="text-[11px] leading-5 text-muted-foreground">Nama yang sama tidak dapat ditambahkan meskipun berbeda huruf besar atau kecil.</p>
           </div>
@@ -120,12 +121,12 @@ function ClassEditor({ schoolClass, majors, open, onOpenChange }: { schoolClass:
         <form key={`${schoolClass?.id ?? "baru"}-${open}`} onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && <Alert variant="destructive" role="alert"><Info className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="space-y-2">
-            <label htmlFor="class-level" className="text-sm font-semibold">Tingkat <span className="text-destructive">*</span></label>
+            <Label htmlFor="class-level" className="text-sm font-semibold">Tingkat <span className="text-destructive">*</span></Label>
             <Input id="class-level" name="level" maxLength={12} defaultValue={schoolClass?.level ?? ""} placeholder="Contoh: X, XI, XII" required disabled={pending} className="h-11 rounded-xl" />
             <p className="text-[11px] leading-5 text-muted-foreground">Gunakan huruf atau angka tanpa spasi. Huruf disimpan sebagai huruf besar.</p>
           </div>
           <div className="space-y-2">
-            <label htmlFor="class-major" className="text-sm font-semibold">Jurusan <span className="text-destructive">*</span></label>
+            <Label htmlFor="class-major" className="text-sm font-semibold">Jurusan <span className="text-destructive">*</span></Label>
             <Select name="majorId" defaultValue={schoolClass?.majorId} disabled={pending}>
               <SelectTrigger id="class-major" aria-required="true" className="h-11! w-full rounded-xl"><SelectValue placeholder="Pilih jurusan" /></SelectTrigger>
               <SelectContent position="popper">
@@ -237,10 +238,10 @@ export function ClassManager({ classes, majors }: { classes: SchoolClass[]; majo
 
   return (
     <>
-      <Alert className="mb-6 max-w-4xl rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
-        <Info className="size-4 text-[#727fc8] dark:text-indigo-300" />
+      <Alert className="mb-6 max-w-4xl rounded-2xl border-border bg-accent px-4 py-3 text-accent-foreground dark:bg-accent/40">
+        <Info className="size-4 text-primary" />
         <AlertTitle className="text-[12px] font-bold">Daftar kelas bersama</AlertTitle>
-        <AlertDescription className="mt-0.5 text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">Buat jurusan lalu gabungkan dengan tingkat. Daftar kelas digunakan lintas periode; nama kelas dalam riwayat penempatan siswa disimpan saat ditempatkan.</AlertDescription>
+        <AlertDescription className="mt-0.5 text-[12px] leading-5 text-accent-foreground/80">Buat jurusan lalu gabungkan dengan tingkat. Daftar kelas digunakan lintas periode; nama kelas dalam riwayat penempatan siswa disimpan saat ditempatkan.</AlertDescription>
       </Alert>
 
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,0.9fr)_minmax(0,1.4fr)]">

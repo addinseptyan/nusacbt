@@ -60,6 +60,10 @@ export async function setParticipantLoginAccess(form: FormData): Promise<string>
   const enabledRaw = singleString(form, "enabled");
   if (enabledRaw !== "1" && enabledRaw !== "0") throw new ControlProblem("Data akun tidak valid. Muat ulang halaman.");
   const enabled = enabledRaw === "1";
+  const reasonEntries = form.getAll("reason");
+  if (reasonEntries.length > 1) throw new ControlProblem("Data penangguhan tidak valid. Muat ulang halaman.");
+  const reason = reasonEntries.length === 1 ? String(reasonEntries[0]).trim() : "";
+  if (reason.length > 200) throw new ControlProblem("Alasan penangguhan maksimal 200 karakter.");
   const client = await getPostgresPool().connect();
   try {
     await client.query("BEGIN");
@@ -70,7 +74,10 @@ export async function setParticipantLoginAccess(form: FormData): Promise<string>
       return enabled ? "Login peserta sudah aktif." : "Login peserta sudah nonaktif.";
     }
     if (!enabled) await client.query("DELETE FROM participant_sessions WHERE participant_identity_id = $1::bigint", [identityId]);
-    await client.query("UPDATE participant_identities SET login_enabled = $2 WHERE id = $1::bigint", [identityId, enabled]);
+    await client.query(
+      "UPDATE participant_identities SET login_enabled = $2, suspension_reason = $3 WHERE id = $1::bigint",
+      [identityId, enabled, enabled || reason === "" ? null : reason],
+    );
     await client.query(
       "INSERT INTO participant_password_audit(participant_identity_id, admin_id, event) VALUES($1::bigint, $2::bigint, $3)",
       [identityId, admin.id, enabled ? "enable_login" : "disable_login"],

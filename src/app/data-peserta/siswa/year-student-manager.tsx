@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useTransition, type FormEvent } from "react";
@@ -19,6 +20,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { FormSelect } from "@/components/form-select";
 
 export type YearEnrollment = {
   id: string;
@@ -189,8 +191,8 @@ export function YearStudentManager({
       <Card className="gap-0 rounded-[20px] p-5">
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
-            <label htmlFor="student-year" className="mb-1 block text-xs font-semibold">Tahun ajaran</label>
-            <select
+            <Label htmlFor="student-year" className="mb-1 block text-xs font-semibold">Tahun ajaran</Label>
+            <FormSelect
               id="student-year"
               className={field}
               value={selectedYearId ?? ""}
@@ -203,11 +205,11 @@ export function YearStudentManager({
                   {y.id === activeYearId ? " · aktif" : ""}
                 </option>
               ))}
-            </select>
+            </FormSelect>
           </div>
           <div>
-            <label htmlFor="student-class-filter" className="mb-1 block text-xs font-semibold">Kelas / rombel</label>
-            <select
+            <Label htmlFor="student-class-filter" className="mb-1 block text-xs font-semibold">Kelas / rombel</Label>
+            <FormSelect
               id="student-class-filter"
               className={field}
               value={classFilter}
@@ -220,10 +222,10 @@ export function YearStudentManager({
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>{c.label}</option>
               ))}
-            </select>
+            </FormSelect>
           </div>
           <div>
-            <label htmlFor="student-search" className="mb-1 block text-xs font-semibold">Nama / NISN</label>
+            <Label htmlFor="student-search" className="mb-1 block text-xs font-semibold">Nama / NISN</Label>
             <input
               id="student-search"
               className={field}
@@ -376,7 +378,7 @@ export function YearStudentManager({
             {(dialog === "new" || editing !== null) && (
               <>
                 <div>
-                  <label htmlFor="manage-student-name" className="mb-1 block text-sm font-semibold">Nama siswa</label>
+                  <Label htmlFor="manage-student-name" className="mb-1 block text-sm font-semibold">Nama siswa</Label>
                   <input
                     id="manage-student-name"
                     name="name"
@@ -388,7 +390,7 @@ export function YearStudentManager({
                   />
                 </div>
                 <div>
-                  <label htmlFor="manage-student-nisn" className="mb-1 block text-sm font-semibold">NISN</label>
+                  <Label htmlFor="manage-student-nisn" className="mb-1 block text-sm font-semibold">NISN</Label>
                   <input
                     id="manage-student-nisn"
                     name="nisn"
@@ -411,7 +413,7 @@ export function YearStudentManager({
             {dialog === "existing" && (
               <div className="space-y-2">
                 <div>
-                  <label htmlFor="existing-student-search" className="mb-1 block text-sm font-semibold">Cari nama atau NISN</label>
+                  <Label htmlFor="existing-student-search" className="mb-1 block text-sm font-semibold">Cari nama atau NISN</Label>
                   <input
                     id="existing-student-search"
                     type="search"
@@ -427,8 +429,8 @@ export function YearStudentManager({
                     className={field}
                   />
                 </div>
-                <label htmlFor="existing-student" className="mb-1 block text-sm font-semibold">Siswa</label>
-                <select
+                <Label htmlFor="existing-student" className="mb-1 block text-sm font-semibold">Siswa</Label>
+                <FormSelect
                   id="existing-student"
                   name="studentId"
                   required
@@ -443,7 +445,7 @@ export function YearStudentManager({
                       {s.name} · {s.nisn}
                     </option>
                   ))}
-                </select>
+                </FormSelect>
                 {candidateError ? (
                   <p role="alert" className="text-xs text-destructive">{candidateError}</p>
                 ) : candidates.length === 500 ? (
@@ -454,8 +456,8 @@ export function YearStudentManager({
               </div>
             )}
             <div>
-              <label htmlFor="year-student-class" className="mb-1 block text-sm font-semibold">Kelas / rombel</label>
-              <select
+              <Label htmlFor="year-student-class" className="mb-1 block text-sm font-semibold">Kelas / rombel</Label>
+              <FormSelect
                 id="year-student-class"
                 name="classId"
                 required
@@ -469,13 +471,13 @@ export function YearStudentManager({
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </FormSelect>
             </div>
             {editing && (
               <>
                 <div>
-                  <label htmlFor="year-student-status" className="mb-1 block text-sm font-semibold">Status siswa</label>
-                  <select
+                  <Label htmlFor="year-student-status" className="mb-1 block text-sm font-semibold">Status siswa</Label>
+                  <FormSelect
                     id="year-student-status"
                     name="status"
                     defaultValue={editing.status}
@@ -485,7 +487,7 @@ export function YearStudentManager({
                     <option value="active">Aktif</option>
                     <option value="graduated">Lulus</option>
                     <option value="left">Keluar</option>
-                  </select>
+                  </FormSelect>
                   <p className="mt-1 text-xs text-muted-foreground">Lulus/keluar menyimpan kelas terakhir sebagai riwayat.</p>
                 </div>
                 <Alert role="note" className="rounded-xl">

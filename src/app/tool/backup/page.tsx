@@ -53,7 +53,7 @@ export default async function BackupDatabasePage() {
             </p>
           </div>
         </div>
-        <Button asChild variant="outline" className="h-9 rounded-xl">
+        <Button asChild variant="outline" className="h-9 ">
           <Link href="/tool/pemulihan" prefetch={false}>
             <UploadCloud className="size-4" /> Upload / Pemulihan Database
           </Link>

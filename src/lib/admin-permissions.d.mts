@@ -17,6 +17,7 @@ export type AdminPermission =
   | "tokens.manage"
   | "reports.view"
   | "tools.manage"
+  | "templates.manage"
   | "app_settings.manage"
   | "users.manage"
   | "roles.manage";

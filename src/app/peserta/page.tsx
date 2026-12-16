@@ -1,4 +1,4 @@
-import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, GraduationCap, Info, LogOut, UserRound } from "lucide-react";
+import { CalendarDays, CheckCircle2, ChevronLeft, ChevronRight, Clock3, Info, LogOut } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -44,7 +44,7 @@ export default async function ParticipantPage({ searchParams }: Props) {
                 <img src={`/api/branding/logo?v=${branding.revision}`} alt={`Logo ${branding.schoolName || branding.appName}`} className="size-full object-contain" />
               </span>
             ) : (
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground"><GraduationCap className="size-5" /></span>
+              <span className="flex size-10 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground"><span aria-hidden="true" className="text-lg font-extrabold tracking-[-0.06em]">N</span></span>
             )}
             <div className="min-w-0">
               <p className="truncate text-base leading-tight font-bold tracking-tight">{branding.appName}</p>
@@ -54,7 +54,7 @@ export default async function ParticipantPage({ searchParams }: Props) {
           <div className="flex flex-wrap items-center gap-2">
             <SharedScoresDialog />
             <ThemeToggle />
-            <form action={participantLogoutAction}><Button type="submit" variant="outline" className="h-9 rounded-xl px-3 text-xs font-semibold"><LogOut className="size-4" /> Keluar</Button></form>
+            <form action={participantLogoutAction}><Button type="submit" variant="outline" className="h-9 px-3 text-xs font-semibold"><LogOut className="size-4" /> Keluar</Button></form>
           </div>
         </div>
       </header>
@@ -80,16 +80,19 @@ export default async function ParticipantPage({ searchParams }: Props) {
         )}
 
         <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,315px)_minmax(0,1fr)]">
-          <Card className="gap-0 rounded-[22px] border-border p-5 sm:p-6">
-            <div className="flex items-center gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"><UserRound className="size-5" /></span><div><h2 className="text-base font-bold">Identitas peserta</h2><p className="text-xs text-muted-foreground">Sesuai periode login</p></div></div>
-            <dl className="mt-5 space-y-4 border-t pt-5 text-sm">
-              <div><dt className="text-xs text-muted-foreground">Nama</dt><dd className="mt-1 break-words font-semibold">{view.studentName}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Nomor peserta</dt><dd className="mt-1 break-all font-semibold">{view.participantNumber}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Username</dt><dd className="mt-1 break-all font-semibold">{view.username}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Kelas</dt><dd className="mt-1 break-words font-semibold">{view.className}</dd></div>
-              <div><dt className="text-xs text-muted-foreground">Periode</dt><dd className="mt-1 break-words font-semibold">{view.periodName}</dd></div>
-            </dl>
-            <p className="mt-5 rounded-xl bg-muted/60 px-3 py-3 text-xs leading-5 text-muted-foreground">Masuk pada perangkat lain akan mengakhiri sesi di perangkat ini.</p>
+          <Card className="gap-0 overflow-hidden rounded-[22px] border-border p-0">
+            <div className="relative bg-primary px-5 pt-6 pb-5 text-primary-foreground sm:px-6">
+              <div aria-hidden="true" className="absolute -top-8 -right-8 size-28 rounded-full bg-white/10" />
+              <span aria-hidden="true" className="flex size-14 items-center justify-center rounded-2xl bg-white/15 text-xl font-extrabold tracking-tight ring-1 ring-white/25">{view.studentName.split(" ").filter(Boolean).slice(0, 2).map((w: string) => w[0]).join("").toUpperCase()}</span>
+              <h2 className="mt-4 break-words text-lg leading-tight font-bold">{view.studentName}</h2>
+              <p className="mt-1 break-all text-xs text-primary-foreground/80">@{view.username}</p>
+            </div>
+            <div className="grid grid-cols-2 gap-px bg-border">
+              <div className="bg-card p-4"><p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Nomor peserta</p><p className="mt-1 break-all text-sm font-bold">{view.participantNumber}</p></div>
+              <div className="bg-card p-4"><p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Kelas</p><p className="mt-1 break-words text-sm font-bold">{view.className}</p></div>
+            </div>
+            <div className="border-t bg-card p-4"><p className="text-[11px] font-semibold tracking-wide text-muted-foreground uppercase">Periode</p><p className="mt-1 text-sm leading-6 font-bold">{view.periodName}</p></div>
+            <p className="border-t bg-muted/40 px-5 py-4 text-xs leading-5 text-muted-foreground sm:px-6">Masuk pada perangkat lain akan mengakhiri sesi di perangkat ini.</p>
           </Card>
 
           <Card className="min-w-0 gap-0 rounded-[22px] border-border p-5 sm:p-6">
@@ -127,7 +130,7 @@ export default async function ParticipantPage({ searchParams }: Props) {
                     </div>
                     {test.finalized && <p className="mt-4 rounded-xl border bg-muted/40 px-3 py-2 text-xs leading-5 text-muted-foreground">Pengerjaan baru untuk tes ini ditutup. Hubungi pengawas jika perlu dibuka kembali.</p>}
                     {test.attemptId ? test.status === "Berlangsung" && !test.attemptCompleted ? (
-                      <Button asChild size="sm" className="mt-4 rounded-xl"><Link prefetch={false} href={`/peserta/pengerjaan/${test.attemptId}`}>Lanjutkan tes</Link></Button>
+                      <Button asChild size="sm" className="mt-4"><Link prefetch={false} href={`/peserta/pengerjaan/${test.attemptId}`}>Lanjutkan tes</Link></Button>
                     ) : <>
                       {test.retakePermissionId && <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"><strong>Izin mengulang tersedia.</strong> Satu kali, dengan batas akhir yang sama. Jawaban baru dimulai kosong.</p>}
                       <div className="flex flex-wrap items-start gap-x-2"><ParticipantStatusDialog attemptId={test.attemptId} testName={test.name} runLabel={test.label} />
@@ -141,8 +144,8 @@ export default async function ParticipantPage({ searchParams }: Props) {
             {view.pages > 1 && <nav aria-label="Halaman jadwal" className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t pt-4 text-xs">
               <span className="text-muted-foreground">Halaman {view.page} dari {view.pages}</span>
               <div className="flex gap-2">
-                {view.page > 1 && <Button asChild variant="outline" size="sm" className="rounded-xl"><Link prefetch={false} href={`/peserta?halaman=${view.page - 1}`}><ChevronLeft className="size-4" /> Sebelumnya</Link></Button>}
-                {view.page < view.pages && <Button asChild variant="outline" size="sm" className="rounded-xl"><Link prefetch={false} href={`/peserta?halaman=${view.page + 1}`}>Berikutnya <ChevronRight className="size-4" /></Link></Button>}
+                {view.page > 1 && <Button asChild variant="outline" size="sm"><Link prefetch={false} href={`/peserta?halaman=${view.page - 1}`}><ChevronLeft className="size-4" /> Sebelumnya</Link></Button>}
+                {view.page < view.pages && <Button asChild variant="outline" size="sm"><Link prefetch={false} href={`/peserta?halaman=${view.page + 1}`}>Berikutnya <ChevronRight className="size-4" /></Link></Button>}
               </div>
             </nav>}
           </Card>

@@ -27,7 +27,7 @@ test("peserta masuk per periode dan hanya melihat identitas serta jadwal periode
     await expect(page).toHaveURL(/\/peserta\/login$/);
     await loginParticipant(page, f.username.toUpperCase(), f.passwordA);
     await expect(page.getByRole("heading", { name: `Halo, ${f.studentAName}!` })).toBeVisible();
-    await expect(page.getByRole("heading", { name: "Identitas peserta" })).toBeVisible();
+    await expect(page.getByText("Nomor peserta", { exact: true })).toBeVisible();
     await expect(page.getByText(f.periodAName, { exact: true })).toBeVisible();
     await expect(page.getByText(f.activeName, { exact: true })).toBeVisible();
     await expect(page.getByText(f.futureName, { exact: true })).toHaveCount(0);

@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CircleAlert, ShieldAlert, Trash2 } from "lucide-react";
@@ -20,6 +21,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { DevCascadeEntityType, DevCascadeInspection } from "@/lib/dev-cascade-delete-service";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 function DevCascadeDeleteContent({
   entityType,
@@ -159,9 +161,8 @@ function DevCascadeDeleteContent({
             </div>
 
             {!blocked && (
-              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs leading-5">
-                <input
-                  type="checkbox"
+              <Label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs leading-5">
+                <FormCheckbox
                   checked={acknowledged}
                   onChange={(e) => setAcknowledged(e.target.checked)}
                   className="mt-0.5 size-4 shrink-0 accent-destructive"
@@ -170,7 +171,7 @@ function DevCascadeDeleteContent({
                   Saya memahami bahwa <strong>{inspection.entityLabel}</strong> dan{" "}
                   <strong>{inspection.totalDependentRows}</strong> data terkait di atas akan dihapus permanen.
                 </span>
-              </label>
+              </Label>
             )}
           </div>
         )}
@@ -185,9 +186,9 @@ function DevCascadeDeleteContent({
               </AlertDescription>
             </Alert>
             <div className="space-y-2">
-              <label htmlFor="dev-cascade-confirm-input" className="text-xs font-semibold">
+              <Label htmlFor="dev-cascade-confirm-input" className="text-xs font-semibold">
                 Frasa konfirmasi
-              </label>
+              </Label>
               <Input
                 id="dev-cascade-confirm-input"
                 value={typedPhrase}

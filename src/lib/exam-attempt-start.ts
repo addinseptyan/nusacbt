@@ -74,9 +74,9 @@ async function precheck(client: PoolClient, hash: Buffer, runId: string, code: s
     const schedule = await client.query<{ testId: string }>(
       `SELECT r.exam_test_id::text AS "testId" FROM exam_schedule_runs r
        JOIN exam_schedule_participants rp ON rp.run_id=r.id AND rp.student_id=$2::bigint
-       WHERE r.id=$1::bigint AND r.period_id=$3::bigint AND r.published_at IS NOT NULL
+       WHERE r.id=$1::bigint AND r.period_id=$3::bigint AND (r.published_at IS NOT NULL OR EXISTS (SELECT 1 FROM exam_attempts ea WHERE ea.run_id=r.id AND ea.participant_identity_id=$4::bigint AND ea.completed_at IS NULL AND ea.deadline>clock_timestamp()))
          AND r.starts_at<=clock_timestamp() AND r.starts_at+r.duration_minutes*interval '1 minute'>clock_timestamp()`,
-      [runId, participant.studentId, participant.periodId],
+      [runId, participant.studentId, participant.periodId, participant.identityId],
     );
     if (!schedule.rowCount) throw new StartProblem(NO_ACCESS);
     if (retakeId) {
@@ -175,9 +175,9 @@ async function lockSchedule(client: PoolClient, runId: string, candidate: Partic
   );
   const runs = await client.query<LockedRun>(
     `SELECT id::text AS id,kind,label,time_zone AS zone,question_mode AS mode FROM exam_schedule_runs
-     WHERE id=$1::bigint AND exam_test_id=$2::bigint AND period_id=$3::bigint AND published_at IS NOT NULL
+     WHERE id=$1::bigint AND exam_test_id=$2::bigint AND period_id=$3::bigint AND (published_at IS NOT NULL OR EXISTS (SELECT 1 FROM exam_attempts ea WHERE ea.run_id=exam_schedule_runs.id AND ea.participant_identity_id=$4::bigint AND ea.completed_at IS NULL AND ea.deadline>clock_timestamp()))
        AND starts_at<=clock_timestamp() AND starts_at+duration_minutes*interval '1 minute'>clock_timestamp() FOR SHARE`,
-    [runId, lookup.rows[0].testId, candidate.periodId],
+    [runId, lookup.rows[0].testId, candidate.periodId, candidate.identityId],
   );
   if (!tests.rowCount || !runs.rowCount) throw new StartProblem(NO_ACCESS);
   return { test: tests.rows[0], run: runs.rows[0] };
@@ -215,6 +215,14 @@ export async function startExamAttempt(runId: string, rawCode: unknown, retakeId
     // Serialisasi lama per pelaksanaan tetap dipertahankan. Tabrakan hash hanya
     // menambah serialisasi, tidak memberikan akses ke data orang lain.
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended('nusacbt:start:' || $1::text || ':' || $2::text, 0))", [run.id, participant.identityId]);
+    // Satu peserta hanya boleh punya satu pengerjaan yang belum selesai, lintas tes dan periode.
+    // Pengerjaan yang sudah lewat batas waktu tidak dihitung.
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended('nusacbt:student-attempt:' || $1::text, 0))", [participant.studentId]);
+    const busy = await client.query(
+      "SELECT 1 FROM exam_attempts WHERE student_id=$1::bigint AND run_id<>$2::bigint AND completed_at IS NULL AND deadline>clock_timestamp() LIMIT 1",
+      [participant.studentId, run.id],
+    );
+    if (busy.rowCount) throw new StartProblem("Selesaikan dulu tes yang sedang berjalan sebelum memulai tes lain.");
     let attemptId: string;
     if (!retakeId) {
       const existing = await client.query<{ id: string }>(

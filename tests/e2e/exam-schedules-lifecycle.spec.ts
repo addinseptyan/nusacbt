@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 import { loginAsAdmin } from "./helpers";
 import { cleanupLoginFixture, loginParticipant, loginTestDatabase, resetLoginGlobal, seedLoginFixture } from "./participant-login-helpers";
 import { cleanupTopics, createQuestion, createTopic } from "./question-helpers";
+import { selectOption } from "./native-controls";
 
 test.use({actionTimeout:12_000});
 
@@ -27,7 +28,7 @@ test("dua tab pembagian menolak versi usang tanpa menimpa hasil pemenang",async(
     expect((await client.query("SELECT 1 FROM exam_session_assignments WHERE period_id=$1 AND student_id=$2",[f.periodA,f.studentA])).rowCount).toBe(1);
     await page.getByRole("button",{name:"Acak pembagian"}).click();
     await page.getByRole("button",{name:`Tampilkan atau sembunyikan siswa kelas X ${f.majorName}`}).click();
-    await expect(page.getByLabel(`Sesi ${f.studentAName} ${nisn}`)).toHaveValue("1");
+    await expect(page.getByLabel(`Sesi ${f.studentAName} ${nisn}`)).toHaveAttribute("data-value", "1");
   } finally { await other.close(); await cleanupLoginFixture(client,f); await client.end(); }
 });
 
@@ -53,10 +54,10 @@ test("induk dan draf menjaga jumlah soal, durasi, periode; rilis dapat ditarik l
     await loginAsAdmin(page); await page.goto("/data-tes/daftar"); await page.getByRole("button",{name:`Ubah tes ${exam}`}).click();
     let editor=page.getByRole("dialog",{name:"Ubah rancangan tes"}); await editor.getByRole("button",{name:`Lepas soal ${q.id}`}).click();
     await editor.getByRole("button",{name:"Simpan rancangan"}).click(); await expect(editor.getByRole("alert")).toContainText("tidak boleh lebih sedikit daripada soal remidi");
-    await editor.getByRole("button",{name:"Batal"}).click();
+    await editor.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:`Ubah tes ${exam}`}).click(); editor=page.getByRole("dialog",{name:"Ubah rancangan tes"});
-    await editor.getByLabel("Periode ujian").selectOption(f.periodB); await editor.getByRole("button",{name:"Simpan rancangan"}).click();
-    await expect(editor.getByRole("alert")).toContainText("Periode tidak dapat diubah"); await editor.getByRole("button",{name:"Batal"}).click();
+    await selectOption(editor.getByLabel("Periode ujian"), f.periodB); await editor.getByRole("button",{name:"Simpan rancangan"}).click();
+    await expect(editor.getByRole("alert")).toContainText("Periode tidak dapat diubah"); await editor.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:`Ubah tes ${exam}`}).click(); editor=page.getByRole("dialog",{name:"Ubah rancangan tes"});
     await editor.getByLabel("Durasi (menit)").fill("90"); await editor.getByRole("button",{name:"Simpan rancangan"}).click(); await expect(editor).toBeHidden();
     const values=(await client.query<{kind:string;minutes:number}>("SELECT kind,duration_minutes AS minutes FROM exam_schedule_runs WHERE id=ANY($1::bigint[]) ORDER BY kind",[[makeup,remedial]])).rows;
@@ -106,7 +107,7 @@ test("perubahan kelompok membatalkan simpan dan rilis usang; peserta tertinggal 
     const confirmation=second.getByRole("dialog",{name:"Simpan pembagian sesi?"}); await confirmation.getByRole("button",{name:"Ya, simpan pembagian"}).click(); await expect(confirmation).toBeHidden();
     await editor.getByRole("button",{name:"Simpan draf"}).click(); await expect(editor.getByRole("alert")).toContainText("Kelompok sesi telah berubah");
     expect((await client.query("SELECT 1 FROM exam_schedule_runs WHERE exam_test_id=$1 AND label='Draf usang'",[exam])).rowCount).toBe(0);
-    await editor.getByRole("button",{name:"Batal"}).click();
+    await editor.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:"Rilis Sesi lama"}).click(); let dialog=page.getByRole("dialog",{name:"Rilis jadwal pelaksanaan?"});
     await expect(dialog).toContainText("Semua siswa dalam kelompok sesi ini tercantum");
     await dialog.getByRole("button",{name:"Ya, rilis jadwal"}).click(); await expect(dialog.getByRole("alert")).toContainText("Kelompok sesi telah berubah");
@@ -143,7 +144,7 @@ test("periode dengan kelompok terpakai terlindungi; kelompok kosong ikut terhapu
     await dialog.getByRole("button",{name:"Ya, hapus periode"}).click(); await expect(dialog.getByRole("alert")).toContainText("masih digunakan");
     expect((await client.query("SELECT 1 FROM exam_session_plans WHERE period_id=$1",[f.periodB])).rowCount).toBe(1);
     expect((await client.query("SELECT 1 FROM exam_session_groups WHERE period_id=$1",[f.periodB])).rowCount).toBe(1);
-    await dialog.getByRole("button",{name:"Batal"}).click();
+    await dialog.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:`Hapus periode ${name}`}).click(); dialog=page.getByRole("dialog",{name:"Hapus periode?"});
     await dialog.getByRole("button",{name:"Ya, hapus periode"}).click(); await expect(dialog).toBeHidden();
     expect((await client.query("SELECT 1 FROM exam_periods WHERE id=$1",[emptyPeriod])).rowCount).toBe(0);
@@ -176,7 +177,7 @@ test("kelompok dan pelaksanaan dapat diatur pada layar kecil, termasuk kapasitas
     await page.getByRole("button",{name:`Tampilkan atau sembunyikan siswa kelas X ${f.majorName}`}).click();
     await page.getByLabel(`Pilih ${longName} ${firstNisn}`).check(); await page.getByLabel(`Pilih ${extraName} ${nisn}`).check();
     await page.getByRole("button",{name:"Acak pembagian"}).click();
-    await page.getByLabel(`Sesi ${longName} ${firstNisn}`).selectOption("1"); await page.getByLabel(`Sesi ${extraName} ${nisn}`).selectOption("1");
+    await selectOption(page.getByLabel(`Sesi ${longName} ${firstNisn}`), "1"); await selectOption(page.getByLabel(`Sesi ${extraName} ${nisn}`), "1");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await page.getByRole("button",{name:"Simpan pembagian sesi"}).click(); let dialog=page.getByRole("dialog",{name:"Simpan pembagian sesi?"});
     await dialog.getByRole("button",{name:"Ya, simpan pembagian"}).click(); await expect(dialog).toBeHidden();
@@ -185,7 +186,7 @@ test("kelompok dan pelaksanaan dapat diatur pada layar kecil, termasuk kapasitas
     await expect(page.getByRole("alert").filter({hasText:"melebihi kapasitas"})).toBeVisible();
     await expect(page.getByRole("button",{name:"Simpan pembagian sesi"})).toBeDisabled();
     await page.getByRole("button",{name:`Tampilkan atau sembunyikan siswa kelas X ${f.majorName}`}).click();
-    await page.getByLabel(`Sesi ${extraName} ${nisn}`).selectOption("2");
+    await selectOption(page.getByLabel(`Sesi ${extraName} ${nisn}`), "2");
     await page.getByRole("button",{name:"Simpan pembagian sesi"}).click(); dialog=page.getByRole("dialog",{name:"Simpan pembagian sesi?"});
     await dialog.getByRole("button",{name:"Ya, simpan pembagian"}).click(); await expect(dialog).toBeHidden();
     const assigned=(await client.query<{student:string;session:number}>("SELECT student_id::text AS student,session_number AS session FROM exam_session_assignments WHERE period_id=$1 ORDER BY student_id",[f.periodA])).rows;

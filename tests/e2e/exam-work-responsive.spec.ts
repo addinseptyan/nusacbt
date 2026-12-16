@@ -25,7 +25,7 @@ test("tampilan ponsel 320px menjaga timer sticky, dialog dan navigasi tetap terb
     const bottom = page.getByTestId("exam-bottom-nav"); await expect(bottom).toBeInViewport();
     expect(await bottom.evaluate((node) => getComputedStyle(node).position)).toBe("fixed");
     await expect.poll(async () => Math.abs((await bottom.boundingBox())!.y + (await bottom.boundingBox())!.height - 568)).toBeLessThanOrEqual(1);
-    await expect(header).toContainText(f.login.periodAName); await expect(header).toContainText("NISN");
+    await expect(header).toContainText("NISN");
     await expect(page.locator("main")).not.toContainText("Biologi");
     await expect(page.getByTestId("exam-number-panel")).toBeHidden();
     await expect(page.getByRole("navigation", { name: "Navigasi soal" })).toBeHidden();
@@ -75,7 +75,7 @@ test("auto-submit menilai jawaban terakhir meski soal bertanda ragu", async ({ p
     const correct = (await client.query<{ answer: string }>(
       "SELECT s.correct_option AS answer FROM exam_attempt_questions q JOIN exam_question_snapshots s ON s.id=q.snapshot_id WHERE q.attempt_id=$1 AND q.position=1", [attempt],
     )).rows[0].answer;
-    await page.locator(`input[type="radio"][value="${correct}"]`).check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
+    await page.locator(`button[role="radio"][value="${correct}"]`).check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     await page.getByRole("checkbox", { name: "Ragu-ragu" }).check();
     await expect.poll(async () => (await client.query<{ b: boolean }>("SELECT is_doubtful AS b FROM exam_attempt_questions WHERE attempt_id=$1 AND position=1", [attempt])).rows[0].b).toBe(true);
     await page.getByRole("button", { name: "Soal 2, belum dijawab" }).click(); await expect(page.getByRole("heading", { name: /^Soal 2/ })).toBeVisible();

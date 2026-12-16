@@ -4,15 +4,20 @@
 /* eslint-disable @next/next/no-img-element */
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
-import { CheckCircle2, ChevronLeft, ChevronRight, Clock3, Flag, GraduationCap, RotateCcw } from "lucide-react";
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock3, Flag, RotateCcw } from "lucide-react";
 
 import { checkExamSubmissionAction, saveExamAnswerAction, saveExamDoubtAction, submitExamAction } from "@/app/peserta/pengerjaan/[attemptId]/actions";
 import { QuestionRichDisplay } from "@/components/question-rich-display";
 import { ThemeToggle } from "@/components/theme-toggle";
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import type { AttemptView, WorkResult } from "@/lib/exam-attempt-work";
 
+import { Label } from "@/components/ui/label";
+import { Checkbox } from "@/components/ui/checkbox";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { cn } from "cn";
 type WorkingView = Extract<AttemptView, { state: "working" }>;
 type DialogState =
   | { kind: "checking" }
@@ -38,6 +43,10 @@ function remainingText(seconds: number) {
   return `${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
 }
 
+function initialsOf(name: string) {
+  return name.split(" ").filter(Boolean).slice(0, 2).map((w) => w[0]).join("").toUpperCase();
+}
+
 export function ExamWork({ view }: { view: WorkingView }) {
   const router = useRouter();
   const hydrated = useSyncExternalStore(subscribe, clientReady, serverReady);
@@ -51,6 +60,8 @@ export function ExamWork({ view }: { view: WorkingView }) {
   const [mode, setMode] = useState<"idle" | "saving" | "unsaved" | "checking" | "submitting" | "submit-unknown" | "navigating">("idle");
   const [failure, setFailure] = useState<Extract<WorkResult, { ok: false }> | null>(null);
   const [dialog, setDialog] = useState<DialogState | null>(null);
+  const [confirmReload, setConfirmReload] = useState(false);
+  const [confirmLogin, setConfirmLogin] = useState(false);
   const [seconds, setSeconds] = useState(() => Math.max(0, Math.ceil((Date.parse(view.deadline) - Date.parse(view.serverNow)) / 1000)));
   const localDeadline = useRef<number | null>(null);
   const inFlight = useRef(false);
@@ -167,7 +178,7 @@ export function ExamWork({ view }: { view: WorkingView }) {
   }
 
   function reload() {
-    if ((mode === "unsaved" || mode === "saving") && !window.confirm("Perubahan terakhir belum terkonfirmasi. Muat ulang untuk memeriksa data di server?")) return;
+    if (mode === "unsaved" || mode === "saving") { setConfirmReload(true); return; }
     window.location.reload();
   }
 
@@ -177,24 +188,24 @@ export function ExamWork({ view }: { view: WorkingView }) {
     { label: "Sudah dijawab", count: answeredClear, color: "border-emerald-300 bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-900" },
     { label: "Ragu-ragu", count: doubtfulCount, color: "border-amber-300 bg-amber-100 dark:border-amber-700 dark:bg-amber-900" },
     { label: "Belum dijawab", count: unansweredClear, color: "border-slate-300 bg-slate-100 dark:border-slate-600 dark:bg-slate-800" },
-    { label: "Soal aktif", count: null, color: "border-background bg-background ring-2 ring-indigo-600 ring-offset-1 ring-offset-card dark:ring-indigo-400" },
+    { label: "Soal aktif", count: null, color: "border-background bg-background ring-2 ring-primary ring-offset-1 ring-offset-card" },
   ];
-  const identity = [{ label: "Nama", value: view.participant.name }, { label: "NISN", value: view.participant.nisn },
-    { label: "Kelas", value: view.participant.className }, { label: "Periode ujian", value: view.participant.period }];
   return <main className="min-h-svh bg-[#f6f8f6] dark:bg-[#101713]">
     <header className="sticky top-0 z-40 border-b bg-card/95 shadow-sm backdrop-blur" data-testid="exam-sticky-header"><div className="mx-auto max-w-[1400px] px-3 py-2 sm:px-6 sm:py-2.5">
       <div className="flex items-center gap-2 sm:gap-4">
-        <div className="flex min-w-0 flex-1 items-center gap-2 xl:max-w-[260px]"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-700 text-white shadow-sm sm:size-10"><GraduationCap className="size-4 sm:size-5" /></span>
-          <div className="min-w-0"><p className="whitespace-nowrap text-[10px] font-bold tracking-[0.12em] text-emerald-700 uppercase dark:text-emerald-300">NusaCBT<span className="hidden sm:inline"> · Ujian</span></p><p className="truncate text-xs font-bold sm:text-sm" title={`${view.testName} · ${view.runLabel}`}>{view.testName}</p></div></div>
-        <dl className="hidden min-w-0 flex-1 grid-cols-4 gap-3 border-l pl-4 text-xs xl:grid">
-          {identity.map((item) => <div key={item.label} className="min-w-0"><dt className="text-[10px] text-muted-foreground">{item.label}</dt><dd className="truncate font-semibold" title={item.value}>{item.value}</dd></div>)}
-        </dl>
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2"><div title="Waktu mengikuti jam server" className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 sm:gap-2 sm:px-3 sm:py-1.5 ${seconds <= 300 ? "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100" : "bg-emerald-50 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-100"}`}>
-          <Clock3 className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" /><div><p className="text-[9px] font-bold uppercase sm:text-[10px]">Waktu</p><p className="font-mono text-sm leading-4 font-bold tabular-nums sm:text-base sm:leading-5" aria-label={`Waktu tersisa ${remainingText(seconds)}`}>{remainingText(seconds)}</p></div></div><ThemeToggle /></div>
+        <div className="flex min-w-0 flex-1 items-center gap-2 xl:max-w-[260px]"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary text-primary-foreground shadow-sm sm:size-10"><span aria-hidden="true" className="text-sm font-extrabold tracking-[-0.06em]">N</span></span>
+          <div className="min-w-0"><p className="whitespace-nowrap text-[10px] font-bold tracking-[0.12em] text-muted-foreground uppercase">NusaCBT<span className="hidden sm:inline"> · Ujian</span></p><p className="truncate text-xs font-bold sm:text-sm" title={`${view.testName} · ${view.runLabel}`}>{view.testName}</p></div></div>
+
+        <div className="relative hidden min-w-0 max-w-[280px] flex-1 items-center gap-2.5 overflow-hidden rounded-2xl border border-white/60 bg-white/50 py-1 pl-1.5 pr-3.5 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.35),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.06] dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.08)] md:flex" data-testid="exam-identity">
+          <span aria-hidden="true" className="pointer-events-none absolute -right-6 -top-8 size-24 rounded-full bg-emerald-300/50 blur-2xl dark:bg-emerald-500/20" /><span aria-hidden="true" className="pointer-events-none absolute -bottom-7 left-10 size-16 rounded-full bg-sky-300/50 blur-xl dark:bg-sky-500/15" /><span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/70 via-white/10 to-transparent dark:from-white/10 dark:via-transparent" /><span aria-hidden="true" className="relative flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/90 to-primary text-[11px] font-extrabold tracking-[-0.02em] text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_2px_6px_-2px_rgba(0,0,0,0.4)]">{initialsOf(view.participant.name)}</span>
+          <div className="relative min-w-0 leading-tight">
+            <p className="truncate text-sm font-bold" title={view.participant.name}>{view.participant.name}</p>
+            <p className="truncate font-mono text-[11px] tracking-wide text-muted-foreground" title={view.participant.nisn}>NISN {view.participant.nisn}</p>
+          </div>
+        </div>
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2"><div title="Waktu mengikuti jam server" className={`flex items-center gap-1.5 rounded-xl px-2.5 py-1 sm:gap-2 sm:px-3 sm:py-1.5 ${seconds <= 300 ? "bg-amber-100 text-amber-950 dark:bg-amber-950 dark:text-amber-100" : "bg-muted text-foreground"}`}>
+          <Clock3 className="size-3.5 shrink-0 sm:size-4" aria-hidden="true" /><div><p className="font-mono text-sm leading-4 font-bold tabular-nums sm:text-base sm:leading-5" aria-label={`Waktu tersisa ${remainingText(seconds)}`}>{remainingText(seconds)}</p></div></div><ThemeToggle /></div>
       </div>
-      <dl className="mt-1.5 grid grid-cols-2 gap-x-3 gap-y-0.5 border-t pt-1.5 text-[11px] leading-4 sm:grid-cols-4 xl:hidden">
-        {identity.map((item) => <div key={item.label} className="flex min-w-0 items-baseline gap-1"><dt className="shrink-0 text-[10px] text-muted-foreground">{item.label}:</dt><dd className="truncate font-semibold" title={item.value}>{item.value}</dd></div>)}
-      </dl>
       <div className="mt-1.5 flex items-center justify-between gap-2 border-t pt-1.5 lg:hidden">
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-1.5 text-[11px] leading-4">
@@ -207,14 +218,12 @@ export function ExamWork({ view }: { view: WorkingView }) {
           </div>
         </div>
         <Button type="button" size="sm" aria-label="Kumpulkan atau akhiri tes" disabled={!hydrated || blocked} onClick={() => void checkSubmission()}
-          className="h-7 shrink-0 rounded-lg bg-indigo-600 px-2.5 text-[11px] font-semibold text-white shadow-sm hover:bg-indigo-700 dark:bg-indigo-500 dark:text-white dark:hover:bg-indigo-600">
+          className="h-7 shrink-0 px-2.5 text-[11px] font-semibold">
           <CheckCircle2 className="size-3.5" /> Kumpulkan
         </Button>
       </div>
       <nav ref={compactNavigation} aria-label="Navigasi nomor soal ringkas" className="mt-1.5 flex max-w-full gap-1.5 overflow-x-auto overscroll-x-contain pb-0.5 lg:hidden">
-        {navigation.map((item) => <button key={item.position} type="button" disabled={!hydrated || blocked} aria-current={item.position === view.position ? "step" : undefined}
-          aria-label={`Nomor ${item.position}, ${questionStatus(item)}`} onClick={() => { if (item.position !== view.position) navigate(`${base}?soal=${item.position}`); }}
-          className={`size-8 shrink-0 rounded-lg border text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-indigo-600 disabled:opacity-50 sm:size-9 ${item.position === view.position ? "ring-2 ring-inset ring-indigo-600 dark:ring-indigo-400" : ""} ${questionColor(item)}`}>{item.position}</button>)}
+        {navigation.map((item) => <Button variant="ghost" key={item.position} type="button" disabled={!hydrated || blocked} aria-current={item.position === view.position ? "step" : undefined} aria-label={`Nomor ${item.position}, ${questionStatus(item)}`} onClick={() => { if (item.position !== view.position) navigate(`${base}?soal=${item.position}`); }} className={cn("h-auto whitespace-normal", `size-8 shrink-0 rounded-lg border text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-ring disabled:opacity-50 sm:size-9 ${item.position === view.position ? "ring-2 ring-inset ring-primary" : ""} ${questionColor(item)}`)}>{item.position}</Button>)}
       </nav>
     </div></header>
     <div className="mx-auto max-w-[1400px] px-3 pb-24 pt-3 sm:px-6 sm:pb-28 sm:pt-4">
@@ -231,29 +240,53 @@ export function ExamWork({ view }: { view: WorkingView }) {
               image={view.question.hasPromptImage ? <img src={image("prompt")} alt="Gambar soal" className="mt-3 h-auto max-h-[480px] max-w-full rounded-lg object-contain" /> : null} /></div>
           <fieldset className="mt-3 space-y-2 sm:space-y-1.5" disabled={!hydrated || blocked || seconds === 0}>
             <legend className="mb-2 text-sm font-semibold">Pilih satu jawaban</legend>
-            {view.question.options.map((option) => <label key={option.id} className={`flex min-w-0 cursor-pointer items-start gap-2.5 rounded-xl border px-3 py-2.5 text-sm leading-5 transition-colors has-[:disabled]:cursor-not-allowed sm:gap-3 sm:py-2 ${selected === option.id ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/40" : "bg-background hover:bg-muted/40"}`}>
-              <input type="radio" name={`question-${view.position}`} value={option.id} checked={selected === option.id} onChange={() => void save(option.id)} className="mt-1 size-4 shrink-0 accent-emerald-700" />
+            <RadioGroup value={selected ?? ""} onValueChange={(v) => void save(v)} name={`question-${view.position}`} className="grid gap-2.5 sm:gap-3">{view.question.options.map((option) => <Label key={option.id} className={`flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm leading-5 transition-colors has-[:disabled]:cursor-not-allowed sm:gap-3 sm:py-2 ${selected === option.id ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/40" : "bg-background hover:bg-muted/40"}`}>
+              <RadioGroupItem value={option.id} className="shrink-0" />
               <span className="font-bold">{option.label}.</span><span className="min-w-0 flex-1"><QuestionRichDisplay document={option.rich} fallback={option.text} />
                 {option.hasImage && <img src={image(option.id)} alt={`Gambar pilihan ${option.label}`} className="mt-2 h-auto max-h-[320px] max-w-full rounded-lg object-contain" />}</span>
-            </label>)}
+            </Label>)}</RadioGroup>
           </fieldset>
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100">
-              <input type="checkbox" checked={selectedDoubt} disabled={!hydrated || blocked || seconds === 0} onChange={(event) => void saveDoubt(event.currentTarget.checked)} className="size-4 accent-amber-700" /> <Flag className="size-4" /> Ragu-ragu
-            </label>
-            <Button type="button" variant="outline" size="sm" className="h-9 rounded-xl border-border px-3 font-medium shadow-2xs" disabled={!hydrated || blocked || !confirmed || seconds === 0} onClick={() => void save(null)}><RotateCcw className="size-3.5" aria-hidden="true" /> Kosongkan jawaban</Button>
+            <Label className="flex cursor-pointer items-center gap-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-sm font-semibold text-amber-950 has-[:disabled]:cursor-not-allowed has-[:disabled]:opacity-60 dark:border-amber-800 dark:bg-amber-950/50 dark:text-amber-100">
+              <Checkbox checked={selectedDoubt} disabled={!hydrated || blocked || seconds === 0} onCheckedChange={(v) => void saveDoubt((v === true))} className="size-4" /> <Flag className="size-4" /> Ragu-ragu
+            </Label>
+            <Button type="button" variant="outline" size="sm" className="h-9 border-border px-3 font-medium shadow-2xs" disabled={!hydrated || blocked || !confirmed || seconds === 0} onClick={() => void save(null)}><RotateCcw className="size-3.5" aria-hidden="true" /> Kosongkan jawaban</Button>
           </div>
-          <p className="mt-1 text-xs leading-4 text-muted-foreground">Tanda ragu tidak menghapus jawaban dan dapat dipakai pada soal yang belum dijawab.</p>
           {failure && <div role="alert" className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-sm leading-6 text-destructive"><p>{failure.error}</p>
             {mode === "unsaved" && <p className="mt-1 font-semibold">{pendingKind === "doubt" ? "Tanda ragu" : "Pilihan terakhir"} belum terkonfirmasi; jangan dianggap aman.</p>}
             <div className="mt-3 flex flex-wrap gap-2">{mode === "unsaved" && !failure.reload && !failure.closed && !failure.login && seconds > 0 && <Button type="button" size="sm" onClick={() => { if (pendingKind === "doubt") void saveDoubt(selectedDoubt); else void save(selected); }}>Coba simpan lagi</Button>}
               <Button type="button" size="sm" variant="outline" onClick={reload}>Muat ulang untuk memeriksa</Button>
-              {failure.login && <Button type="button" size="sm" variant="outline" onClick={() => { if (window.confirm("Perubahan terakhir belum terkonfirmasi. Masuk kembali untuk memeriksa data tersimpan?")) router.push("/peserta/login?sesi=berakhir"); }}>Masuk kembali</Button>}</div>
+              {failure.login && <Button type="button" size="sm" variant="outline" onClick={() => setConfirmLogin(true)}>Masuk kembali</Button>}</div>
           </div>}
-          {mode === "navigating" && <p className="mt-4 text-xs text-muted-foreground">Memuat halaman. Jika tidak berlanjut, <button type="button" className="underline" onClick={reload}>muat ulang</button>.</p>}
+          {mode === "navigating" && <p className="mt-4 text-xs text-muted-foreground">Memuat halaman. Jika tidak berlanjut, <Button variant="ghost" type="button" className="underline h-auto whitespace-normal" onClick={reload}>muat ulang</Button>.</p>}
           {seconds === 0 && mode !== "unsaved" && <p className="mt-4 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 dark:bg-amber-950 dark:text-amber-100">Memeriksa waktu dan status pada server…</p>}
+          <AlertDialog open={confirmReload} onOpenChange={setConfirmReload}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Muat ulang halaman?</AlertDialogTitle>
+                <AlertDialogDescription>Perubahan terakhir belum terkonfirmasi. Muat ulang untuk memeriksa data di server?</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Batal</AlertDialogCancel>
+                <AlertDialogAction onClick={() => window.location.reload()}>Muat ulang</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          <AlertDialog open={confirmLogin} onOpenChange={setConfirmLogin}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Masuk kembali?</AlertDialogTitle>
+                <AlertDialogDescription>Perubahan terakhir belum terkonfirmasi. Masuk kembali untuk memeriksa data tersimpan?</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Batal</AlertDialogCancel>
+                <AlertDialogAction onClick={() => router.push("/peserta/login?sesi=berakhir")}>Masuk kembali</AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
         </section>
         <aside data-testid="exam-number-panel" className="hidden rounded-[20px] border bg-card p-3.5 sm:rounded-[22px] sm:p-4 lg:sticky lg:top-32 lg:block lg:max-h-[calc(100dvh-13rem)] lg:overflow-y-auto xl:top-24 xl:max-h-[calc(100dvh-10rem)]">
+
           <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-bold">Navigasi soal</h2><p className="mt-0.5 text-xs text-muted-foreground lg:mt-1">{confirmedAnswered} dari {view.total} terjawab</p></div><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{view.total ? Math.round(100 * confirmedAnswered / view.total) : 0}%</span></div>
           <div role="img" aria-label={`Progres status: ${answeredClear} sudah dijawab tanpa ragu, ${doubtfulCount} ragu-ragu, ${unansweredClear} belum dijawab`} className="mt-2.5 flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 lg:mt-3">
             <span className="bg-emerald-600" style={{ width: `${100 * answeredClear / view.total}%` }} /><span className="bg-amber-400" style={{ width: `${100 * doubtfulCount / view.total}%` }} /><span className="bg-slate-300 dark:bg-slate-600" style={{ width: `${100 * unansweredClear / view.total}%` }} />
@@ -261,16 +294,13 @@ export function ExamWork({ view }: { view: WorkingView }) {
           <ul aria-label="Keterangan status soal" className="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] leading-4 lg:mt-3 lg:gap-y-2">
             {legend.map((item) => <li key={item.label} className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className={`size-3.5 shrink-0 rounded border ${item.color}`} /><span>{item.label}{item.count !== null ? ` (${item.count})` : ""}</span></li>)}
           </ul>
-          <p className="mt-2 hidden text-[11px] leading-4 text-muted-foreground lg:block">Ragu-ragu termasuk soal yang sudah atau belum dijawab. Garis menunjukkan soal aktif.</p>
           <nav aria-label="Navigasi soal" className="mt-2 hidden max-h-64 overflow-y-auto overscroll-contain p-2 lg:block" style={{ scrollbarGutter: "stable" }}>
             <div className="grid grid-cols-5 gap-2">{navigation.map((item) => {
-              return <button key={item.position} type="button" disabled={!hydrated || blocked} aria-current={item.position === view.position ? "step" : undefined}
-                aria-label={`Soal ${item.position}, ${questionStatus(item)}`} onClick={() => { if (item.position !== view.position) navigate(`${base}?soal=${item.position}`); }}
-                className={`h-9 rounded-lg border text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 disabled:opacity-50 ${item.position === view.position ? "ring-2 ring-indigo-600 ring-offset-2 ring-offset-card dark:ring-indigo-400" : ""} ${questionColor(item)}`}>{item.position}</button>;
+              return <Button variant="ghost" key={item.position} type="button" disabled={!hydrated || blocked} aria-current={item.position === view.position ? "step" : undefined} aria-label={`Soal ${item.position}, ${questionStatus(item)}`} onClick={() => { if (item.position !== view.position) navigate(`${base}?soal=${item.position}`); }} className={cn("whitespace-normal", `h-9 rounded-lg border text-xs font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-50 ${item.position === view.position ? "ring-2 ring-primary ring-offset-2 ring-offset-card" : ""} ${questionColor(item)}`)}>{item.position}</Button>;
             })}</div>
           </nav>
           <div className="mt-3 border-t pt-3">
-            <Button type="button" className="w-full rounded-xl bg-indigo-600 font-semibold text-white shadow-sm hover:bg-indigo-700 dark:bg-indigo-500 dark:text-white dark:hover:bg-indigo-600" disabled={!hydrated || blocked} onClick={() => void checkSubmission()}><CheckCircle2 className="size-4" /> Kumpulkan tes</Button>
+            <Button type="button" className="w-full font-semibold" disabled={!hydrated || blocked} onClick={() => void checkSubmission()}><CheckCircle2 className="size-4" /> Kumpulkan tes</Button>
           </div>
         </aside>
       </div>
@@ -293,9 +323,9 @@ export function ExamWork({ view }: { view: WorkingView }) {
     </Dialog>
     <nav aria-label="Navigasi sebelumnya dan berikutnya" data-testid="exam-bottom-nav" className="fixed inset-x-0 bottom-0 z-30 border-t bg-card/95 px-3 py-2.5 shadow-[0_-6px_24px_rgba(0,0,0,0.06)] backdrop-blur sm:px-6 sm:py-3" style={{ paddingBottom: "max(0.625rem, env(safe-area-inset-bottom))" }}>
       <div className="mx-auto flex max-w-[1400px] items-center justify-between gap-2">
-        <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap rounded-xl px-2.5 text-xs sm:px-4 sm:text-sm" disabled={!hydrated || blocked || view.position <= 1} onClick={() => navigate(`${base}?soal=${view.position - 1}`)}><ChevronLeft className="size-4" /> Sebelumnya</Button>
+        <Button type="button" variant="outline" className="shrink-0 whitespace-nowrap px-2.5 text-xs sm:px-4 sm:text-sm" disabled={!hydrated || blocked || view.position <= 1} onClick={() => navigate(`${base}?soal=${view.position - 1}`)}><ChevronLeft className="size-4" /> Sebelumnya</Button>
         <span aria-label={`Soal ${view.position} dari ${view.total}`} className="whitespace-nowrap text-center text-[11px] font-semibold tabular-nums text-muted-foreground sm:text-xs">{view.position} / {view.total}</span>
-        <Button type="button" className="shrink-0 whitespace-nowrap rounded-xl px-2.5 text-xs sm:px-4 sm:text-sm" disabled={!hydrated || blocked || view.position >= view.total} onClick={() => navigate(`${base}?soal=${view.position + 1}`)}>Berikutnya <ChevronRight className="size-4" /></Button>
+        <Button type="button" className="shrink-0 whitespace-nowrap px-2.5 text-xs sm:px-4 sm:text-sm" disabled={!hydrated || blocked || view.position >= view.total} onClick={() => navigate(`${base}?soal=${view.position + 1}`)}>Berikutnya <ChevronRight className="size-4" /></Button>
       </div>
     </nav>
   </main>;

@@ -13,6 +13,7 @@ import { Input } from "@/components/ui/input";
 import { LockNotice, TOKEN_LOCK_STORAGE_KEY, useLockCountdown } from "@/components/participant-lock-notice";
 import { formatCountdown, TOKEN_LOCK_REASON } from "@/lib/participant-lock-format.mjs";
 
+import { Label } from "@/components/ui/label";
 const subscribe = () => () => {};
 const clientReady = () => true;
 const serverReady = () => false;
@@ -45,7 +46,7 @@ export function StartForm({ runId, testName, testTags, runLabel, initialOpen = t
   return <div className={initialOpen ? "mt-6" : "mt-4"}>
     {initialOpen && locked && !open && <div className="mb-4"><LockNotice remaining={lock.remaining} reason={lock.reason} title="Token sementara terkunci" hint="Tombol mulai tes aktif kembali setelah waktu habis." /></div>}
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger asChild><Button type="button" size={initialOpen ? "default" : "sm"} className="rounded-xl" disabled={!hydrated || pending || locked}>
+      <DialogTrigger asChild><Button type="button" size={initialOpen ? "default" : "sm"} className="" disabled={!hydrated || pending || locked}>
         {locked ? `Terkunci · ${formatCountdown(lock.remaining)}` : initialOpen ? "Masukkan token" : retakePermissionId ? "Mulai ulang tes" : "Mulai tes"} {!locked && <ArrowRight className="size-4" />}</Button></DialogTrigger>
       <DialogContent showCloseButton={false} className="max-h-[min(92dvh,42rem)] gap-4 overflow-y-auto rounded-[24px] p-4 shadow-2xl sm:max-w-[440px] sm:p-6"
         onOpenAutoFocus={(event) => { event.preventDefault(); input.current?.focus(); }}
@@ -54,7 +55,7 @@ export function StartForm({ runId, testName, testTags, runLabel, initialOpen = t
           <div className="flex items-center gap-3">
             <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><KeyRound className="size-5" aria-hidden="true" /></span>
             <div className="min-w-0 flex-1"><p className="text-[10px] font-bold tracking-[0.12em] text-emerald-700 uppercase dark:text-emerald-300">Akses pengerjaan</p><DialogTitle className="mt-0.5 text-base leading-5 font-bold">Masukkan token ujian</DialogTitle></div>
-            <Button type="button" variant="ghost" size="icon-sm" className="rounded-lg text-muted-foreground" aria-label="Tutup" disabled={pending} onClick={() => changeOpen(false)}><X className="size-4" aria-hidden="true" /></Button>
+            <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Tutup" disabled={pending} onClick={() => changeOpen(false)}><X className="size-4" aria-hidden="true" /></Button>
           </div>
           <DialogDescription className="mt-2 text-[13px] leading-5">{retakePermissionId ? "Izin ini berlaku satu kali. Masukkan token untuk memulai ulang; batas akhir tetap sama dan jawaban dimulai kosong." : "Masukkan enam angka dari pengawas untuk membuka tes."}</DialogDescription>
         </DialogHeader>
@@ -69,14 +70,14 @@ export function StartForm({ runId, testName, testTags, runLabel, initialOpen = t
         }}>
           <input type="hidden" name="runId" value={runId} /><input type="hidden" name="expectedFinalRevision" value={finalRevision} />
           {retakePermissionId && <input type="hidden" name="retakeId" value={retakePermissionId} />}
-          <div className="flex items-center justify-between gap-3"><label htmlFor={id} className="text-sm font-semibold">Token tes</label><span aria-hidden="true" className="text-xs font-medium text-muted-foreground">{token.length} / 6 angka</span></div>
+          <div className="flex items-center justify-between gap-3"><Label htmlFor={id} className="text-sm font-semibold">Token tes</Label><span aria-hidden="true" className="text-xs font-medium text-muted-foreground">{token.length} / 6 angka</span></div>
           <div className="relative w-full rounded-xl focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-emerald-600 dark:focus-within:outline-emerald-400">
             <div aria-hidden="true" data-testid="token-slots" className="grid grid-cols-6 gap-1.5 sm:gap-2">
               {Array.from({ length: 6 }, (_, index) => <span key={index} className={`relative flex h-12 min-w-0 items-center justify-center rounded-xl border text-xl font-bold tabular-nums sm:h-14 ${token[index] ? "border-emerald-400 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100" : "border-input bg-background text-muted-foreground/60"} ${focused && Math.min(caret, 5) === index ? "ring-2 ring-emerald-500/40" : ""}`}>
                 {token[index] || "·"}{focused && Math.min(caret, 5) === index && <i data-testid="token-caret" className={`token-caret pointer-events-none absolute h-6 w-0.5 rounded-full bg-emerald-700 dark:bg-emerald-300 ${caret === 6 ? "right-2" : token[index] ? "left-2" : "left-1/2"}`} />}
               </span>)}
             </div>
-            <input ref={input} id={id} name="token" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={token} disabled={pending}
+            <Input ref={input} id={id} name="token" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={token} disabled={pending}
               aria-describedby={shownError ? `${helpId} ${errorId}` : helpId} aria-invalid={Boolean(shownError)} className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
               onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
               onPointerDown={(event) => {
@@ -101,13 +102,13 @@ export function StartForm({ runId, testName, testTags, runLabel, initialOpen = t
           {shownError && <div id={errorId} role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{shownError} {state.login && !warning && <Link className="underline" href="/peserta/login?sesi=berakhir">Masuk kembali</Link>}</div>}
           <DialogFooter className="-mx-4 -mb-4 flex-col sm:bottom-[-1.5rem] sm:-mx-6 sm:-mb-6 sm:flex-col">
             {pending && <p role="status" className="text-xs leading-5 text-muted-foreground">Menyiapkan soal. Jika koneksi terputus, muat ulang jadwal untuk memeriksa apakah tes sudah dimulai.</p>}
-            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button type="button" variant="outline" className="h-11 rounded-xl" disabled={pending} onClick={() => changeOpen(false)}>Batal</Button>
-              <Button type="submit" className="h-11 rounded-xl" disabled={pending}>{pending ? "Menyiapkan soal…" : retakePermissionId ? "Mulai pengulangan" : "Mulai pengerjaan"} {!pending && <ArrowRight className="size-4" aria-hidden="true" />}</Button></div>
+            <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><Button type="button" variant="outline" className="h-11" disabled={pending} onClick={() => changeOpen(false)}>Batal</Button>
+              <Button type="submit" className="h-11" disabled={pending}>{pending ? "Menyiapkan soal…" : retakePermissionId ? "Mulai pengulangan" : "Mulai pengerjaan"} {!pending && <ArrowRight className="size-4" aria-hidden="true" />}</Button></div>
           </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>
-    {initialOpen ? <noscript><form action={action} className="mt-4 space-y-3"><input type="hidden" name="runId" value={runId} /><input type="hidden" name="expectedFinalRevision" value={finalRevision} />{retakePermissionId && <input type="hidden" name="retakeId" value={retakePermissionId} />}<label htmlFor={`${id}-fallback`} className="block text-sm font-semibold">Token tes</label><Input id={`${id}-fallback`} name="token" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required autoComplete="one-time-code" className="max-w-xs" /><p className="text-xs text-muted-foreground">Masukkan enam angka dari pengawas.</p>{state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}<Button type="submit">{retakePermissionId ? "Mulai pengulangan" : "Mulai pengerjaan"}</Button></form></noscript>
-      : <noscript><Button asChild size="sm" variant="outline" className="mt-2 rounded-xl"><Link href={`/peserta/jadwal/${runId}`}>{retakePermissionId ? "Mulai ulang tanpa JavaScript" : "Mulai tes tanpa JavaScript"}</Link></Button></noscript>}
+    {initialOpen ? <noscript><form action={action} className="mt-4 space-y-3"><input type="hidden" name="runId" value={runId} /><input type="hidden" name="expectedFinalRevision" value={finalRevision} />{retakePermissionId && <input type="hidden" name="retakeId" value={retakePermissionId} />}<Label htmlFor={`${id}-fallback`} className="block text-sm font-semibold">Token tes</Label><Input id={`${id}-fallback`} name="token" inputMode="numeric" pattern="[0-9]{6}" minLength={6} maxLength={6} required autoComplete="one-time-code" className="max-w-xs" /><p className="text-xs text-muted-foreground">Masukkan enam angka dari pengawas.</p>{state.error && <p role="alert" className="text-sm text-destructive">{state.error}</p>}<Button type="submit">{retakePermissionId ? "Mulai pengulangan" : "Mulai pengerjaan"}</Button></form></noscript>
+      : <noscript><Button asChild size="sm" variant="outline" className="mt-2"><Link href={`/peserta/jadwal/${runId}`}>{retakePermissionId ? "Mulai ulang tanpa JavaScript" : "Mulai tes tanpa JavaScript"}</Link></Button></noscript>}
   </div>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -23,6 +24,8 @@ import {
 } from "@/lib/exam-session-grouping.mjs";
 import { distributeExamSessions, SESSION_MAX_CAPACITY, SESSION_MAX_GROUPS } from "@/lib/exam-session-validation.mjs";
 import type { SessionPlanPage, SessionStudent } from "@/lib/exam-session-types";
+import { FormSelect } from "@/components/form-select";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 const selectClass = "h-10 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 const CLASS_PAGE_SIZE = 25;
@@ -43,13 +46,9 @@ function ClassCheckbox({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <input
-      ref={(el) => {
-        if (el) el.indeterminate = indeterminate;
-      }}
-      type="checkbox"
+    <FormCheckbox
       aria-label={label}
-      checked={checked}
+      checked={indeterminate ? "indeterminate" : checked}
       disabled={disabled}
       onChange={(event) => onChange(event.target.checked)}
       className="size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
@@ -218,7 +217,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
         </Link>
       </Button>
 
-      <Alert className="rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
+      <Alert className="rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] text-[#4b5893] dark:border-border dark:bg-accent/40 dark:text-accent-foreground">
         <Info className="size-4" />
         <AlertTitle>Pembagian tetap per periode</AlertTitle>
         <AlertDescription className="text-xs leading-5">
@@ -229,10 +228,10 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
       </Alert>
 
       <Card className="gap-0 rounded-2xl p-5 sm:p-6">
-        <label htmlFor="session-period" className="mb-2 block text-sm font-semibold">
+        <Label htmlFor="session-period" className="mb-2 block text-sm font-semibold">
           Periode <span className="text-destructive">*</span>
-        </label>
-        <select
+        </Label>
+        <FormSelect
           id="session-period"
           value={selected?.id ?? ""}
           onChange={(event) =>
@@ -251,7 +250,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
               {period.name} · {period.startDate}
             </option>
           ))}
-        </select>
+        </FormSelect>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">
           Periode ini untuk pembagian kelompok; tidak mengubah periode login yang dipilih admin.
         </p>
@@ -292,9 +291,9 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {capacities.map((capacity, index) => (
                 <div key={index} className="rounded-xl border p-3">
-                  <label htmlFor={`capacity-${index + 1}`} className="mb-1.5 block text-xs font-semibold">
+                  <Label htmlFor={`capacity-${index + 1}`} className="mb-1.5 block text-xs font-semibold">
                     Kapasitas sesi {index + 1}
-                  </label>
+                  </Label>
                   <Input
                     id={`capacity-${index + 1}`}
                     type="number"
@@ -371,9 +370,9 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
             <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
               <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
                 <div className="w-full min-w-44 max-w-xs space-y-1.5">
-                  <label htmlFor="session-student-search" className="block text-xs font-semibold">
+                  <Label htmlFor="session-student-search" className="block text-xs font-semibold">
                     Cari siswa atau kelas
-                  </label>
+                  </Label>
                   <Input
                     id="session-student-search"
                     value={query}
@@ -387,10 +386,10 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                   />
                 </div>
                 <div className="w-full max-w-44 space-y-1.5">
-                  <label htmlFor="session-view-filter" className="block text-xs font-semibold">
+                  <Label htmlFor="session-view-filter" className="block text-xs font-semibold">
                     Filter tampilan
-                  </label>
-                  <select
+                  </Label>
+                  <FormSelect
                     id="session-view-filter"
                     value={sessionFilter}
                     onChange={(event) => {
@@ -409,7 +408,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                         Hanya Sesi {i + 1}
                       </option>
                     ))}
-                  </select>
+                  </FormSelect>
                 </div>
               </div>
 
@@ -491,7 +490,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                         </div>
 
                         <div className="flex w-full items-center gap-2 sm:w-auto">
-                          <select
+                          <FormSelect
                             aria-label={`Sesi kelas ${group.classLabel}`}
                             value={summary.classSessionValue}
                             disabled={pending || summary.activeCount === 0}
@@ -509,7 +508,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                                 Sesi {i + 1}
                               </option>
                             ))}
-                          </select>
+                          </FormSelect>
                         </div>
                       </div>
 
@@ -528,9 +527,8 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                                   key={row.studentId}
                                   className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5"
                                 >
-                                  <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
-                                    <input
-                                      type="checkbox"
+                                  <Label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+                                    <FormCheckbox
                                       aria-label={`Pilih ${row.studentName} ${row.nisn}`}
                                       checked={isChosen}
                                       disabled={pending || (!row.active && row.sessionNumber === null)}
@@ -547,9 +545,9 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                                       )}
                                       {!row.active && <span className="text-destructive"> · kelas tidak aktif</span>}
                                     </span>
-                                  </label>
+                                  </Label>
 
-                                  <select
+                                  <FormSelect
                                     aria-label={`Sesi ${row.studentName} ${row.nisn}`}
                                     value={studentSelectValue}
                                     disabled={pending || !isChosen || !row.active}
@@ -566,7 +564,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                                         Sesi {i + 1}
                                       </option>
                                     ))}
-                                  </select>
+                                  </FormSelect>
                                 </li>
                               );
                             })}

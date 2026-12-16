@@ -49,8 +49,13 @@ test("login nonaktif menolak sandi benar, aktif lagi mengizinkan, dan reset logi
     const before = await loginRow(client, f);
 
     await row.getByRole("switch", { name: /^Login aktif / }).click();
+    const suspendDialog = page.getByRole("dialog", { name: "Tangguhkan login peserta?" });
+    await expect(suspendDialog).toBeVisible();
+    await suspendDialog.getByLabel("Alasan penangguhan (opsional)").fill("Pelanggaran tata tertib");
+    await suspendDialog.getByRole("button", { name: "Tangguhkan login" }).click();
     await expect(page.getByText("Login peserta dinonaktifkan. Sesi aktif diakhiri.")).toBeVisible();
-    await expect(row).toContainText("Login nonaktif");
+    await expect(row).toContainText("Ditangguhkan"); await expect(row).toContainText("Alasan penangguhan: Pelanggaran tata tertib");
+    expect((await client.query("SELECT suspension_reason FROM participant_identities WHERE id=$1::bigint", [f.identityA])).rows[0].suspension_reason).toBe("Pelanggaran tata tertib");
     expect(await loginRow(client, f)).toMatchObject({ loginEnabled: false, passwordHash: before.passwordHash });
 
     await openParticipantLogin(participant, f.username, f.passwordA);
@@ -60,6 +65,8 @@ test("login nonaktif menolak sandi benar, aktif lagi mengizinkan, dan reset logi
     await row.getByRole("switch", { name: /^Login aktif / }).click();
     await expect(page.getByText("Login peserta diaktifkan.")).toBeVisible();
     await expect(row).toContainText("Login aktif");
+    expect((await client.query("SELECT suspension_reason FROM participant_identities WHERE id=$1::bigint", [f.identityA])).rows[0].suspension_reason).toBeNull();
+    await expect(row).not.toContainText("Alasan penangguhan");
     await loginParticipant(participant, f.username, f.passwordA);
 
     // Kunci login nyata lalu reset: sesi diakhiri, kunci dibuka, sandi tidak berubah.

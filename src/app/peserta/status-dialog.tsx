@@ -30,12 +30,12 @@ export function ParticipantStatusDialog({ attemptId, testName, runLabel }: { att
   }
   return <div className="mt-4">
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="rounded-xl" disabled={!hydrated}><ClipboardCheck className="size-4" /> Lihat status pengerjaan</Button></DialogTrigger>
+      <DialogTrigger asChild><Button type="button" variant="outline" size="sm" className="" disabled={!hydrated}><ClipboardCheck className="size-4" /> Lihat status pengerjaan</Button></DialogTrigger>
       <DialogContent showCloseButton={false} className="max-h-[min(90dvh,40rem)] overflow-y-auto rounded-[24px] p-5 sm:max-w-md sm:p-6">
         <DialogHeader><DialogTitle>Status pengerjaan</DialogTitle><DialogDescription className="break-words">{testName} · {runLabel}</DialogDescription></DialogHeader>
         {loading && <p role="status" className="text-sm text-muted-foreground">Memeriksa status terbaru…</p>}
         {result && !result.ok && <div role="alert" className="rounded-xl bg-destructive/5 p-3 text-sm text-destructive">{result.error} {result.login && <Link className="underline" href="/peserta/login?sesi=berakhir">Masuk kembali</Link>}</div>}
-        {result?.ok && result.state === "working" && <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/50 dark:text-amber-100"><p>Tes masih berlangsung.</p><Button asChild size="sm" className="mt-3 rounded-xl"><Link href={`/peserta/pengerjaan/${attemptId}`}>Lanjutkan tes</Link></Button></div>}
+        {result?.ok && result.state === "working" && <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/50 dark:text-amber-100"><p>Tes masih berlangsung.</p><Button asChild size="sm" className="mt-3"><Link href={`/peserta/pengerjaan/${attemptId}`}>Lanjutkan tes</Link></Button></div>}
         {result?.ok && result.state === "finished" && <div className="space-y-3">
           <p className="rounded-xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100">{result.reason === "time_expired" ? "Waktu tes habis. Jawaban tersimpan telah dikumpulkan otomatis." : "Jawaban tersimpan telah dikumpulkan."}</p>
           {result.score !== null ? <div className="rounded-xl border border-emerald-200 p-4 dark:border-emerald-800"><p className="text-xs font-semibold text-muted-foreground">Nilai pengerjaan</p><ScoreReveal score={result.score} /><p className="mt-1 text-xs text-muted-foreground">Nilai satu pengerjaan, bukan nilai akhir gabungan.</p></div>
@@ -47,6 +47,6 @@ export function ParticipantStatusDialog({ attemptId, testName, runLabel }: { att
         </DialogFooter>
       </DialogContent>
     </Dialog>
-    <noscript><Button asChild variant="outline" size="sm" className="mt-2 rounded-xl"><Link href={`/peserta/pengerjaan/${attemptId}`}>Lihat status tanpa JavaScript</Link></Button></noscript>
+    <noscript><Button asChild variant="outline" size="sm" className="mt-2"><Link href={`/peserta/pengerjaan/${attemptId}`}>Lihat status tanpa JavaScript</Link></Button></noscript>
   </div>;
 }

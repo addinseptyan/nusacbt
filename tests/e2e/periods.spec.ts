@@ -4,6 +4,7 @@ import pg from "pg";
 
 import { postgresConfig } from "../../src/lib/postgres-config.mjs";
 import { loginAsAdmin } from "./helpers";
+import { selectOption } from "./native-controls";
 
 function testDatabase() {
   if (process.env.PGDATABASE !== "nusacbt_test") throw new Error("Tes periode hanya boleh memakai PGDATABASE=nusacbt_test.");
@@ -36,7 +37,7 @@ test("admin dapat menambah, mengubah, dan menghapus periode dengan konfirmasi", 
     await expect(page.getByRole("heading", { name: "Periode Ujian" })).toBeVisible();
     await page.getByRole("button", { name: "Tambah periode" }).click();
     const editor = page.getByRole("dialog", { name: "Tambah periode" });
-    await editor.getByLabel(/Tahun ajaran/).selectOption(yearId);
+    await selectOption(editor.getByLabel(/Tahun ajaran/), yearId);
     await editor.getByLabel("Nama periode").fill(name);
     await editor.getByLabel("Tanggal mulai").fill("2026-07-01");
     await editor.getByLabel("Tanggal akhir").fill("2026-06-30");
@@ -113,7 +114,7 @@ test("aksi menyimpan menolak sesi yang sudah dicabut", async ({ page }) => {
     await page.goto("/data-peserta/periode");
     await page.getByRole("button", { name: "Tambah periode" }).click();
     const editor = page.getByRole("dialog", { name: "Tambah periode" });
-    await editor.getByLabel(/Tahun ajaran/).selectOption(yearId);
+    await selectOption(editor.getByLabel(/Tahun ajaran/), yearId);
     await editor.getByLabel("Nama periode").fill(name);
     await editor.getByLabel("Tanggal mulai").fill("2026-07-01");
     await revokeCurrentSession(page, client);

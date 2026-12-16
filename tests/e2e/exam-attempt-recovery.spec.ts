@@ -21,7 +21,7 @@ test("respons tersimpan yang hilang tetap ditandai belum pasti; retry idempoten"
         const response = await route.fetch(); expect(response.status()).toBe(200); await route.abort("failed");
       } else await route.continue();
     });
-    await page.locator('input[type="radio"][value="D"]').check();
+    await page.locator('button[role="radio"][value="D"]').check();
     await expect(page.getByRole("alert").filter({ hasText: "belum dapat dianggap aman" })).toBeVisible();
     expect(dropped).toBe(true);
     const stored = (await client.query<{ answer: string; revision: string }>("SELECT answer,answer_revision::text AS revision FROM exam_attempt_questions WHERE attempt_id=$1", [attempt])).rows[0];
@@ -29,7 +29,7 @@ test("respons tersimpan yang hilang tetap ditandai belum pasti; retry idempoten"
     await page.unroute(pattern); await page.getByRole("button", { name: "Coba simpan lagi" }).click();
     await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     expect((await client.query<{ answer: string; revision: string }>("SELECT answer,answer_revision::text AS revision FROM exam_attempt_questions WHERE attempt_id=$1", [attempt])).rows[0]).toEqual(stored);
-    await page.reload(); await expect(page.locator('input[type="radio"][value="D"]')).toBeChecked();
+    await page.reload(); await expect(page.locator('button[role="radio"][value="D"]')).toBeChecked();
   } finally { await cleanupAttemptFixture(client, f); await client.end(); }
 });
 

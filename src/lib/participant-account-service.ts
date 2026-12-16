@@ -123,7 +123,7 @@ export async function loadAccountPage(
       const pageControlIds = identities.rows.map((row) => row.identityId).filter((id): id is string => id !== null);
       if (pageControlIds.length) {
         controls = (await client.query<AccountControl>(
-          `SELECT i.id::text AS "identityId", i.xmin::text AS "identityRevision", i.login_enabled AS "loginEnabled",
+          `SELECT i.id::text AS "identityId", i.xmin::text AS "identityRevision", i.login_enabled AS "loginEnabled", i.suspension_reason AS "suspensionReason",
             (i.last_login_at IS NOT NULL AND i.last_login_at >= date_trunc('day', clock_timestamp() AT TIME ZONE '${WIB}') AT TIME ZONE '${WIB}') AS "loggedInToday",
             to_char(i.last_login_at AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"') AS "lastLoginAt",
             EXISTS(SELECT 1 FROM participant_sessions sess WHERE sess.participant_identity_id = i.id AND sess.expires_at > clock_timestamp()) AS "hasSession"

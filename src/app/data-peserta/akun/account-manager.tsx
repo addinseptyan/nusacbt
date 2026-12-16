@@ -1,5 +1,6 @@
 "use client";
 
+import { Label } from "@/components/ui/label";
 import { useEffect, useRef, useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -18,6 +19,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
+import { Textarea } from "@/components/ui/textarea";
 import type { AccountControl, AccountPageData, LoginLock } from "@/lib/participant-account-types";
 import { IDENTITY_LIST_PAGE_SIZE, type IdentityPeriod, type ParticipantIdentityRow } from "@/lib/participant-identity-types";
 import type { PasswordDisplayRow } from "@/lib/participant-password-types";
@@ -61,6 +63,42 @@ function ResetLoginDialog({ selection, period, onClose }: { selection: ResetSele
       <Alert role="note"><Info className="size-4" /><AlertTitle>Yang berubah</AlertTitle><AlertDescription>Sesi aktif peserta diakhiri, lalu kunci login dan kunci token dibuka. Sandi, status aktif/nonaktif, dan penempatan kelas tidak diubah.</AlertDescription></Alert>
       {error && <Alert variant="destructive" role="alert"><CircleAlert className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
       <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={close}>Batal</Button><Button type="button" disabled={pending} onClick={confirm}>{pending && <Spinner aria-hidden="true" />}{pending ? "Memproses…" : "Reset login"}</Button></DialogFooter>
+    </DialogContent>
+  </Dialog>;
+}
+
+function SuspendLoginDialog({ selection, period, onClose }: { selection: ResetSelection; period: IdentityPeriod; onClose: () => void }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+  const [reason, setReason] = useState("");
+  const [pending, startTransition] = useTransition();
+  const { row, control } = selection;
+  function close() { if (!pending) onClose(); }
+  function confirm() {
+    const form = new FormData();
+    form.set("identityId", control.identityId);
+    form.set("periodId", period.id);
+    form.set("identityRevision", control.identityRevision);
+    form.set("enabled", "0");
+    form.set("reason", reason.trim());
+    setError("");
+    startTransition(async () => {
+      try {
+        const result = await setLoginAccess(form);
+        if (!result.ok) { setError(result.error); return; }
+        onClose(); toast.success(result.message); router.refresh();
+      } catch {
+        setError("Hasil penangguhan belum dapat dipastikan. Periksa sesi dan koneksi, lalu muat ulang daftar.");
+      }
+    });
+  }
+  return <Dialog open onOpenChange={(open) => { if (!open) close(); }}>
+    <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-lg" showCloseButton={!pending} onEscapeKeyDown={(event) => { if (pending) event.preventDefault(); }} onInteractOutside={(event) => { if (pending) event.preventDefault(); }}>
+      <DialogHeader><DialogTitle>Tangguhkan login peserta?</DialogTitle><DialogDescription><strong className="text-foreground">{row.studentName}</strong> · NISN {row.nisn}</DialogDescription></DialogHeader>
+      <Alert role="note"><Info className="size-4" /><AlertTitle>Yang berubah</AlertTitle><AlertDescription>Sesi aktif peserta diakhiri dan peserta tidak bisa masuk sampai login diaktifkan lagi. Sandi dan penempatan kelas tidak diubah.</AlertDescription></Alert>
+      <div className="space-y-2"><Label htmlFor="suspend-reason" className="text-sm font-semibold">Alasan penangguhan (opsional)</Label><Textarea id="suspend-reason" maxLength={200} value={reason} disabled={pending} placeholder="Contoh: pelanggaran tata tertib ujian" onChange={(event) => setReason(event.target.value)} /></div>
+      {error && <Alert variant="destructive" role="alert"><CircleAlert className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
+      <DialogFooter><Button type="button" variant="outline" disabled={pending} onClick={close}>Batal</Button><Button type="button" variant="destructive" disabled={pending} onClick={confirm}>{pending && <Spinner aria-hidden="true" />}{pending ? "Memproses…" : "Tangguhkan login"}</Button></DialogFooter>
     </DialogContent>
   </Dialog>;
 }
@@ -116,6 +154,7 @@ export function AccountManager({
   const [revealing, setRevealing] = useState<PasswordDisplayRow | null>(null);
   const [unlocking, setUnlocking] = useState<UnlockSelection | null>(null);
   const [resetting, setResetting] = useState<ResetSelection | null>(null);
+  const [suspending, setSuspending] = useState<ResetSelection | null>(null);
   const [accessPending, startAccessChange] = useTransition();
   const [identityGenerateOpen, setIdentityGenerateOpen] = useState(false);
   const [passwordGenerateOpen, setPasswordGenerateOpen] = useState(false);
@@ -180,12 +219,12 @@ export function AccountManager({
   const currentAudit = passwords.audit.slice(safeAuditPage * AUDIT_PAGE_SIZE, (safeAuditPage + 1) * AUDIT_PAGE_SIZE);
 
   return <div className="max-w-6xl space-y-5">
-    <Alert className="rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200"><Info className="size-4 text-[#727fc8] dark:text-indigo-300" /><AlertTitle className="text-[12px] font-bold">Akun peserta per periode</AlertTitle><AlertDescription className="mt-0.5 text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">Atur identitas, sandi, buka kunci login, serta aktifkan atau nonaktifkan login dan reset login dari daftar yang sama. Periode login dipilih terpisah oleh admin di <Link href="/data-peserta/periode" className="font-semibold underline">Periode Ujian</Link>. Mengubah identitas atau reset sandi mengakhiri sesi peserta; membuka kunci tidak.</AlertDescription></Alert>
+    <Alert className="rounded-2xl border-border bg-accent px-4 py-3 text-accent-foreground dark:bg-accent/40"><Info className="size-4 text-primary" /><AlertTitle className="text-[12px] font-bold">Akun peserta per periode</AlertTitle><AlertDescription className="mt-0.5 text-[12px] leading-5 text-accent-foreground/80">Atur identitas, sandi, buka kunci login, serta aktifkan atau nonaktifkan login dan reset login dari daftar yang sama. Periode login dipilih terpisah oleh admin di <Link href="/data-peserta/periode" className="font-semibold underline">Periode Ujian</Link>. Mengubah identitas atau reset sandi mengakhiri sesi peserta; membuka kunci tidak.</AlertDescription></Alert>
     {passwords.keyStatus !== "ready" && <Alert variant="destructive" role="alert" className="rounded-2xl"><CircleAlert className="size-4" /><AlertTitle>{keyMessages[passwords.keyStatus].title}</AlertTitle><AlertDescription>{keyMessages[passwords.keyStatus].detail} Pembukaan kunci login tetap dapat digunakan tanpa mengubah sandi.</AlertDescription></Alert>}
     {identities.selectionMissing && <Alert variant="destructive" role="alert" className="rounded-2xl"><CircleAlert className="size-4" /><AlertTitle>Periode tidak ditemukan</AlertTitle><AlertDescription>Pilih periode yang masih tersedia.</AlertDescription></Alert>}
     <Card className="gap-0 rounded-[18px] p-5 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)] sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="w-full min-w-0 max-w-lg space-y-2"><label htmlFor="account-period" className="text-sm font-semibold">Periode <span className="text-destructive">*</span></label><Select value={selected?.id ?? ""} onValueChange={(value) => startChanging(() => router.push(`/data-peserta/akun?periode=${encodeURIComponent(value)}`))} disabled={changing || identities.periods.length === 0}><SelectTrigger id="account-period" aria-required="true" className="h-11! w-full min-w-0 rounded-xl"><SelectValue placeholder="Pilih periode" /></SelectTrigger><SelectContent position="popper">{identities.periods.map((period) => <SelectItem key={period.id} value={period.id}>{period.name} · {period.startDate}</SelectItem>)}</SelectContent></Select></div>
+        <div className="w-full min-w-0 max-w-lg space-y-2"><Label htmlFor="account-period" className="text-sm font-semibold">Periode <span className="text-destructive">*</span></Label><Select value={selected?.id ?? ""} onValueChange={(value) => startChanging(() => router.push(`/data-peserta/akun?periode=${encodeURIComponent(value)}`))} disabled={changing || identities.periods.length === 0}><SelectTrigger id="account-period" aria-required="true" className="h-11! w-full min-w-0 rounded-xl"><SelectValue placeholder="Pilih periode" /></SelectTrigger><SelectContent position="popper">{identities.periods.map((period) => <SelectItem key={period.id} value={period.id}>{period.name} · {period.startDate}</SelectItem>)}</SelectContent></Select></div>
         <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {canManageAccounts && <Button type="button" variant="outline" disabled={changing || !identities.batch} onClick={() => setIdentityGenerateOpen(true)} className="grow rounded-xl sm:grow-0"><Sparkles className="size-4" /> Buat identitas otomatis</Button>}
           {canManagePasswords && <Button type="button" disabled={changing || !passwords.batch || !ready} onClick={() => setPasswordGenerateOpen(true)} className="grow rounded-xl sm:grow-0"><KeyRound className="size-4" /> Buat sandi otomatis</Button>}
@@ -203,7 +242,7 @@ export function AccountManager({
       <Card className="min-w-0 gap-0 overflow-hidden rounded-[18px] ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
         <div className="flex flex-wrap items-end justify-between gap-4 border-b border-border p-5 sm:px-6">
           <div><h2 className="text-[15px] font-bold">Daftar akun peserta</h2><p className="mt-1 text-[12px] leading-5 text-muted-foreground">Periode <strong>{selected.name}</strong> · mulai {selected.startDate}</p></div>
-          <div className="flex w-full max-w-lg flex-wrap items-end gap-2"><div className="min-w-0 flex-1 space-y-2"><label htmlFor="account-search" className="block text-[11px] font-semibold">Cari peserta</label><div className="relative"><Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" /><Input id="account-search" value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="Nama, NISN, kelas, nomor, username" className="h-10 rounded-xl pl-9 text-xs" /></div></div><Button type="button" variant="outline" disabled={changing} onClick={() => startChanging(() => router.refresh())} className="h-10 rounded-xl"><RefreshCw className="size-4" /> Muat ulang</Button></div>
+          <div className="flex w-full max-w-lg flex-wrap items-end gap-2"><div className="min-w-0 flex-1 space-y-2"><Label htmlFor="account-search" className="block text-[11px] font-semibold">Cari peserta</Label><div className="relative"><Search className="pointer-events-none absolute top-3 left-3 size-4 text-muted-foreground" /><Input id="account-search" value={query} onChange={(event) => changeQuery(event.target.value)} placeholder="Nama, NISN, kelas, nomor, username" className="h-10 rounded-xl pl-9 text-xs" /></div></div><Button type="button" variant="outline" disabled={changing} onClick={() => startChanging(() => router.refresh())} className="h-10 rounded-xl"><RefreshCw className="size-4" /> Muat ulang</Button></div>
         </div>
         <p className="border-b border-border px-5 py-3 text-[11px] leading-5 text-muted-foreground sm:px-6">Status penguncian diperbarui saat daftar dimuat ulang. Sandi tersamarkan; pembukaan dan perubahan sandi tetap dicatat.</p>
         {current.length === 0 ? <div className="flex flex-col items-center px-6 py-12 text-center"><UsersRound className="size-7 text-muted-foreground" /><h3 className="mt-4 text-sm font-bold">{identities.total ? "Peserta tidak ditemukan" : "Belum ada siswa pada periode ini"}</h3><p className="mt-1.5 text-[12px] leading-6 text-muted-foreground">{identities.total ? "Coba kata kunci lain." : <>Atur kelas siswa pada <Link href="/data-peserta/siswa" className="font-semibold text-primary underline">Data Siswa</Link> atau gunakan impor Excel.</>}</p></div> : <ul aria-label="Daftar akun peserta" className={`divide-y divide-border transition-opacity${listPending ? " opacity-60" : ""}`}>{current.map((row) => {
@@ -213,19 +252,20 @@ export function AccountManager({
           const control = row.identityId ? controlsById.get(row.identityId) : undefined;
           return <li key={row.studentId} className="flex min-w-0 flex-col gap-3 px-5 py-4 sm:px-6 lg:flex-row lg:items-center lg:gap-5">
             <div className="flex min-w-0 flex-1 items-start gap-3"><span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><IdCard className="size-[18px]" /></span><div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2"><h3 className="break-words text-[13px] font-bold">{row.studentName}</h3><Badge variant={row.placementId ? "secondary" : "destructive"} className="rounded-full text-[10px]">{row.placementId ? (row.identityId ? "Beridentitas" : "Belum beridentitas") : "Kelas tidak aktif"}</Badge><Badge variant="secondary" className="rounded-full text-[10px]">{password?.passwordVersion ? "Sudah bersandi" : "Belum bersandi"}</Badge>{lock && <Badge variant="destructive" className="rounded-full text-[10px]"><LockKeyhole className="mr-1 size-3" /> Login terkunci</Badge>}{tokenLock && <Badge variant="destructive" className="rounded-full text-[10px]"><LockKeyhole className="mr-1 size-3" /> Token terkunci</Badge>}{control && <Badge variant={control.loginEnabled ? "secondary" : "destructive"} className="rounded-full text-[10px]">{control.loginEnabled ? "Login aktif" : "Login nonaktif"}</Badge>}{control && <Badge variant="secondary" className="rounded-full text-[10px]">{control.loggedInToday ? "Sudah login hari ini" : "Belum login hari ini"}</Badge>}</div>
+              <div className="flex flex-wrap items-center gap-2"><h3 className="break-words text-[13px] font-bold">{row.studentName}</h3><Badge variant={row.placementId ? "secondary" : "destructive"} className="rounded-full text-[10px]">{row.placementId ? (row.identityId ? "Beridentitas" : "Belum beridentitas") : "Kelas tidak aktif"}</Badge><Badge variant="secondary" className="rounded-full text-[10px]">{password?.passwordVersion ? "Sudah bersandi" : "Belum bersandi"}</Badge>{lock && <Badge variant="destructive" className="rounded-full text-[10px]"><LockKeyhole className="mr-1 size-3" /> Login terkunci</Badge>}{tokenLock && <Badge variant="destructive" className="rounded-full text-[10px]"><LockKeyhole className="mr-1 size-3" /> Token terkunci</Badge>}{control && <Badge variant={control.loginEnabled ? "secondary" : "destructive"} className="rounded-full text-[10px]">{control.loginEnabled ? "Login aktif" : "Ditangguhkan"}</Badge>}{control && <Badge variant="secondary" className="rounded-full text-[10px]">{control.loggedInToday ? "Sudah login hari ini" : "Belum login hari ini"}</Badge>}</div>
               <p className="mt-1 break-words text-[11px] text-muted-foreground">NISN {row.nisn} · {row.classLabel ?? "Tidak ada kelas aktif"}</p><p className="mt-1 break-words text-[11px] leading-5 text-muted-foreground">Nomor: <strong className="text-foreground">{row.participantNumber ?? "—"}</strong> · Username: <strong className="text-foreground">{row.username ?? "—"}</strong></p>
               <p className="mt-1 text-[11px] text-muted-foreground">Sandi: <span aria-label={password?.passwordVersion ? "Tersamarkan" : "Belum dibuat"} className="font-mono tracking-wider">{password?.passwordVersion ? "••••••••" : "—"}</span></p>
               {lock && <p className="mt-1 text-[11px] leading-5 text-destructive">Login terkunci hingga {lock.lockedUntil.replace("T", " ").replace(/\.\d{6}Z$/, " UTC")}: lima kali username atau kata sandi salah.</p>}
               {tokenLock && <p className="mt-1 text-[11px] leading-5 text-destructive">Token terkunci hingga {formatWib(tokenLock.lockedUntil)}: lima kali kode token salah. Gunakan Reset login untuk membukanya.</p>}
               {control && <p className="mt-1 text-[11px] leading-5 text-muted-foreground">Terakhir login: {control.lastLoginAt ? formatWib(control.lastLoginAt) : "belum pernah"}{control.hasSession ? " · sesi aktif" : ""}</p>}
+              {control && !control.loginEnabled && control.suspensionReason && <p className="mt-1 text-[11px] leading-5 text-muted-foreground">Alasan penangguhan: {control.suspensionReason}</p>}
               {!row.placementId && <p className="mt-1 text-[11px] leading-5 text-muted-foreground">Identitas dan sandi tetap disimpan. Tempatkan kembali siswa untuk mengubahnya atau masuk.</p>}
             </div></div>
             <div className="flex w-full flex-wrap gap-2 lg:max-w-[440px] lg:justify-end">
               {canManageAccounts && <Button type="button" variant="outline" size="sm" disabled={changing || !row.placementId} aria-label={`${row.identityId ? "Ubah" : "Atur"} identitas ${row.studentName} ${row.nisn}`} onClick={() => setIdentityEditing(row)} className="grow rounded-lg sm:grow-0"><Pencil className="size-3.5" /> {row.identityId ? "Ubah identitas" : "Atur identitas"}</Button>}
               {canManagePasswords && password && <><Button type="button" variant="outline" size="sm" disabled={changing || !password.placementId || !password.passwordVersion || !ready} aria-label={`Lihat sandi ${row.studentName} ${row.nisn}`} onClick={() => setRevealing(password)} className="grow rounded-lg sm:grow-0"><Eye className="size-3.5" /> Lihat sandi</Button><Button type="button" variant="outline" size="sm" disabled={changing || !password.placementId || !ready} aria-label={`${password.passwordVersion ? "Reset" : "Buat"} sandi ${row.studentName} ${row.nisn}`} onClick={() => setPasswordEditing(password)} className="grow rounded-lg sm:grow-0"><KeyRound className="size-3.5" /> {password.passwordVersion ? "Reset sandi" : "Buat sandi"}</Button></>}
               {canManageAccounts && lock && <Button type="button" variant="outline" size="sm" disabled={changing} aria-label={`Buka kunci login ${row.studentName} ${row.nisn}`} onClick={() => setUnlocking({ row, lock })} className="grow rounded-lg text-amber-800 sm:grow-0 dark:text-amber-300"><UnlockKeyhole className="size-3.5" /> Buka kunci login</Button>}
-              {canManageAccounts && control && <><label className="flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold"><Switch checked={control.loginEnabled} disabled={changing || accessPending} aria-label={`Login aktif ${row.studentName} ${row.nisn}`} onCheckedChange={(checked) => changeLoginAccess(row, control, checked)} /> Login aktif</label><Button type="button" variant="outline" size="sm" disabled={changing || accessPending} aria-label={`Reset login ${row.studentName} ${row.nisn}`} onClick={() => setResetting({ row, control })} className="grow rounded-lg sm:grow-0"><RotateCcw className="size-3.5" /> Reset login</Button></>}
+              {canManageAccounts && control && <><Label className="flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-[11px] font-semibold"><Switch checked={control.loginEnabled} disabled={changing || accessPending} aria-label={`Login aktif ${row.studentName} ${row.nisn}`} onCheckedChange={(checked) => (checked ? changeLoginAccess(row, control, true) : setSuspending({ row, control }))} /> Login aktif</Label><Button type="button" variant="outline" size="sm" disabled={changing || accessPending} aria-label={`Reset login ${row.studentName} ${row.nisn}`} onClick={() => setResetting({ row, control })} className="grow rounded-lg sm:grow-0"><RotateCcw className="size-3.5" /> Reset login</Button></>}
             </div>
           </li>;
         })}</ul>}
@@ -246,6 +286,7 @@ export function AccountManager({
     {passwordEditing && selected && <PasswordEditor key={`${passwordEditing.identityId}-${passwordEditing.passwordVersion ?? "new"}`} row={passwordEditing} period={selected} onClose={() => setPasswordEditing(null)} />}
     {revealing && selected && <PasswordRevealDialog key={`${revealing.identityId}-${revealing.passwordVersion}`} row={revealing} period={selected} onClose={() => setRevealing(null)} />}
     {unlocking && selected && <UnlockDialog selection={unlocking} period={selected} onClose={() => setUnlocking(null)} />}
+    {suspending && selected && <SuspendLoginDialog selection={suspending} period={selected} onClose={() => setSuspending(null)} />}
     {resetting && selected && <ResetLoginDialog selection={resetting} period={selected} onClose={() => setResetting(null)} />}
     <IdentityGenerateDialog open={identityGenerateOpen} onClose={() => setIdentityGenerateOpen(false)} period={selected} batch={identities.batch} />
     {passwordGenerateOpen && <PasswordGenerateDialog data={passwords} onClose={() => setPasswordGenerateOpen(false)} />}
