@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { useRef, useState, type FormEvent } from "react";
 import Link from "next/link";
 import { ArrowDownToLine, CheckCircle2, CircleAlert, FileSpreadsheet, Info, ListChecks, UploadCloud } from "lucide-react";
@@ -114,10 +113,10 @@ export function ImportManager({ periods, classCount }: { periods: PlacementPerio
 
   return (
     <div className="max-w-6xl space-y-5">
-      <Alert className="rounded-2xl border-border bg-accent px-4 py-3 text-accent-foreground dark:bg-accent/40">
-        <Info className="size-4 text-primary" />
+      <Alert className="rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
+        <Info className="size-4 text-[#727fc8] dark:text-indigo-300" />
         <AlertTitle className="text-[12px] font-bold">Impor aman dengan pratinjau</AlertTitle>
-        <AlertDescription className="mt-0.5 text-[12px] leading-5 text-accent-foreground/80">Nama siswa baru disimpan dengan HURUF KAPITAL. Siswa lama tidak ditimpa; perbedaan huruf besar/kecil saja bukan konflik. Jika nama atau kelas aktif berbeda, perbaiki konfliknya. Semua baris harus lolos sebelum disimpan bersama.</AlertDescription>
+        <AlertDescription className="mt-0.5 text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">Nama siswa baru disimpan dengan HURUF KAPITAL. Siswa lama tidak ditimpa; perbedaan huruf besar/kecil saja bukan konflik. Jika nama atau kelas aktif berbeda, perbaiki konfliknya. Semua baris harus lolos sebelum disimpan bersama.</AlertDescription>
       </Alert>
       {!ready && <Alert className="rounded-2xl"><Info className="size-4" /><AlertTitle>Siapkan tahun ajaran dan kelas</AlertTitle><AlertDescription>Buat <Link href="/data-peserta/tahun-ajaran" className="font-semibold text-primary underline">tahun ajaran</Link> dan <Link href="/data-peserta/kelas" className="font-semibold text-primary underline">kelas</Link> terlebih dahulu.</AlertDescription></Alert>}
       {error && <Alert variant="destructive" role="alert" className="rounded-2xl"><CircleAlert className="size-4" /><AlertTitle>Perlu diperiksa</AlertTitle><AlertDescription>{error}</AlertDescription></Alert>}
@@ -126,23 +125,23 @@ export function ImportManager({ periods, classCount }: { periods: PlacementPerio
         <Card className="min-w-0 gap-0 rounded-[18px] p-5 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)] sm:p-6">
           <div className="flex items-center gap-2.5"><span className="flex size-9 items-center justify-center rounded-xl bg-accent text-accent-foreground"><UploadCloud className="size-4" /></span><div><h2 className="text-[15px] font-bold">Pilih file dan tahun ajaran</h2><p className="mt-0.5 text-[11px] text-muted-foreground">Tidak ada perubahan sebelum Anda menyimpan.</p></div></div>
           <form onSubmit={handlePreview} className="mt-5 space-y-4">
-            <div className="space-y-2"><Label htmlFor="import-period" className="text-sm font-semibold">Tahun ajaran <span className="text-destructive">*</span></Label>
+            <div className="space-y-2"><label htmlFor="import-period" className="text-sm font-semibold">Tahun ajaran <span className="text-destructive">*</span></label>
               <Select value={periodId} onValueChange={(value) => { setPeriodId(value); clearResult(); }} disabled={Boolean(busy) || periods.length === 0}>
                 <SelectTrigger id="import-period" aria-required="true" className="h-11! w-full min-w-0 rounded-xl"><SelectValue placeholder="Pilih tahun ajaran" /></SelectTrigger>
                 <SelectContent position="popper">{periods.map((period) => <SelectItem key={period.id} value={period.id}>{period.name}</SelectItem>)}</SelectContent>
               </Select>
             </div>
-            <div className="space-y-2"><Label htmlFor="import-file" className="text-sm font-semibold">File Excel <span className="text-destructive">*</span></Label>
+            <div className="space-y-2"><label htmlFor="import-file" className="text-sm font-semibold">File Excel <span className="text-destructive">*</span></label>
               <Input ref={fileRef} id="import-file" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" disabled={Boolean(busy)} onChange={(event) => { setFile(event.currentTarget.files?.[0] ?? null); clearResult(); }} className="h-auto min-h-11 w-full min-w-0 rounded-xl py-2 file:mr-3 file:text-xs file:font-semibold" />
               <p className="text-[11px] leading-5 text-muted-foreground">Hanya .xlsx, maksimal 512 KB dan 1.000 baris data. Gunakan teks untuk NISN.</p>
             </div>
-            <Button type="submit" disabled={Boolean(busy) || !ready} className="h-10 w-full font-semibold sm:w-auto"><ListChecks className="size-4" /> {busy === "preview" ? "Memeriksa file..." : "Periksa pratinjau"}</Button>
+            <Button type="submit" disabled={Boolean(busy) || !ready} className="h-10 w-full rounded-xl font-semibold sm:w-auto"><ListChecks className="size-4" /> {busy === "preview" ? "Memeriksa file..." : "Periksa pratinjau"}</Button>
           </form>
         </Card>
         <Card className="min-w-0 gap-0 rounded-[18px] p-5 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)] sm:p-6">
           <div className="flex items-center gap-2.5"><span className="flex size-9 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"><FileSpreadsheet className="size-4" /></span><div><h2 className="text-[15px] font-bold">Siapkan template</h2><p className="mt-0.5 text-[11px] text-muted-foreground">Sheet <strong>Peserta</strong> · empat kolom</p></div></div>
           <ol className="mt-4 list-decimal space-y-2 pl-4 text-[12px] leading-5 text-muted-foreground"><li>Isi <strong>Nama, NISN, Kelas</strong>; Nomor hanya nomor urut.</li><li>Format NISN sebagai teks, tepat 10 digit, termasuk nol di depan.</li><li>Gunakan kelas yang sudah ada; jangan gunakan rumus atau sel gabungan pada data.</li></ol>
-          <Button asChild variant="outline" className="mt-4 h-10 w-full font-semibold"><a href="/api/templates/peserta" download><ArrowDownToLine className="size-4" /> Unduh template Excel</a></Button>
+          <Button asChild variant="outline" className="mt-4 h-10 w-full rounded-xl font-semibold"><a href="/api/templates/peserta" download><ArrowDownToLine className="size-4" /> Unduh template Excel</a></Button>
         </Card>
       </div>
       {preview && <Card className="min-w-0 gap-0 overflow-hidden rounded-[18px] ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">

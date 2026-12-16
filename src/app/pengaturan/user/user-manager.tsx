@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import {
   History,
   KeyRound,
@@ -308,7 +307,7 @@ export function UserManager({
               </SelectContent>
             </Select>
           </div>
-          <Button type="button" onClick={openCreateDialog} className="h-9 px-4 font-semibold">
+          <Button type="button" onClick={openCreateDialog} className="h-9 rounded-xl px-4 font-semibold">
             <Plus className="size-4" /> Tambah pengguna
           </Button>
         </div>
@@ -497,7 +496,7 @@ export function UserManager({
           </DialogHeader>
           <form onSubmit={handleCreateSubmit} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="create-username" className="text-[12px] font-semibold">Username</Label>
+              <label htmlFor="create-username" className="text-[12px] font-semibold">Username</label>
               <Input
                 id="create-username"
                 name="username"
@@ -509,7 +508,7 @@ export function UserManager({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="create-fullname" className="text-[12px] font-semibold">Nama lengkap</Label>
+              <label htmlFor="create-fullname" className="text-[12px] font-semibold">Nama lengkap</label>
               <Input
                 id="create-fullname"
                 name="fullName"
@@ -520,7 +519,7 @@ export function UserManager({
               />
             </div>
             {currentAdmin.isSuperuser && (
-              <Label className="flex items-center gap-2.5 rounded-xl border border-border p-3 text-[13px]">
+              <label className="flex items-center gap-2.5 rounded-xl border border-border p-3 text-[13px]">
                 <FormCheckbox
                   checked={createIsSuperuser}
                   onChange={(e) => setCreateIsSuperuser(e.target.checked)}
@@ -530,11 +529,11 @@ export function UserManager({
                   <span className="font-semibold">Jadikan Superadmin</span>
                   <span className="block text-[11px] text-muted-foreground">Memiliki akses penuh ke seluruh fitur panel.</span>
                 </span>
-              </Label>
+              </label>
             )}
             {!createIsSuperuser && (
               <div className="space-y-1.5">
-                <Label className="text-[12px] font-semibold">Peran hak akses</Label>
+                <label className="text-[12px] font-semibold">Peran hak akses</label>
                 <Select value={createRoleId} onValueChange={setCreateRoleId}>
                   <SelectTrigger aria-label="Pilih peran pengguna baru" className="w-full rounded-xl">
                     <SelectValue placeholder="Pilih peran..." />
@@ -551,7 +550,7 @@ export function UserManager({
             )}
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label htmlFor="create-password" className="text-[12px] font-semibold">Kata sandi awal</Label>
+                <label htmlFor="create-password" className="text-[12px] font-semibold">Kata sandi awal</label>
                 <Input
                   id="create-password"
                   type="password"
@@ -564,7 +563,7 @@ export function UserManager({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="create-password-confirm" className="text-[12px] font-semibold">Konfirmasi sandi</Label>
+                <label htmlFor="create-password-confirm" className="text-[12px] font-semibold">Konfirmasi sandi</label>
                 <Input
                   id="create-password-confirm"
                   type="password"
@@ -577,14 +576,14 @@ export function UserManager({
                 />
               </div>
             </div>
-            <Label className="flex items-center gap-2 text-[13px]">
+            <label className="flex items-center gap-2 text-[13px]">
               <FormCheckbox
                 checked={createIsActive}
                 onChange={(e) => setCreateIsActive(e.target.checked)}
                 className="size-4 accent-primary"
               />
               <span>Aktifkan akun segera setelah dibuat</span>
-            </Label>
+            </label>
             <DialogFooter>
               <Button type="button" variant="outline" onClick={() => setCreateOpen(false)}>Batal</Button>
               <Button type="submit" disabled={isPending}>{isPending && <Spinner aria-hidden="true" />}Simpan pengguna</Button>
@@ -604,7 +603,7 @@ export function UserManager({
           {editUser && (
             <form onSubmit={handleEditSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="edit-fullname" className="text-[12px] font-semibold">Nama lengkap</Label>
+                <label htmlFor="edit-fullname" className="text-[12px] font-semibold">Nama lengkap</label>
                 <Input
                   id="edit-fullname"
                   required
@@ -613,7 +612,7 @@ export function UserManager({
                 />
               </div>
               {currentAdmin.isSuperuser && (
-                <Label className="flex items-center gap-2.5 rounded-xl border border-border p-3 text-[13px]">
+                <label className="flex items-center gap-2.5 rounded-xl border border-border p-3 text-[13px]">
                   <FormCheckbox
                     checked={editIsSuperuser}
                     disabled={editUser.id === currentAdmin.id && editUser.isSuperuser}
@@ -624,11 +623,11 @@ export function UserManager({
                     <span className="font-semibold">Status Superadmin</span>
                     <span className="block text-[11px] text-muted-foreground">Akses penuh ke semua modul tanpa batasan peran.</span>
                   </span>
-                </Label>
+                </label>
               )}
               {!editIsSuperuser && (
                 <div className="space-y-1.5">
-                  <Label className="text-[12px] font-semibold">Peran hak akses</Label>
+                  <label className="text-[12px] font-semibold">Peran hak akses</label>
                   <Select
                     value={editRoleId}
                     onValueChange={setEditRoleId}
@@ -647,7 +646,7 @@ export function UserManager({
                   </Select>
                 </div>
               )}
-              <Label className="flex items-center gap-2 text-[13px]">
+              <label className="flex items-center gap-2 text-[13px]">
                 <FormCheckbox
                   checked={editIsActive}
                   disabled={editUser.id === currentAdmin.id}
@@ -655,7 +654,7 @@ export function UserManager({
                   className="size-4 accent-primary"
                 />
                 <span>Akun aktif (dapat masuk ke panel)</span>
-              </Label>
+              </label>
               <DialogFooter>
                 <Button type="button" variant="outline" onClick={() => setEditUser(null)}>Batal</Button>
                 <Button type="submit" disabled={isPending}>{isPending && <Spinner aria-hidden="true" />}Simpan perubahan</Button>
@@ -676,7 +675,7 @@ export function UserManager({
           {resetUser && (
             <form onSubmit={handleResetSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <Label htmlFor="reset-password" className="text-[12px] font-semibold">Kata sandi baru</Label>
+                <label htmlFor="reset-password" className="text-[12px] font-semibold">Kata sandi baru</label>
                 <Input
                   id="reset-password"
                   type="password"
@@ -689,7 +688,7 @@ export function UserManager({
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="reset-password-confirm" className="text-[12px] font-semibold">Konfirmasi sandi baru</Label>
+                <label htmlFor="reset-password-confirm" className="text-[12px] font-semibold">Konfirmasi sandi baru</label>
                 <Input
                   id="reset-password-confirm"
                   type="password"

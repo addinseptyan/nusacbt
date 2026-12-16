@@ -2,10 +2,10 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronLeft, ChevronRight, Info, RefreshCw } from "lucide-react";
+import { ChevronLeft, ChevronRight, Info, RefreshCw } from "lucide-react";
 
 import { formatTime, LiveTokenProvider, TokenCode, tokenName, tokenStatus, useServerNow, type Zone } from "@/app/data-tes/token/token-display";
-import { tokenHistoryUrl, tokenUrl, type DateFilter } from "@/app/data-tes/token/token-links";
+import { tokenHistoryUrl, type DateFilter } from "@/app/data-tes/token/token-links";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -21,7 +21,6 @@ function TokenHistoryContent({ history, page, pages, total, serverNow, keyStatus
   const router = useRouter(); const now = useServerNow(serverNow);
   return <>
     <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
-      <Button asChild variant="outline" className="h-10 "><Link href={tokenUrl(zone, filter, fromPage, defaultTimeZone)} prefetch={false}><ArrowLeft className="size-4" /> Kembali ke Token</Link></Button>
       <div className="flex flex-wrap items-end gap-2"><div className="flex h-10 items-center rounded-xl border border-input bg-muted/40 px-3 text-xs font-semibold text-muted-foreground">Zona {zone} · Pengaturan Aplikasi</div><Button type="button" variant="outline" onClick={() => router.refresh()} className="h-10 rounded-xl"><RefreshCw className="size-4" /> Muat ulang</Button></div>
     </div>
     {keyStatus !== "ready" && <Alert variant="destructive" role="alert" className="mb-5 max-w-4xl"><Info className="size-4" /><AlertTitle>Kunci token perlu diperiksa</AlertTitle><AlertDescription>{keyMessage} Metadata riwayat tetap tersedia.</AlertDescription></Alert>}

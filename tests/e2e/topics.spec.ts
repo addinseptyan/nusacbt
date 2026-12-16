@@ -4,7 +4,6 @@ import pg from "pg";
 
 import { postgresConfig } from "../../src/lib/postgres-config.mjs";
 import { loginAsAdmin } from "./helpers";
-import { selectOption } from "./native-controls";
 
 function testDatabase() {
   if (process.env.PGDATABASE !== "nusacbt_test") throw new Error("Tes topik hanya boleh memakai PGDATABASE=nusacbt_test.");
@@ -486,10 +485,10 @@ test("pengurutan mata pelajaran mengikuti jumlah soal total sebelum dipaginasi",
     await expect(rows).toHaveCount(12);
     await expect(page.getByText("Halaman 1 dari 2 · 13 mata pelajaran")).toBeVisible();
     const sort = page.getByLabel("Urutkan daftar mata pelajaran");
-    await selectOption(sort, "questions_desc");
+    await sort.selectOption("questions_desc");
     await expect(rows.nth(0)).toContainText(names[12]);
     await expect(rows.nth(1)).toContainText(names[6]);
-    await selectOption(sort, "questions_asc");
+    await sort.selectOption("questions_asc");
     await expect(rows.nth(0)).toContainText(names[0]);
     await expect(rows.nth(11)).toContainText(names[6]);
     await page.getByRole("button", { name: "Halaman berikutnya" }).click();

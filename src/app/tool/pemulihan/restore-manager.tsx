@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import {
   AlertTriangle,
   CheckCircle2,
@@ -187,9 +186,9 @@ export function RestoreManager({ data }: { data: ToolDashboardData }) {
           </div>
 
           <div className="mt-5 space-y-3">
-            <Label htmlFor="backup-archive-input" className="block text-sm font-medium">
+            <label htmlFor="backup-archive-input" className="block text-sm font-medium">
               Berkas cadangan NusaCBT (maksimal 64 MiB)
-            </Label>
+            </label>
             <Input
               ref={fileInputRef}
               id="backup-archive-input"
@@ -211,7 +210,7 @@ export function RestoreManager({ data }: { data: ToolDashboardData }) {
               type="button"
               onClick={handleInspectBackup}
               disabled={!selectedFile || inspecting || restoring}
-              className="h-10 px-5 font-semibold"
+              className="h-10 rounded-xl px-5 font-semibold"
             >
               {inspecting ? (
                 <>
@@ -221,7 +220,7 @@ export function RestoreManager({ data }: { data: ToolDashboardData }) {
                 "Periksa pratinjau cadangan"
               )}
             </Button>
-            <Button asChild variant="outline" className="h-10 ">
+            <Button asChild variant="outline" className="h-10 rounded-xl">
               <Link href="/tool/backup" prefetch={false}>
                 Buat backup baru dulu
               </Link>
@@ -365,9 +364,9 @@ export function RestoreManager({ data }: { data: ToolDashboardData }) {
               </ul>
             </div>
             <div>
-              <Label htmlFor="confirm-restore-phrase" className="block text-xs font-semibold">
+              <label htmlFor="confirm-restore-phrase" className="block text-xs font-semibold">
                 Ketik <code>PULIHKAN</code> untuk mengonfirmasi:
-              </Label>
+              </label>
               <Input
                 id="confirm-restore-phrase"
                 value={confirmPhrase}
@@ -394,7 +393,7 @@ export function RestoreManager({ data }: { data: ToolDashboardData }) {
               variant="destructive"
               onClick={handleExecuteRestore}
               disabled={confirmPhrase.trim() !== "PULIHKAN" || restoring}
-              className="font-semibold"
+              className="rounded-xl font-semibold"
             >
               {restoring ? (
                 <>

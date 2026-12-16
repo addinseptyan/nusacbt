@@ -139,7 +139,7 @@ test("login dan jadwal responsif serta mode gelap tidak menampilkan navigasi adm
     const mobileWidth = await page.evaluate(() => document.documentElement.scrollWidth); expect(mobileWidth).toBeLessThanOrEqual(320);
     await expect(page.getByRole("heading", { name: "Jadwal tes" })).toBeVisible();
     await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0);
-    await page.setViewportSize({ width: 1440, height: 900 }); await expect(page.getByText("Nomor peserta", { exact: true })).toBeVisible();
+    await page.setViewportSize({ width: 1440, height: 900 }); await expect(page.getByRole("heading", { name: "Identitas peserta" })).toBeVisible();
     const desktopWidth = await page.evaluate(() => document.documentElement.scrollWidth); expect(desktopWidth).toBeLessThanOrEqual(1440);
   } finally { await cleanupLoginFixture(client, f); await client.end(); }
 });

@@ -68,7 +68,7 @@ test("jawaban yang menunggu kunci sampai melewati batas tidak disimpan", async (
     await blocker.query("BEGIN"); await blocker.query("SELECT id FROM exam_attempts WHERE id=$1 FOR UPDATE", [attempt]);
     await blocker.query("UPDATE exam_attempts SET deadline=clock_timestamp()+interval '2 seconds' WHERE id=$1", [attempt]);
     const response = page.waitForResponse((r) => r.request().method() === "POST" && new URL(r.url()).pathname === `/peserta/pengerjaan/${attempt}`);
-    await page.locator('button[role="radio"][value="D"]').check();
+    await page.locator('input[type="radio"][value="D"]').check();
     await waitForBlocked(client, "FROM exam_attempts WHERE id=");
     // Baca jam database, bukan tidur berdasarkan jam browser.
     await expect.poll(async () => (await blocker.query<{ expired: boolean }>("SELECT deadline<=clock_timestamp() AS expired FROM exam_attempts WHERE id=$1", [attempt])).rows[0].expired,

@@ -79,7 +79,7 @@ test("simulasi 30 sesi fiktif memulai dan menyimpan serentak lewat HTTP tanpa me
     expect((await fetch(`${base}/peserta/pengerjaan/${target}/gambar/1/prompt`, { headers: foreignHeaders, redirect: "manual" })).status).toBe(404);
 
     const answerRequest = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname === `/peserta/pengerjaan/${exampleAttempt}`);
-    await page.locator('button[role="radio"][value="D"]').check(); const saved = await answerRequest;
+    await page.locator('input[type="radio"][value="D"]').check(); const saved = await answerRequest;
     await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     const body = saved.postDataBuffer(), headers = saved.headers();
     if (!body || !headers["next-action"] || !headers["content-type"]) throw new Error("Format aksi jawaban tidak tersedia.");

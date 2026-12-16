@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { useEffect, useState } from "react";
 import { Download } from "lucide-react";
 
@@ -77,7 +76,7 @@ export function ExcelExportDialog({
         </DialogHeader>
 
         <div>
-          <Label htmlFor="export-file-name" className="mb-1 block text-xs font-semibold">Nama file</Label>
+          <label htmlFor="export-file-name" className="mb-1 block text-xs font-semibold">Nama file</label>
           <div className="flex items-center gap-2">
             <Input id="export-file-name" value={name} maxLength={100} onChange={(event) => setName(event.target.value)} className="min-w-0 flex-1" />
             <span className="shrink-0 text-sm text-muted-foreground">.xlsx</span>

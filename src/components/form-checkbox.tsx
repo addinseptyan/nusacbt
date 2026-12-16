@@ -14,12 +14,15 @@ export function FormCheckbox({
   onCheckedChange,
   name,
   value,
+  checked,
+  indeterminate,
   ...props
-}: Omit<CheckboxProps, "onChange"> & { onChange?: (event: ChangeEvent<HTMLInputElement>) => void }) {
+}: Omit<CheckboxProps, "onChange" | "checked"> & { checked?: boolean; indeterminate?: boolean; onChange?: (event: ChangeEvent<HTMLInputElement>) => void }) {
   return (
     <Checkbox
       name={name}
       value={value}
+      checked={indeterminate ? "indeterminate" : checked}
       onCheckedChange={(next) => {
         const checked = next === true;
         onCheckedChange?.(checked);

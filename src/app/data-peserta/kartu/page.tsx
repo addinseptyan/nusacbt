@@ -44,7 +44,8 @@ export default async function ParticipantCardsPage({ searchParams }: { searchPar
         <AlertDescription>Periksa PostgreSQL dan migrasi sampai 024, lalu muat ulang halaman.</AlertDescription></Alert></div>;
   }
   // Data baru tidak boleh mewarisi pilihan lama secara diam-diam.
-  const managerKey = JSON.stringify([data.filters, data.page, data.rows.map((row) => row.candidate?.token ?? row.studentId)]);
+  // Ganti tampilan (sort atau pengelompokan) tidak mengosongkan pilihan; filter dan halaman tetap mereset pilihan.
+  const managerKey = JSON.stringify([{ ...data.filters, sort: "", groupBy: "" }, data.page]);
   return <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9">
     <div className="mb-6 flex items-start gap-3">
       <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><IdCard className="size-5" /></span>

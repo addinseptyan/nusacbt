@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
  */
 export function BackLink({ href, children, className = "" }: { href: string; children: React.ReactNode; className?: string }) {
   return (
-    <Button asChild variant="outline" size="sm" className={`back-link border-primary/50 bg-background font-semibold shadow-xs hover:bg-primary/10 ${className}`.trim()}>
+    <Button asChild variant="outline" size="sm" className={`back-link rounded-xl border-primary/50 bg-background font-semibold shadow-xs hover:bg-primary/10 ${className}`.trim()}>
       <Link href={href} prefetch={false}>
         <ArrowLeft className="size-4" /> {children}
       </Link>

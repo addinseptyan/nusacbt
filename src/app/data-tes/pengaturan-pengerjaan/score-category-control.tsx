@@ -33,7 +33,7 @@ export function ScoreCategoryControl({ kind, visible, revision }: ScoreCategory)
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><h3 className="text-sm font-bold">{name}</h3><p className="mt-1 text-xs text-muted-foreground">Nilai peserta: {visible ? "ditampilkan" : "disembunyikan"}</p></div>
       <Dialog open={open} onOpenChange={(next) => { if (!pending) { setOpen(next); if (next) { setError(""); setReload(false); } } }}>
-        <DialogTrigger asChild><Button type="button" variant={visible ? "outline" : "default"} className="" disabled={pending}>
+        <DialogTrigger asChild><Button type="button" variant={visible ? "outline" : "default"} className="rounded-xl" disabled={pending}>
           {visible ? <EyeOff className="size-4" /> : <Eye className="size-4" />} {visible ? "Sembunyikan nilai" : "Tampilkan nilai"}</Button></DialogTrigger>
         <DialogContent showCloseButton={false} className="rounded-2xl sm:max-w-md" onEscapeKeyDown={(e) => { if (pending) e.preventDefault(); }} onInteractOutside={(e) => { if (pending) e.preventDefault(); }}>
           <DialogHeader><DialogTitle>{visible ? "Sembunyikan nilai peserta?" : "Tampilkan nilai peserta?"}</DialogTitle>

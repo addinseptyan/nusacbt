@@ -48,7 +48,7 @@ async function finishWithCorrectAnswers(client: pg.Client, page: Page, attempt: 
     WHERE q.attempt_id=$1 ORDER BY q.position`, [attempt])).rows;
   for (const question of questions.slice(0, correctCount)) {
     await page.goto(`/peserta/pengerjaan/${attempt}?soal=${question.position}`);
-    await page.locator(`button[role="radio"][value="${question.correct}"]`).check();
+    await page.locator(`input[type="radio"][value="${question.correct}"]`).check();
     await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
   }
   await client.query("UPDATE exam_attempts SET deadline=clock_timestamp()+interval '4 minutes' WHERE id=$1", [attempt]);

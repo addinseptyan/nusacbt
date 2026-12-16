@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { Download, FileSpreadsheet, FileText, Star, Trash2, Upload } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -120,9 +119,9 @@ function TemplateKindCard({ kind, versions }: { kind: TemplateKind; versions: Te
 }
 
 function VersionRow({ version }: { version: TemplateVersion }) {
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const router = useRouter();
   const [pending, startTransition] = useTransition();
-  const [confirmDelete, setConfirmDelete] = useState(false);
 
   function run(action: () => Promise<{ ok: boolean; message?: string; error?: string }>) {
     startTransition(async () => {
@@ -176,19 +175,26 @@ function VersionRow({ version }: { version: TemplateVersion }) {
               size="sm"
               className="h-7 rounded-lg px-2 text-xs text-destructive"
               disabled={pending}
-              onClick={() => setConfirmDelete(true)}
+              onClick={() => setConfirmOpen(true)}
             >
               <Trash2 className="size-3" /> Hapus
             </Button>
-            <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+            <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
               <AlertDialogContent>
                 <AlertDialogHeader>
                   <AlertDialogTitle>Hapus versi {version.versionNo}?</AlertDialogTitle>
-                  <AlertDialogDescription>{`${version.fileName}. Tindakan ini tidak dapat dibatalkan.`}</AlertDialogDescription>
+                  <AlertDialogDescription>
+                    {version.fileName} akan dihapus. Tindakan ini tidak dapat dibatalkan.
+                  </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
-                  <AlertDialogCancel>Batal</AlertDialogCancel>
-                  <AlertDialogAction variant="destructive" onClick={() => run(() => deleteTemplateAction(version.id))}>Hapus versi</AlertDialogAction>
+                  <AlertDialogCancel className="rounded-xl">Batal</AlertDialogCancel>
+                  <AlertDialogAction
+                    className="rounded-xl bg-destructive text-white hover:bg-destructive/90"
+                    onClick={() => run(() => deleteTemplateAction(version.id))}
+                  >
+                    Ya, hapus
+                  </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
             </AlertDialog>
@@ -227,7 +233,7 @@ function UploadDialog({ kind, accept }: { kind: TemplateKind; accept: string }) 
   return (
     <Dialog open={open} onOpenChange={(next) => !pending && setOpen(next)}>
       <DialogTrigger asChild>
-        <Button size="sm" className="h-9 ">
+        <Button size="sm" className="h-9 rounded-xl">
           <Upload className="size-4" /> Unggah versi baru
         </Button>
       </DialogTrigger>
@@ -240,19 +246,19 @@ function UploadDialog({ kind, accept }: { kind: TemplateKind; accept: string }) 
         </DialogHeader>
         <form action={submit} className="grid gap-4">
           <div className="grid gap-1.5">
-            <Label htmlFor={fileId} className="text-sm font-semibold">File {meta.extension}</Label>
+            <label htmlFor={fileId} className="text-sm font-semibold">File {meta.extension}</label>
             <Input id={fileId} name="file" type="file" accept={accept} required disabled={pending} />
           </div>
           <div className="grid gap-1.5">
-            <Label htmlFor={noteId} className="text-sm font-semibold">Catatan (opsional)</Label>
+            <label htmlFor={noteId} className="text-sm font-semibold">Catatan (opsional)</label>
             <Input id={noteId} name="note" maxLength={300} placeholder="Contoh: menambah kolom kelas" disabled={pending} />
           </div>
-          <Label htmlFor={activateId} className="flex items-center gap-2 text-sm">
+          <label htmlFor={activateId} className="flex items-center gap-2 text-sm">
             <FormCheckbox id={activateId} name="activate" defaultChecked className="size-4" disabled={pending} />
             Jadikan versi aktif setelah diunggah
-          </Label>
+          </label>
           <DialogFooter>
-            <Button type="submit" disabled={pending} className="">
+            <Button type="submit" disabled={pending} className="rounded-xl">
               {pending ? "Mengunggah..." : "Unggah"}
             </Button>
           </DialogFooter>

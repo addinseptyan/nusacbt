@@ -1,12 +1,13 @@
+import { BackLink } from "@/components/back-link";
 import { Clock3, KeyRound } from "lucide-react";
 import { notFound, redirect } from "next/navigation";
 
-import { BackLink } from "@/components/back-link";
 import { StartForm } from "@/app/peserta/jadwal/[runId]/start-form";
 import { PreviewSessionSync } from "@/components/preview-session-sync";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+
 import { Card } from "@/components/ui/card";
 import { validDataId } from "@/lib/class-validation.mjs";
 import { loadExamStartScreen } from "@/lib/exam-start-screen";

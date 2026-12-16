@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { useEffect, useMemo, useRef, useState, type FocusEvent, type FormEvent, type ReactNode } from "react";
 import Image from "next/image";
 import Link from "next/link";
@@ -210,7 +209,7 @@ function QuestionCard({ question, busy, edited, onChange, onAddOption, onRemoveO
   return <li className={`min-w-0 overflow-hidden rounded-2xl border ${frame}`}>
     <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 px-4 pb-2 pt-4 sm:px-5">
       <div className="flex min-w-0 flex-wrap items-center gap-2">
-        <h3 className="rounded-lg bg-accent px-2 py-0.5 text-xs font-bold text-accent-foreground dark:bg-accent/40 dark:text-accent-foreground">Soal ke-{question.number}</h3>
+        <h3 className="rounded-lg bg-indigo-50 px-2 py-0.5 text-xs font-bold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-200">Soal ke-{question.number}</h3>
         <span className="rounded-lg border border-border px-2 py-0.5 text-[11px] font-semibold text-muted-foreground">Pilihan Ganda</span>
         {edited && <Badge className="rounded-full bg-amber-500 text-white hover:bg-amber-500 dark:bg-amber-400 dark:text-amber-950"><Pencil className="size-3" /> Edited</Badge>}
         {status}
@@ -224,10 +223,10 @@ function QuestionCard({ question, busy, edited, onChange, onAddOption, onRemoveO
       {question.issues.length > 0 && <div className="min-w-0 rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs leading-5 dark:border-amber-900/70 dark:bg-amber-950/25">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-bold text-amber-900 dark:text-amber-100">⚠ Catatan dari dokumen Word</p>
-          <Label className="flex cursor-pointer items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-100">
+          <label className="flex cursor-pointer items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-100">
             <FormCheckbox checked={question.reviewed} disabled={busy || !question.included} onChange={(event) => onSetReviewed(event.currentTarget.checked)} aria-label={`Tandai catatan Word soal ${question.number} sudah ditinjau`} className="size-4 accent-primary" />
             Sudah ditinjau
-          </Label>
+          </label>
         </div>
         <div className="mt-1 space-y-1 break-words text-amber-950 dark:text-amber-100">{question.issues.map((issue) => <p key={issue.id}>• {issue.message}</p>)}</div>
       </div>}
@@ -282,7 +281,7 @@ function toReviewPayload(questions: QuestionImportQuestion[]): QuestionImportRev
 
 function SummaryChip({ tone, children }: { tone: "info" | "ok" | "bad" | "muted"; children: ReactNode }) {
   const toneClass = tone === "info"
-    ? "border-border bg-accent text-accent-foreground dark:border-border dark:bg-accent/40 dark:text-accent-foreground"
+    ? "border-indigo-200 bg-indigo-50 text-indigo-800 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-200"
     : tone === "ok"
       ? "border-border bg-accent text-accent-foreground"
       : tone === "bad"
@@ -396,7 +395,7 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
         : "";
 
   return <div className="min-w-0 w-full max-w-full space-y-4">
-    <Alert className="min-w-0 rounded-2xl border-border bg-accent px-4 py-3 text-accent-foreground dark:bg-accent/40"><Info className="size-4 text-primary" /><AlertTitle className="text-[12px] font-bold">Tinjau, edit, lalu simpan</AlertTitle><AlertDescription className="mt-0.5 break-words text-[12px] leading-5 text-accent-foreground/80">Semua draf soal yang dapat dikenali akan ditampilkan. Lengkapi prompt, lima pilihan, dan satu kunci jawaban; soal yang tidak ingin diimpor bisa dikeluarkan. Tidak ada perubahan sebelum Anda menyimpan.</AlertDescription></Alert>
+    <Alert className="min-w-0 rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200"><Info className="size-4 text-[#727fc8] dark:text-indigo-300" /><AlertTitle className="text-[12px] font-bold">Tinjau, edit, lalu simpan</AlertTitle><AlertDescription className="mt-0.5 break-words text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">Semua draf soal yang dapat dikenali akan ditampilkan. Lengkapi prompt, lima pilihan, dan satu kunci jawaban; soal yang tidak ingin diimpor bisa dikeluarkan. Tidak ada perubahan sebelum Anda menyimpan.</AlertDescription></Alert>
     {topics.length === 0 && <Alert><Info className="size-4" /><AlertTitle>Siapkan kategori</AlertTitle><AlertDescription>Tambahkan <Link href="/data-modul/topik" className="underline">topik atau mata pelajaran</Link> terlebih dahulu.</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert" className="min-w-0 rounded-2xl"><CircleAlert className="size-4" /><AlertTitle>Perlu diperiksa</AlertTitle><AlertDescription className="break-words">{error}</AlertDescription></Alert>}
     {completed && <Alert role="status" className="rounded-2xl border-border bg-accent text-accent-foreground"><CheckCircle2 className="size-4" /><AlertTitle>Impor selesai</AlertTitle><AlertDescription>{completed.alreadySaved ? "Pratinjau ini sebelumnya sudah tersimpan; tidak ada soal ganda yang ditambahkan." : `${completed.count} soal berhasil ditambahkan.`} <Link href="/data-modul/soal" className="font-semibold underline">Lihat Bank Soal</Link>.</AlertDescription></Alert>}
@@ -406,17 +405,17 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
         <div className="flex min-w-0 items-center gap-2.5"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"><UploadCloud className="size-4" /></span><div className="min-w-0"><h2 className="text-sm font-bold">Pilih file dan kategori</h2><p className="text-[11px] text-muted-foreground">File .docx · maksimal 6 MiB · hingga 100 soal</p></div></div>
         <form onSubmit={handlePreview} className="mt-4 min-w-0 space-y-3.5">
           <div className="min-w-0 space-y-1.5">
-            <Label htmlFor="question-import-topic" className="text-xs font-semibold">Topik / mata pelajaran <span className="text-destructive">*</span></Label>
+            <label htmlFor="question-import-topic" className="text-xs font-semibold">Topik / mata pelajaran <span className="text-destructive">*</span></label>
             <SearchableCombobox id="question-import-topic" name="topicId" options={topicOptions} value={topicId} onChange={(value) => { setTopicId(value); clearResult(); }} placeholder="Pilih kategori" searchPlaceholder="Cari nama mata pelajaran atau tag..." required disabled={Boolean(busy) || topics.length === 0} />
           </div>
-          <div className="min-w-0 space-y-1.5"><Label htmlFor="question-import-file" className="text-xs font-semibold">File Word <span className="text-destructive">*</span></Label><Input id="question-import-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={Boolean(busy)} onChange={(event) => { setFile(event.currentTarget.files?.[0] ?? null); clearResult(); }} className="h-auto min-h-10 w-full min-w-0 rounded-xl py-2 file:mr-2 file:max-w-28 file:text-[11px] file:font-semibold" /><p className="text-[10px] leading-4 text-muted-foreground">Format: tabel dengan kolom No · Jenis · Isi · Jawaban. PDF tidak didukung.</p></div>
-          <Button type="submit" disabled={Boolean(busy) || !topics.length || Boolean(preview)} className="h-9 w-full font-semibold sm:w-auto">{busy === "preview" ? <Spinner aria-hidden="true" /> : <ListChecks className="size-4" />} {busy === "preview" ? "Memeriksa file…" : "Periksa pratinjau"}</Button>
+          <div className="min-w-0 space-y-1.5"><label htmlFor="question-import-file" className="text-xs font-semibold">File Word <span className="text-destructive">*</span></label><Input id="question-import-file" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={Boolean(busy)} onChange={(event) => { setFile(event.currentTarget.files?.[0] ?? null); clearResult(); }} className="h-auto min-h-10 w-full min-w-0 rounded-xl py-2 file:mr-2 file:max-w-28 file:text-[11px] file:font-semibold" /><p className="text-[10px] leading-4 text-muted-foreground">Format: tabel dengan kolom No · Jenis · Isi · Jawaban. PDF tidak didukung.</p></div>
+          <Button type="submit" disabled={Boolean(busy) || !topics.length || Boolean(preview)} className="h-9 w-full rounded-xl font-semibold sm:w-auto">{busy === "preview" ? <Spinner aria-hidden="true" /> : <ListChecks className="size-4" />} {busy === "preview" ? "Memeriksa file…" : "Periksa pratinjau"}</Button>
         </form>
       </Card>
       <Card className="min-w-0 gap-0 rounded-2xl p-4 ring-1 ring-border sm:p-5">
         <div className="flex min-w-0 items-center gap-2.5"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-sky-50 text-sky-700 dark:bg-sky-950/60 dark:text-sky-300"><FileText className="size-4" /></span><div className="min-w-0"><h2 className="text-sm font-bold">Panduan singkat</h2><p className="text-[11px] text-muted-foreground">Periksa setiap status sebelum impor</p></div></div>
         <ol className="mt-3 list-decimal space-y-1.5 pl-4 text-[11px] leading-4 text-muted-foreground"><li>Template memakai satu baris <strong>SOAL</strong> diikuti lima baris <strong>JAWABAN</strong>.</li><li>Kolom Jawaban bernilai 1 untuk kunci dan 0 untuk pilihan lain.</li><li>Catatan format Word perlu ditinjau; soal yang tidak dipertahankan dapat dikeluarkan.</li><li>Isi Word yang diedit menjadi teks biasa pada bagian itu; gambar yang terbaca tetap dipertahankan.</li></ol>
-        <Button asChild variant="outline" className="mt-3 h-9 w-full text-xs font-semibold"><a href="/api/templates/soal" download><ArrowDownToLine className="size-4" /> Unduh template Word</a></Button>
+        <Button asChild variant="outline" className="mt-3 h-9 w-full rounded-xl text-xs font-semibold"><a href="/api/templates/soal" download><ArrowDownToLine className="size-4" /> Unduh template Word</a></Button>
       </Card>
     </div>
 
@@ -453,7 +452,7 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
       <div className="sticky bottom-0 z-10 flex min-w-0 flex-wrap items-center justify-between gap-3 border-t border-border bg-card/95 px-4 py-3 shadow-[0_-6px_18px_rgba(15,23,42,0.08)] backdrop-blur sm:px-5">
         <p className="min-w-0 flex-1 text-xs leading-5 text-muted-foreground" aria-live="polite">{hint}</p>
         <div className="flex shrink-0 items-center gap-2">
-          <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={clearResult} className="h-9 font-semibold">Batal</Button>
+          <Button type="button" variant="outline" disabled={Boolean(busy)} onClick={clearResult} className="h-9 rounded-xl font-semibold">Batal</Button>
           <Button type="button" disabled={!canSave} onClick={() => setConfirmOpen(true)} title={importLabel} className="h-9 max-w-full truncate rounded-xl font-semibold">{importLabel}</Button>
         </div>
       </div>

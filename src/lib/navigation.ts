@@ -139,6 +139,12 @@ export const navigation: NavigationSection[] = [
         permissions: ["monitoring.view", "grading_overrides.manage"],
       },
       {
+        title: "Nilai Akhir",
+        href: "/data-tes/nilai-akhir",
+        description: "Tetapkan nilai akhir banyak tes sekaligus, dengan peringatan untuk tes yang perlu ditinjau.",
+        permissions: ["grading_overrides.manage"],
+      },
+      {
         title: "Token",
         href: "/data-tes/token",
         description: "Kelola token untuk satu tes atau seluruh tes dengan masa aktif tertentu.",
@@ -154,6 +160,12 @@ export const navigation: NavigationSection[] = [
         title: "Rekap Hasil Tes",
         href: "/laporan/rekap",
         description: "Lihat rekap hasil dengan filter kelas, siswa, tes, dan rentang waktu.",
+        permissions: ["reports.view"],
+      },
+      {
+        title: "Susulan & Remidi",
+        href: "/laporan/rekap/susulan-remidi",
+        description: "Daftar siswa per periode yang akan mengikuti susulan atau remidi.",
         permissions: ["reports.view"],
       },
     ],
@@ -219,6 +231,7 @@ const examListChild = /^\/data-tes\/daftar\/[^/]+$/;
 /** Halaman anak tetap menandai item induknya di sidebar. */
 export function navigationPageContains(href: string, pathname: string): boolean {
   return pathname === href ||
+    (href === "/data-tes/nilai-akhir" && pathname.startsWith("/data-tes/nilai-akhir/")) ||
     (href === "/data-modul/topik" && pathname === "/data-modul/soal") ||
     (href === examListParent.href && examListChild.test(pathname)) ||
     (href === "/data-tes/token" && pathname === "/data-tes/token/riwayat") ||
@@ -257,6 +270,17 @@ export function findNavigationPage(href: string): NavigationMatch | undefined {
       section: "Data Tes",
       parent: { title: "Hasil / Monitoring Tes", href: "/data-tes/monitoring" },
       permissions: ["monitoring.view"],
+    };
+  }
+  // Detail nilai akhir dibuka dari Nilai Akhir, tanpa menu sidebar baru.
+  if (/^\/data-tes\/nilai-akhir\/[^/]+$/.test(href)) {
+    return {
+      title: "Detail Nilai Akhir",
+      href,
+      description: "Rincian nilai akhir peserta dan metode penilaian untuk satu tes.",
+      section: "Data Tes",
+      parent: { title: "Nilai Akhir", href: "/data-tes/nilai-akhir" },
+      permissions: ["grading_overrides.manage"],
     };
   }
   if (href === "/data-tes/daftar/sesi") {

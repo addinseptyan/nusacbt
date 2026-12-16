@@ -199,8 +199,7 @@ try {
     await adminPage.goto("/data-peserta/periode");
     await adminPage.getByRole("button", { name: `Ubah periode ${periodName}` }).click();
     const periodDialog = adminPage.getByRole("dialog", { name: "Ubah periode" });
-    await periodDialog.getByLabel(/Tahun ajaran/).click();
-    await periodDialog.page().getByRole("option", { name: "2025/2026", exact: true }).click();
+    await periodDialog.getByLabel(/Tahun ajaran/).selectOption({ label: "2025/2026" });
     await periodDialog.getByRole("button", { name: "Simpan periode" }).click();
     await periodDialog.waitFor({ state: "hidden" });
     await adminPage.getByRole("button", { name: `Aktifkan login ${periodName}` }).click();

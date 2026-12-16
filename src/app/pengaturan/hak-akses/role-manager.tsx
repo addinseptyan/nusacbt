@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { Lock, Plus, Save, ShieldAlert, ShieldCheck, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useMemo, useState, useTransition } from "react";
@@ -160,7 +159,7 @@ function RoleEditorCard({
             <Button
               type="submit"
               disabled={!actorCanEditSelectedRole || isPending}
-              className="h-9 px-4 font-semibold"
+              className="h-9 rounded-xl px-4 font-semibold"
             >
               {isPending ? <Spinner aria-hidden="true" /> : <Save className="size-4" />} Simpan hak akses
             </Button>
@@ -179,7 +178,7 @@ function RoleEditorCard({
 
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-1.5">
-            <Label htmlFor="role-name" className="text-[12px] font-semibold">Nama peran</Label>
+            <label htmlFor="role-name" className="text-[12px] font-semibold">Nama peran</label>
             <Input
               id="role-name"
               required
@@ -190,7 +189,7 @@ function RoleEditorCard({
             />
           </div>
           <div className="space-y-1.5">
-            <Label htmlFor="role-desc" className="text-[12px] font-semibold">Keterangan</Label>
+            <label htmlFor="role-desc" className="text-[12px] font-semibold">Keterangan</label>
             <Input
               id="role-desc"
               disabled={!actorCanEditSelectedRole}
@@ -245,7 +244,7 @@ function RoleEditorCard({
                     const actorAllowed = currentAdmin.isSuperuser || adminHasPermission(currentAdmin, perm.key);
                     const disabled = !actorCanEditSelectedRole || !actorAllowed || isPending;
                     return (
-                      <Label
+                      <label
                         key={perm.key}
                         className={`flex items-start gap-3 rounded-xl border p-3 text-left transition-colors ${
                           checked ? "border-primary/45 bg-accent/50" : "border-border bg-card"
@@ -270,7 +269,7 @@ function RoleEditorCard({
                             {perm.description}
                           </span>
                         </span>
-                      </Label>
+                      </label>
                     );
                   })}
                 </div>
@@ -423,7 +422,7 @@ export function RoleManager({
           </DialogHeader>
           <form onSubmit={handleCreateRole} className="space-y-4">
             <div className="space-y-1.5">
-              <Label htmlFor="new-role-name" className="text-[12px] font-semibold">Nama peran</Label>
+              <label htmlFor="new-role-name" className="text-[12px] font-semibold">Nama peran</label>
               <Input
                 id="new-role-name"
                 required
@@ -434,7 +433,7 @@ export function RoleManager({
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="new-role-desc" className="text-[12px] font-semibold">Keterangan</Label>
+              <label htmlFor="new-role-desc" className="text-[12px] font-semibold">Keterangan</label>
               <Input
                 id="new-role-desc"
                 maxLength={200}
@@ -444,7 +443,7 @@ export function RoleManager({
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-[12px] font-semibold">Salin izin awal dari (opsional)</Label>
+              <label className="text-[12px] font-semibold">Salin izin awal dari (opsional)</label>
               <Select value={copyFromRoleId} onValueChange={setCopyFromRoleId}>
                 <SelectTrigger aria-label="Salin izin dari peran" className="w-full rounded-xl">
                   <SelectValue />

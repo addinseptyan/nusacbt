@@ -12,7 +12,7 @@ export function RefreshScheduleButton({ page }: { page: number }) {
   const [pending, startTransition] = useTransition();
 
   return (
-    <Button asChild variant="outline" className={`h-9 px-3 text-xs font-semibold ${pending ? "opacity-70" : ""}`}>
+    <Button asChild variant="outline" className={`h-9 rounded-lg px-3 text-xs font-semibold ${pending ? "opacity-70" : ""}`}>
       <a href={`/peserta?halaman=${page}`} aria-busy={pending} aria-disabled={pending || undefined}
         onClick={(event) => {
           // Tautan tetap dapat dibuka di tab baru atau digunakan tanpa JavaScript.

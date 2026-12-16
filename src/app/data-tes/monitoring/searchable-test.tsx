@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { useState } from "react";
 import { ChevronsUpDown } from "lucide-react";
 
@@ -26,9 +25,9 @@ export function SearchableTest({ options, selectedId }: { options: MonitoringOpt
 
   return (
     <div className="min-w-0">
-      <Label htmlFor="monitor-test" className="mb-1 block text-xs font-semibold">
+      <label htmlFor="monitor-test" className="mb-1 block text-xs font-semibold">
         Nama tes
-      </Label>
+      </label>
       <input type="hidden" name="tes" value={value} />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>

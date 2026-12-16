@@ -5,7 +5,6 @@ import { writeFile } from 'node:fs/promises';
 import { cleanupAttemptFixture, seedAttemptFixture, type AttemptFixture } from './exam-attempt-helpers';
 import { loginAsAdmin } from './helpers';
 import { loginTestDatabase } from './participant-login-helpers';
-import { selectOption } from "./native-controls";
 
 test.use({ actionTimeout: 15_000 });
 
@@ -78,6 +77,7 @@ test('monitoring menampilkan belum mulai, seluruh pengulangan, filter zona dan e
     expect(all.some((x)=>x.includes('Pengerjaan ke-2'))).toBe(true);
     expect(all[0]).toContain('80,00');expect(all[1]).toContain('70,00');expect(all[2]).toContain('60,00');
     expect(await page.getByTestId('monitor-table-container').evaluate((el)=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+    await page.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     await expect(page.getByTestId('final-grade-row').filter({hasText:f.login.studentAName})).toContainText('70,00');
     const before=await page.request.get(`/data-tes/monitoring/unduh?tes=${f.login.activeTest}&urut=score_desc`);
     expect(before.status()).toBe(200);expect(before.headers()['cache-control']).toContain('no-store');
@@ -95,7 +95,7 @@ test('monitoring menampilkan belum mulai, seluruh pengulangan, filter zona dan e
     await testCombobox.click();
     await page.getByPlaceholder('Cari nama, tag, atau periode (multi kata)...').fill('Matematika X');
     await page.getByRole('option', { name: /Matematika X/ }).first().click();
-    await selectOption(page.getByLabel('Kategori tes'), 'makeup');await page.getByRole('button',{name:'Terapkan',exact:true}).click();
+    await page.getByLabel('Kategori tes').selectOption('makeup');await page.getByRole('button',{name:'Terapkan',exact:true}).click();
     await expect(page).toHaveURL(/kategori=makeup/);await expect(rows).toHaveCount(2);
     await page.setViewportSize({width:390,height:820});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
@@ -138,7 +138,7 @@ test('matriks memisahkan kategori, menggabungkan Susulan, menandai bentrok dan m
     await page.goto(`/laporan/rekap?tes=${f.login.activeTest}&gabung=1&dari=2026-03-02&sampai=2026-03-02&zona=WIB`);await expect(rows).toHaveCount(2);
     await page.goto(`/laporan/rekap?tes=${f.login.activeTest}&gabung=1&dari=2026-03-02&sampai=2026-03-02&zona=WITA`);await expect(rows).toHaveCount(0);
     await page.goto(`/laporan/rekap?tahun=${f.login.yearId}&gabung=1`);
-    await selectOption(page.getByLabel('Jenis ujian'), 'makeup');await expect(page.getByLabel('Gabungkan nilai Reguler + Susulan')).toBeDisabled();
+    await page.getByLabel('Jenis ujian').selectOption('makeup');await expect(page.getByLabel('Gabungkan nilai Reguler + Susulan')).toBeDisabled();
     await expect(page.getByLabel('Gabungkan nilai Reguler + Susulan')).not.toBeChecked();
     await page.setViewportSize({width:390,height:820});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
     const anon=await browser.newContext({baseURL:'http://127.0.0.1:3100'});try{expect((await anon.request.get(`/laporan/rekap/unduh?${query}`)).status()).toBe(401);}finally{await anon.close();}
@@ -156,7 +156,7 @@ test('monitoring dan rekap memakai default cerdas saat dibuka tanpa parameter da
     const todayWib = (await client.query<{ d: string }>("SELECT to_char(clock_timestamp() AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS d")).rows[0].d;
     await page.goto('/data-tes/monitoring');
     await expect(page.getByText(/Filter otomatis:/)).toBeVisible();
-    await expect(page.locator('#monitor-year')).toHaveAttribute("data-value", f.login.yearId);
+    await expect(page.locator('#monitor-year')).toHaveValue(f.login.yearId);
     await expect(page.getByRole('combobox', { name: 'Nama tes' })).toContainText('Semua tes');
     await expect(page.locator('#monitor-from')).toHaveValue(todayWib);
     await expect(page.locator('#monitor-to')).toHaveValue(todayWib);
@@ -165,7 +165,7 @@ test('monitoring dan rekap memakai default cerdas saat dibuka tanpa parameter da
     await page.getByRole('link',{name:'Tampilkan semua'}).click();
     await expect(page).toHaveURL(/\/data-tes\/monitoring\?semua=1$/);
     await expect(page.getByText(/Filter otomatis:/)).toHaveCount(0);
-    await expect(page.locator('#monitor-year')).toHaveAttribute("data-value", '');
+    await expect(page.locator('#monitor-year')).toHaveValue('');
     await expect(page.locator('#monitor-from')).toHaveValue('');
     await expect(page.locator('#monitor-to')).toHaveValue('');
 
@@ -173,7 +173,7 @@ test('monitoring dan rekap memakai default cerdas saat dibuka tanpa parameter da
     await page.getByRole('link',{name:'Reset'}).click();
     await expect(page).toHaveURL(/\/data-tes\/monitoring$/);
     await expect(page.getByText(/Filter otomatis:/)).toBeVisible();
-    await expect(page.locator('#monitor-year')).toHaveAttribute("data-value", f.login.yearId);
+    await expect(page.locator('#monitor-year')).toHaveValue(f.login.yearId);
     await expect(page.getByRole('combobox', { name: 'Nama tes' })).toContainText('Semua tes');
     await expect(page.locator('#monitor-from')).toHaveValue(todayWib);
     await expect(page.locator('#monitor-to')).toHaveValue(todayWib);
@@ -181,19 +181,19 @@ test('monitoring dan rekap memakai default cerdas saat dibuka tanpa parameter da
     // 2. Rekap tanpa query params memakai tahun aktif + periode aktif
     await page.goto('/laporan/rekap');
     await expect(page.getByText(/Filter otomatis:/)).toBeVisible();
-    await expect(page.locator('#matrix-year')).toHaveAttribute("data-value", f.login.yearId);
-    await expect(page.locator('#matrix-period')).toHaveAttribute("data-value", f.login.periodA);
+    await expect(page.locator('#matrix-year')).toHaveValue(f.login.yearId);
+    await expect(page.locator('#matrix-period')).toHaveValue(f.login.periodA);
 
     await page.getByRole('link',{name:'Tampilkan semua'}).click();
     await expect(page).toHaveURL(/\/laporan\/rekap\?semua=1$/);
     await expect(page.getByText(/Filter otomatis:/)).toHaveCount(0);
-    await expect(page.locator('#matrix-year')).toHaveAttribute("data-value", '');
-    await expect(page.locator('#matrix-period')).toHaveAttribute("data-value", '');
+    await expect(page.locator('#matrix-year')).toHaveValue('');
+    await expect(page.locator('#matrix-period')).toHaveValue('');
 
     await page.getByRole('link',{name:'Reset'}).click();
     await expect(page).toHaveURL(/\/laporan\/rekap$/);
     await expect(page.getByText(/Filter otomatis:/)).toBeVisible();
-    await expect(page.locator('#matrix-year')).toHaveAttribute("data-value", f.login.yearId);
-    await expect(page.locator('#matrix-period')).toHaveAttribute("data-value", f.login.periodA);
+    await expect(page.locator('#matrix-year')).toHaveValue(f.login.yearId);
+    await expect(page.locator('#matrix-period')).toHaveValue(f.login.periodA);
   } finally { await cleanupAttemptFixture(client,f); await client.end(); }
 });

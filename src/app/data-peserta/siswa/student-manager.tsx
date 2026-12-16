@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { useState, useTransition, type FormEvent } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -68,12 +67,12 @@ function StudentEditor({ student, open, onOpenChange }: { student: Student | nul
         <form key={`${student?.id ?? "baru"}-${open}`} onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && <Alert variant="destructive" role="alert"><Info className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="space-y-2">
-            <Label htmlFor="student-name" className="text-sm font-semibold">Nama siswa <span className="text-destructive">*</span></Label>
+            <label htmlFor="student-name" className="text-sm font-semibold">Nama siswa <span className="text-destructive">*</span></label>
             <Input id="student-name" name="name" maxLength={200} defaultValue={student?.name ?? ""} placeholder="Nama lengkap siswa" required disabled={pending} aria-describedby="student-name-help" className="h-11 rounded-xl" />
             <p id="student-name-help" className="text-[11px] leading-5 text-muted-foreground">Nama disimpan dengan HURUF KAPITAL. Nama lama hanya berubah jika disimpan ulang.</p>
           </div>
           <div className="space-y-2">
-            <Label htmlFor="student-nisn" className="text-sm font-semibold">NISN <span className="text-destructive">*</span></Label>
+            <label htmlFor="student-nisn" className="text-sm font-semibold">NISN <span className="text-destructive">*</span></label>
             <Input id="student-nisn" name="nisn" type="text" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={64} defaultValue={student?.nisn ?? ""} placeholder="10 digit NISN" required disabled={pending} className="h-11 rounded-xl" />
             <p className="text-[11px] leading-5 text-muted-foreground">Wajib tepat 10 digit dan unik. Nol di depan tetap disimpan.</p>
           </div>
@@ -258,7 +257,7 @@ function PlacementDialog({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-2">
-              <Label htmlFor="placement-period" className="text-sm font-semibold">Periode <span className="text-destructive">*</span></Label>
+              <label htmlFor="placement-period" className="text-sm font-semibold">Periode <span className="text-destructive">*</span></label>
               <Select value={periodId} onValueChange={(value) => { setPeriodId(value); setClassId(""); setError(""); }} disabled={pending || periods.length === 0}>
                 <SelectTrigger id="placement-period" aria-required="true" className="h-11! w-full min-w-0 rounded-xl"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
                 <SelectContent position="popper">
@@ -267,7 +266,7 @@ function PlacementDialog({
               </Select>
             </div>
             <div className="min-w-0 space-y-2">
-              <Label htmlFor="placement-class" className="text-sm font-semibold">Kelas <span className="text-destructive">*</span></Label>
+              <label htmlFor="placement-class" className="text-sm font-semibold">Kelas <span className="text-destructive">*</span></label>
               <Select value={classId} onValueChange={(value) => { setClassId(value); setError(""); }} disabled={pending || classes.length === 0}>
                 <SelectTrigger id="placement-class" aria-required="true" className="h-11! w-full min-w-0 rounded-xl"><SelectValue placeholder="Pilih kelas" /></SelectTrigger>
                 <SelectContent position="popper">
@@ -281,7 +280,7 @@ function PlacementDialog({
               Kelas aktif periode ini: <strong>{active.classNameSnapshot}</strong>. Memilih kelas lain akan mengakhiri penempatan lama tanpa menghapus riwayatnya.
             </p>
           )}
-          <Button type="submit" disabled={pending || periods.length === 0 || classes.length === 0} className="w-full sm:w-auto">{pending ? "Menyimpan..." : "Simpan penempatan"}</Button>
+          <Button type="submit" disabled={pending || periods.length === 0 || classes.length === 0} className="w-full rounded-xl sm:w-auto">{pending ? "Menyimpan..." : "Simpan penempatan"}</Button>
         </form>
         <div className="border-t border-border pt-4">
           <div className="flex items-center gap-2"><History className="size-4 text-muted-foreground" /><h3 className="text-sm font-bold">Riwayat penempatan</h3></div>
@@ -330,10 +329,10 @@ export function StudentManager({ students, periods, classes, placements }: { stu
 
   return (
     <>
-      <Alert className="mb-6 max-w-4xl rounded-2xl border-border bg-accent px-4 py-3 text-accent-foreground dark:bg-accent/40">
-        <Info className="size-4 text-primary" />
+      <Alert className="mb-6 max-w-4xl rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
+        <Info className="size-4 text-[#727fc8] dark:text-indigo-300" />
         <AlertTitle className="text-[12px] font-bold">Data siswa dan riwayat kelas</AlertTitle>
-        <AlertDescription className="mt-0.5 text-[12px] leading-5 text-accent-foreground/80">NISN unik disimpan sebagai teks. Penempatan dikelola per periode dan nama kelas saat ditempatkan tetap tercatat. <Link href="/data-peserta/import" className="font-semibold underline">Impor Excel</Link> dan <Link href="/data-peserta/akun" className="font-semibold underline">akun peserta</Link> tersedia untuk identitas dan sandi. Login peserta memakai periode yang diaktifkan admin; <Link href="/data-peserta/kartu" className="font-semibold underline">kartu peserta</Link> dapat disiapkan per siswa atau kelas.</AlertDescription>
+        <AlertDescription className="mt-0.5 text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">NISN unik disimpan sebagai teks. Penempatan dikelola per periode dan nama kelas saat ditempatkan tetap tercatat. <Link href="/data-peserta/import" className="font-semibold underline">Impor Excel</Link> dan <Link href="/data-peserta/akun" className="font-semibold underline">akun peserta</Link> tersedia untuk identitas dan sandi. Login peserta memakai periode yang diaktifkan admin; <Link href="/data-peserta/kartu" className="font-semibold underline">kartu peserta</Link> dapat disiapkan per siswa atau kelas.</AlertDescription>
       </Alert>
       <Card className="gap-0 overflow-hidden rounded-[18px] bg-card py-0 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:px-6">
@@ -341,7 +340,7 @@ export function StudentManager({ students, periods, classes, placements }: { stu
           <Button onClick={() => openEditor(null)} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah siswa</Button>
         </div>
         <div className="border-b border-border px-5 py-4 sm:px-6">
-          <Label htmlFor="student-search" className="mb-2 block text-[12px] font-semibold">Cari siswa</Label>
+          <label htmlFor="student-search" className="mb-2 block text-[12px] font-semibold">Cari siswa</label>
           <div className="relative max-w-md"><Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" /><Input id="student-search" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari nama atau NISN" className="h-11 rounded-xl pl-9" /></div>
         </div>
         {visible.length === 0 ? (

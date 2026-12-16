@@ -5,7 +5,6 @@ import sharp from "sharp";
 
 import { postgresConfig } from "../../src/lib/postgres-config.mjs";
 import { loginAsAdmin } from "./helpers";
-import { selectOption } from "./native-controls";
 
 function testDatabase() {
   if (process.env.PGDATABASE !== "nusacbt_test") {
@@ -84,7 +83,7 @@ test("pengaturan aplikasi menyimpan identitas, zona waktu bawaan, palet, logo, s
     await page.getByLabel("Nama sekolah").fill("SMA Harapan Nusantara");
     await page.getByLabel("Keterangan aplikasi").fill("Platform Ujian Resmi");
     await page.getByLabel("Informasi untuk peserta").fill("Peserta dilarang membawa alat komunikasi ke ruang ujian.");
-    await selectOption(page.getByLabel("Zona waktu standar"), "WITA");
+    await page.getByLabel("Zona waktu standar").selectOption("WITA");
     await page.getByRole("radio", { name: /Indigo/i }).check({ force: true });
 
     await page.locator("#logo-file").setInputFiles({

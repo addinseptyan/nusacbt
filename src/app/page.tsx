@@ -143,7 +143,6 @@ export default async function DashboardPage() {
       ]
     : [];
 
-  const liveExam = Boolean(data && data.liveRuns > 0);
   const liveTokensNode = canManageTokens && liveTokenData ? (
     <DashboardLiveTokens
       tokens={liveTokenData.tokens}
@@ -178,7 +177,7 @@ export default async function DashboardPage() {
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {canManageAppSettings && (
-              <Button asChild variant="outline" className="h-10 bg-card px-4 font-semibold">
+              <Button asChild variant="outline" className="h-10 rounded-xl bg-card px-4 font-semibold">
                 <Link href="/pengaturan/aplikasi" prefetch={false}><Settings2 className="size-4" /> Pengaturan aplikasi</Link>
               </Button>
             )}
@@ -186,9 +185,9 @@ export default async function DashboardPage() {
           </div>
         </div>
 
-        {liveExam && statusNode}
-        {liveExam && liveTokensNode}
-        {liveExam && monitoringNode}
+        {statusNode}
+        {liveTokensNode}
+        {monitoringNode}
 
         {!data ? (
           <Alert variant="destructive" className="mb-7 rounded-2xl" role="alert">
@@ -247,11 +246,6 @@ export default async function DashboardPage() {
             );
           })}
         </div>
-
-        {!liveExam && liveTokensNode}
-        {!liveExam && monitoringNode}
-
-        {!liveExam && statusNode}
 
         <div className="mt-6 grid items-start gap-4 xl:grid-cols-[minmax(0,1.65fr)_minmax(310px,0.9fr)]">
           <Card className={`${cardClass} gap-0 p-5 sm:p-6`}>

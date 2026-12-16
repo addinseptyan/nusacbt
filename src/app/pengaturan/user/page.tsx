@@ -53,7 +53,7 @@ export default async function AdminUsersPage() {
           </div>
         </div>
         {adminHasPermission(admin, "roles.manage") && (
-          <Button asChild variant="outline" className="h-9 ">
+          <Button asChild variant="outline" className="h-9 rounded-xl">
             <Link href="/pengaturan/hak-akses" prefetch={false}>
               <KeyRound className="size-4" /> Atur peran & hak akses
             </Link>

@@ -1,9 +1,8 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Dialog as DialogPrimitive } from "radix-ui";
 import {
   ArrowDown,
@@ -16,7 +15,6 @@ import {
   Info,
   Layers,
   Printer,
-  RefreshCw,
   Search,
   ShieldAlert,
   Users,
@@ -76,9 +74,10 @@ function GroupCheckbox({
 }) {
   return (
     <FormCheckbox
+      indeterminate={Boolean(indeterminate)}
       className="size-4 shrink-0 accent-primary"
       aria-label={ariaLabel}
-      checked={indeterminate ? "indeterminate" : checked}
+      checked={checked}
       disabled={disabled}
       onChange={(event) => onChange(event.target.checked)}
     />
@@ -115,6 +114,8 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
   const validatedPrint = useRef(false);
   const printing = useRef(false);
   const previewDialog = useRef<HTMLDivElement>(null);
+  const filterFormRef = useRef<HTMLFormElement>(null);
+  const autoApply = useRef(false);
 
   const selectedRows = rows.filter((row) => row.candidate && chosen.has(row.studentId));
   const selectable = rows.filter((row) => row.candidate);
@@ -215,6 +216,22 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
     return () => window.clearTimeout(timer);
   }, [preview, invalidatePreview]);
 
+  // Filter diterapkan otomatis saat kelas berubah (tombol Terapkan dihapus sesuai pratinjau).
+  useEffect(() => {
+    if (!autoApply.current) return;
+    autoApply.current = false;
+    filterFormRef.current?.requestSubmit();
+  }, [formClassIds]);
+  // Kirim filter lewat router agar posisi scroll tetap (form GET native memuat ulang dari atas).
+  function submitFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    new FormData(event.currentTarget).forEach((value, key) => {
+      if (typeof value === "string" && value) params.append(key, value);
+    });
+    const query = params.toString();
+    router.replace(`/data-peserta/kartu${query ? `?${query}` : ""}`, { scroll: false });
+  }
   function changed() { setDirty(true); setChosen(new Set()); setIncludePassword(false); setError(""); setNotice(""); }
   function changeChoice(ids: string[]) { setChosen(new Set(ids)); setIncludePassword(false); setError(""); setNotice(""); }
   function toggleRow(studentId: string, checked: boolean) {
@@ -233,6 +250,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
   }
   function toggleFormClass(classId: string) {
     setFormClassIds((prev) => (prev.includes(classId) ? prev.filter((id) => id !== classId) : [...prev, classId]));
+    autoApply.current = true;
     changed();
   }
   function selectFilteredClasses() {
@@ -241,16 +259,18 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
       for (const item of filteredClasses) next.add(item.id);
       return [...next];
     });
+    autoApply.current = true;
     changed();
   }
   function clearFormClasses() {
     setFormClassIds([]);
+    autoApply.current = true;
     changed();
   }
   function navigateView(nextSort: CardSort, nextGroupBy: CardGroupBy) {
     if (dirty || pending) return;
     const nextFilters: CardFilters = { ...filters, sort: nextSort, groupBy: nextGroupBy };
-    router.push(`/data-peserta/kartu?${cardSearchParams(nextFilters, 1, activePeriods.length > 1)}`);
+    router.push(`/data-peserta/kartu?${cardSearchParams(nextFilters, 1, activePeriods.length > 1)}`, { scroll: false });
   }
 
   async function post(selection: Selection, mode: "prepare" | "verify", showPasswords: boolean): Promise<ApiReply | null> {
@@ -337,18 +357,18 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
 
   return <div className="space-y-5">
     <Alert className="rounded-2xl"><Info className="size-4" /><AlertTitle>Periode login aktif</AlertTitle>
-      <AlertDescription className="text-xs leading-5">{selected ? (activePeriods.length > 1 ? <>Tersedia {activePeriods.length} periode aktif bersamaan. Kartu di bawah memakai akun periode <strong>{selected.name}</strong>; ganti periode melalui filter di bawah bila perlu.</> : <>Kartu memakai akun periode <strong>{selected.name}</strong>. Semua siswa berkelas aktif ditampilkan, termasuk yang belum dijadwalkan.</>) : <>Belum ada periode login aktif. <Link href="/data-peserta/periode" className="font-semibold underline">Aktifkan periode login</Link> sebelum menyiapkan kartu.</>}</AlertDescription></Alert>
+      <AlertDescription className="text-xs leading-5">{selected ? (activePeriods.length > 1 ? <>Tersedia {activePeriods.length} periode aktif bersamaan. Kartu di bawah memakai akun periode <strong>{selected.name}</strong>; ganti periode melalui filter di bawah bila perlu.</> : <>Kartu memakai akun periode <strong>{selected.name}</strong>. Semua siswa berkelas aktif ditampilkan, termasuk yang belum dijadwalkan.</>) : <>Belum ada periode login aktif. <Link scroll={false} href="/data-peserta/periode" className="font-semibold underline">Aktifkan periode login</Link> sebelum menyiapkan kartu.</>}</AlertDescription></Alert>
     <Card className="gap-0 overflow-visible rounded-[20px] p-5 sm:p-6">
-      <h2 className="font-bold">Filter peserta</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Pilih satu atau lebih kelas lalu klik Terapkan; pilihan peserta sebelumnya akan dihapus.</p>
-      <form action="/data-peserta/kartu" method="get" onChange={changed} className={`mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 ${activePeriods.length > 1 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+      <h2 className="font-bold">Filter peserta</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Pilih satu atau lebih kelas; filter langsung diterapkan. Pilihan peserta sebelumnya akan dihapus.</p>
+      <form ref={filterFormRef} action="/data-peserta/kartu" method="get" onSubmit={submitFilters} onChange={changed} className={`mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 ${activePeriods.length > 1 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
         {formClassIds.map((id) => <input key={id} type="hidden" name="kelas" value={id} />)}
         {filters.sort !== "nama_az" && <input type="hidden" name="urut" value={filters.sort} />}
         {filters.groupBy !== "individu" && <input type="hidden" name="kelompok" value={filters.groupBy} />}
         {activePeriods.length > 1 && (
-          <div><Label htmlFor="card-period" className="mb-1 block text-xs font-semibold">Periode aktif</Label><FormSelect id="card-period" name="periode" value={formPeriod} onChange={(event) => setFormPeriod(event.target.value)} className={selectClass}>{activePeriods.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</FormSelect></div>
+          <div><label htmlFor="card-period" className="mb-1 block text-xs font-semibold">Periode aktif</label><FormSelect id="card-period" name="periode" value={formPeriod} onChange={(event) => setFormPeriod(event.target.value)} className={selectClass}>{activePeriods.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</FormSelect></div>
         )}
         <div>
-          <Label htmlFor="card-class" className="mb-1 block text-xs font-semibold">Kelas / rombel</Label>
+          <label htmlFor="card-class" className="mb-1 block text-xs font-semibold">Kelas / rombel</label>
           <Popover open={classOpen} onOpenChange={(open) => { setClassOpen(open); if (open) setClassSearch(""); }}>
             <PopoverTrigger asChild>
               <button
@@ -395,17 +415,17 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
               </div>
               <div className="max-h-56 space-y-1 overflow-y-auto pr-1">
                 {unknownClasses.filter((id) => formClassIds.includes(id)).map((id) => (
-                  <Label key={id} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-amber-700 hover:bg-muted dark:text-amber-300">
+                  <label key={id} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm text-amber-700 hover:bg-muted dark:text-amber-300">
                     <span className="flex min-w-0 items-center gap-2">
                       <FormCheckbox className="size-4 accent-primary" checked onChange={() => toggleFormClass(id)} />
                       <span className="truncate">Kelas tidak tersedia ({id})</span>
                     </span>
-                  </Label>
+                  </label>
                 ))}
                 {filteredClasses.length === 0 ? (
                   <p className="px-2 py-3 text-center text-xs text-muted-foreground">Tidak ada kelas yang cocok.</p>
                 ) : filteredClasses.map((item) => (
-                  <Label key={item.id} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
+                  <label key={item.id} className="flex cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-muted">
                     <span className="flex min-w-0 items-center gap-2">
                       <FormCheckbox
                         className="size-4 shrink-0 accent-primary"
@@ -417,14 +437,14 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
                     {typeof item.studentCount === "number" && (
                       <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{item.studentCount}</span>
                     )}
-                  </Label>
+                  </label>
                 ))}
               </div>
             </PopoverContent>
           </Popover>
         </div>
-        <div><Label htmlFor="card-student" className="mb-1 block text-xs font-semibold">Nama siswa / NISN / username</Label><input id="card-student" name="siswa" value={formStudent} onChange={(event) => setFormStudent(event.target.value)} maxLength={100} disabled={!canUsePeriodFilters} className={inputClass} placeholder="Cari peserta" /></div>
-        <div className="flex flex-wrap gap-2"><Button type="submit" disabled={!canUsePeriodFilters} className="rounded-lg">Terapkan</Button><Button asChild variant="outline" className="rounded-lg"><Link href="/data-peserta/kartu" prefetch={false}>Reset filter</Link></Button>{dirty && <span role="status" className="self-center text-xs text-amber-700 dark:text-amber-300">Filter berubah; terapkan sebelum memilih peserta.</span>}</div>
+        <div><label htmlFor="card-student" className="mb-1 block text-xs font-semibold">Nama siswa / NISN / username</label><input id="card-student" name="siswa" value={formStudent} onChange={(event) => setFormStudent(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); filterFormRef.current?.requestSubmit(); } }} maxLength={100} disabled={!canUsePeriodFilters} className={inputClass} placeholder="Cari peserta" /></div>
+        <div className="flex flex-wrap gap-2"><Button asChild variant="outline" className="rounded-lg"><Link scroll={false} href="/data-peserta/kartu" prefetch={false}>Reset filter</Link></Button>{dirty && <span role="status" className="self-center text-xs text-amber-700 dark:text-amber-300">Filter berubah; terapkan sebelum memilih peserta.</span>}</div>
       </form>
       {formClassIds.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
@@ -460,7 +480,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
               <Button
                 type="button"
                 size="sm"
-                variant={filters.groupBy === "individu" ? "secondary" : "ghost"}
+                variant={filters.groupBy === "individu" ? "default" : "ghost"}
                 aria-pressed={filters.groupBy === "individu"}
                 disabled={dirty || pending}
                 onClick={() => navigateView(filters.sort, "individu")}
@@ -471,7 +491,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
               <Button
                 type="button"
                 size="sm"
-                variant={filters.groupBy === "kelas" ? "secondary" : "ghost"}
+                variant={filters.groupBy === "kelas" ? "default" : "ghost"}
                 aria-pressed={filters.groupBy === "kelas"}
                 disabled={dirty || pending}
                 onClick={() => navigateView(filters.sort, "kelas")}
@@ -480,23 +500,6 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
                 <Layers className="size-3.5" /> Kelompokkan per kelas
               </Button>
             </div>
-            <div className="flex items-center gap-1.5">
-              <Label htmlFor="card-sort" className="text-xs font-medium text-muted-foreground">Urutkan:</Label>
-              <FormSelect
-                id="card-sort"
-                aria-label="Urutkan daftar peserta"
-                value={filters.sort}
-                disabled={dirty || pending}
-                onChange={(event) => navigateView(event.target.value as CardSort, filters.groupBy)}
-                className="h-9 rounded-lg border border-input bg-background px-2.5 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-50"
-              >
-                <option value="nama_az">Nama (A–Z)</option>
-                <option value="nama_za">Nama (Z–A)</option>
-                <option value="kelas_az">Kelas (A–Z)</option>
-                <option value="kelas_za">Kelas (Z–A)</option>
-              </FormSelect>
-            </div>
-            <Button type="button" variant="outline" size="sm" onClick={() => window.location.reload()} disabled={pending}><RefreshCw className="size-4" /> Muat ulang</Button>
           </div>
         </div>
         {unknownClasses.length > 0 && <p role="status" className="border-b px-5 py-3 text-xs text-amber-700 dark:text-amber-300">Filter kelas tidak lagi tersedia pada periode ini. Hasil tidak diperluas otomatis; periksa dan terapkan filter lain.</p>}
@@ -554,7 +557,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
                         <tr data-class-group-id={group.classId} className="border-t border-border bg-muted/50">
                           <td colSpan={7} className="px-4 py-2.5">
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <Label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-foreground">
+                              <label className="flex cursor-pointer items-center gap-3 text-sm font-bold text-foreground">
                                 <GroupCheckbox
                                   checked={groupAllChosen}
                                   indeterminate={groupIndeterminate}
@@ -564,7 +567,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
                                 />
                                 <span>{group.classLabel}</span>
                                 <Badge variant="secondary">{group.rows.length} peserta</Badge>
-                              </Label>
+                              </label>
                               <span className="text-xs text-muted-foreground tabular-nums">
                                 {groupSelectable.length > 0
                                   ? `${groupChosenCount}/${groupSelectable.length} beridentitas dipilih`
@@ -583,18 +586,18 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
           </div>
         )}
         {data.total > 0 && <div className="flex flex-wrap items-center justify-between gap-3 border-t px-5 py-4"><p className="text-xs text-muted-foreground">Menampilkan {(data.page - 1) * PARTICIPANT_CARD_BATCH_SIZE + 1}–{Math.min(data.page * PARTICIPANT_CARD_BATCH_SIZE, data.total)} dari {data.total}. Pilihan tidak dibawa ke halaman lain.</p>
-          <div className="flex gap-2">{data.page > 1 ? <Button asChild variant="outline" size="sm"><Link href={pageUrl(data, data.page - 1)} prefetch={false}><ChevronLeft className="size-4" /> Sebelumnya</Link></Button> : <Button disabled variant="outline" size="sm"><ChevronLeft className="size-4" /> Sebelumnya</Button>}
-            {data.page < data.pages ? <Button asChild variant="outline" size="sm"><Link href={pageUrl(data, data.page + 1)} prefetch={false}>Berikutnya <ChevronRight className="size-4" /></Link></Button> : <Button disabled variant="outline" size="sm">Berikutnya <ChevronRight className="size-4" /></Button>}</div></div>}
+          <div className="flex gap-2">{data.page > 1 ? <Button asChild variant="outline" size="sm"><Link scroll={false} href={pageUrl(data, data.page - 1)} prefetch={false}><ChevronLeft className="size-4" /> Sebelumnya</Link></Button> : <Button disabled variant="outline" size="sm"><ChevronLeft className="size-4" /> Sebelumnya</Button>}
+            {data.page < data.pages ? <Button asChild variant="outline" size="sm"><Link scroll={false} href={pageUrl(data, data.page + 1)} prefetch={false}>Berikutnya <ChevronRight className="size-4" /></Link></Button> : <Button disabled variant="outline" size="sm">Berikutnya <ChevronRight className="size-4" /></Button>}</div></div>}
       </Card>
       <Card className="gap-0 rounded-[20px] p-5 sm:p-6"><div className="flex flex-wrap items-start justify-between gap-4"><div><h2 className="font-bold">Siapkan kartu</h2><p className="mt-1 text-xs leading-5 text-muted-foreground"><strong>{selectedRows.length}</strong> peserta dipilih pada halaman ini. Maksimal {PARTICIPANT_CARD_BATCH_SIZE} kartu per batch; untuk lebih banyak, cetak halaman berikutnya.</p></div><Button type="button" disabled={dirty || pending || !selectedRows.length || (canIncludePassword && includePassword && missingPassword > 0)} onClick={() => (canIncludePassword && includePassword) ? setConfirmOpen(true) : void prepare(false)} className="rounded-xl">{pending ? <Spinner aria-hidden="true" /> : <Printer className="size-4" />} {pending ? "Menyiapkan..." : "Pratinjau kartu"}</Button></div>
         {canIncludePassword ? (
-          <Label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm dark:border-amber-900 dark:bg-amber-950/25"><FormCheckbox className="mt-1 size-4 accent-primary" checked={includePassword} disabled={dirty || pending || !selectedRows.length} onChange={(event) => setIncludePassword(event.target.checked)} /><span><strong>Sertakan sandi pada kartu</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Opsional dan awalnya tidak dicentang. Sandi hanya diminta setelah konfirmasi; setiap sandi yang berhasil disiapkan dicatat. Kartu dan PDF yang memuatnya harus dijaga rahasia.</span></span></Label>
+          <label className="mt-4 flex cursor-pointer items-start gap-3 rounded-xl border border-amber-200 bg-amber-50/60 p-4 text-sm dark:border-amber-900 dark:bg-amber-950/25"><FormCheckbox className="mt-1 size-4 accent-primary" checked={includePassword} disabled={dirty || pending || !selectedRows.length} onChange={(event) => setIncludePassword(event.target.checked)} /><span><strong>Sertakan sandi pada kartu</strong><span className="mt-1 block text-xs leading-5 text-muted-foreground">Opsional dan awalnya tidak dicentang. Sandi hanya diminta setelah konfirmasi; setiap sandi yang berhasil disiapkan dicatat. Kartu dan PDF yang memuatnya harus dijaga rahasia.</span></span></label>
         ) : (
           <div className="mt-4 rounded-xl border border-border bg-muted/40 p-4 text-xs leading-5 text-muted-foreground">
             <strong>Cetak kartu tanpa sandi</strong>: akun Anda tidak memiliki hak akses <em>Sandi Peserta</em>, sehingga kartu disiapkan tanpa menampilkan sandi peserta.
           </div>
         )}
-        {canIncludePassword && missingPassword > 0 && <p role="status" className="mt-3 text-xs leading-5 text-amber-700 dark:text-amber-300">{missingPassword} peserta terpilih belum bersandi. Anda dapat mencetak tanpa sandi atau membuatnya di <Link href="/data-peserta/akun" className="font-semibold underline">Akun Peserta</Link>, lalu muat ulang.</p>}
+        {canIncludePassword && missingPassword > 0 && <p role="status" className="mt-3 text-xs leading-5 text-amber-700 dark:text-amber-300">{missingPassword} peserta terpilih belum bersandi. Anda dapat mencetak tanpa sandi atau membuatnya di <Link scroll={false} href="/data-peserta/akun" className="font-semibold underline">Akun Peserta</Link>, lalu muat ulang.</p>}
         <p className="mt-3 text-xs leading-5 text-muted-foreground">Data diperiksa kembali sebelum dialog cetak. Gunakan tombol cetak pada pratinjau, bukan Ctrl+P. Perubahan setelah pemeriksaan tetap dapat membuat hasil usang.</p>
       </Card>
     </>}

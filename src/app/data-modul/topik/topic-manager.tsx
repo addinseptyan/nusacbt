@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import Link from "next/link";
 import { useState, useTransition, type FormEvent, type KeyboardEvent } from "react";
 import { useRouter } from "next/navigation";
@@ -139,15 +138,15 @@ function TopicEditor({
         <form key={`${topic?.id ?? "baru"}-${open}`} onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && <ErrorNotice error={error} onReload={reload} />}
           <div className="space-y-2">
-            <Label htmlFor="topic-name" className="text-sm font-semibold">Nama mata pelajaran <span className="text-destructive">*</span></Label>
+            <label htmlFor="topic-name" className="text-sm font-semibold">Nama mata pelajaran <span className="text-destructive">*</span></label>
             <Input id="topic-name" name="name" maxLength={256} defaultValue={topic?.name ?? ""} placeholder="Contoh: Matematika" required disabled={pending} className="h-11 rounded-xl" />
             <p className="text-[11px] leading-5 text-muted-foreground">Maksimal 100 karakter. Nama yang sama boleh digunakan lagi selama memiliki kombinasi tag berbeda.</p>
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="topic-tag-input" className="flex items-center gap-1.5 text-sm font-semibold">
+            <label htmlFor="topic-tag-input" className="flex items-center gap-1.5 text-sm font-semibold">
               <Tag className="size-3.5 text-primary" /> Tag pengelompokan (opsional)
-            </Label>
+            </label>
             <div className="flex gap-2">
               <Input
                 id="topic-tag-input"
@@ -349,10 +348,10 @@ export function TopicManager({
 
   return (
     <>
-      <Alert className="mb-6 max-w-4xl rounded-2xl border-border bg-accent px-4 py-3 text-accent-foreground dark:bg-accent/40">
-        <Info className="size-4 text-primary" />
+      <Alert className="mb-6 max-w-4xl rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
+        <Info className="size-4 text-[#727fc8] dark:text-indigo-300" />
         <AlertTitle className="text-[12px] font-bold">Satu alur Mata Pelajaran &amp; Bank Soal</AlertTitle>
-        <AlertDescription className="mt-0.5 text-[12px] leading-5 text-accent-foreground/80">
+        <AlertDescription className="mt-0.5 text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">
           Gunakan nama mata pelajaran yang ringkas (misalnya <em>Matematika</em>) dan tambahkan tag (misalnya <em>Kelas X</em>, <em>Ganjil</em>). Klik <strong>Kelola soal</strong> pada mata pelajaran tertentu untuk langsung membuka bank soal yang terfilter.
         </AlertDescription>
       </Alert>
@@ -368,7 +367,7 @@ export function TopicManager({
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {canManageQuestions && (
-              <Button asChild variant="outline" className="h-10 px-4 font-semibold">
+              <Button asChild variant="outline" className="h-10 rounded-xl px-4 font-semibold">
                 <Link href="/data-modul/soal" prefetch={false}>
                   <BookOpenCheck className="size-4" /> Semua Bank Soal
                 </Link>
@@ -382,11 +381,11 @@ export function TopicManager({
         <div className="space-y-3 border-b border-border px-5 py-4 sm:px-6">
           <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-end">
             <div>
-              <Label htmlFor="topic-search" className="mb-2 block text-[12px] font-semibold">Cari mata pelajaran atau tag</Label>
+              <label htmlFor="topic-search" className="mb-2 block text-[12px] font-semibold">Cari mata pelajaran atau tag</label>
               <div className="relative max-w-md"><Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" /><Input id="topic-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari nama atau tag (multi kata, mis. matematika kelas x)" className="h-11 rounded-xl pl-9" /></div>
             </div>
             <div>
-              <Label htmlFor="topic-sort" className="mb-2 block text-[12px] font-semibold">Urutkan daftar mata pelajaran</Label>
+              <label htmlFor="topic-sort" className="mb-2 block text-[12px] font-semibold">Urutkan daftar mata pelajaran</label>
               <FormSelect
                 id="topic-sort"
                 value={sortMode}

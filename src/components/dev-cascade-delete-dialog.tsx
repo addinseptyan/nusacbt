@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, CircleAlert, ShieldAlert, Trash2 } from "lucide-react";
@@ -161,7 +160,7 @@ function DevCascadeDeleteContent({
             </div>
 
             {!blocked && (
-              <Label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs leading-5">
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs leading-5">
                 <FormCheckbox
                   checked={acknowledged}
                   onChange={(e) => setAcknowledged(e.target.checked)}
@@ -171,7 +170,7 @@ function DevCascadeDeleteContent({
                   Saya memahami bahwa <strong>{inspection.entityLabel}</strong> dan{" "}
                   <strong>{inspection.totalDependentRows}</strong> data terkait di atas akan dihapus permanen.
                 </span>
-              </Label>
+              </label>
             )}
           </div>
         )}
@@ -186,9 +185,9 @@ function DevCascadeDeleteContent({
               </AlertDescription>
             </Alert>
             <div className="space-y-2">
-              <Label htmlFor="dev-cascade-confirm-input" className="text-xs font-semibold">
+              <label htmlFor="dev-cascade-confirm-input" className="text-xs font-semibold">
                 Frasa konfirmasi
-              </Label>
+              </label>
               <Input
                 id="dev-cascade-confirm-input"
                 value={typedPhrase}

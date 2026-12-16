@@ -3,7 +3,6 @@ import { expect, test } from "@playwright/test";
 import { loginAsAdmin } from "./helpers";
 import { cleanupLoginFixture, loginTestDatabase, resetLoginGlobal, seedLoginFixture } from "./participant-login-helpers";
 import { sessionDigest } from "./question-helpers";
-import { selectOption } from "./native-controls";
 
 test.use({actionTimeout:12_000});
 const BOUNDARY="nusacbt-schedule-test-boundary";
@@ -46,7 +45,7 @@ test("halaman privat dan aksi menolak asal asing, anonim, data palsu, serta oper
     });
     const label=`<img src=x onerror=alert(1)> ${f.suffix}`;
     await page.getByRole("button",{name:"Tambah pelaksanaan"}).click(); const editor=page.getByRole("dialog",{name:"Tambah pelaksanaan"});
-    await selectOption(editor.getByLabel("Jenis pelaksanaan"), "makeup"); await editor.getByLabel("Nama pelaksanaan").fill(label);
+    await editor.getByLabel("Jenis pelaksanaan").selectOption("makeup"); await editor.getByLabel("Nama pelaksanaan").fill(label);
     await editor.getByLabel("Tanggal dan waktu mulai").fill("2040-01-01T08:00");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     const saveRequest=page.waitForRequest((req)=>req.method()==="POST"&&new URL(req.url()).pathname===`/data-tes/daftar/${exam}`);

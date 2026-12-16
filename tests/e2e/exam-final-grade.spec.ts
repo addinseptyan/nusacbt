@@ -29,7 +29,7 @@ async function addRun(client: pg.Client, f: AttemptFixture, kind: Kind, label: s
 }
 async function finish(page: Page, correct: boolean) {
   if (correct) {
-    await page.locator('button[role="radio"][value="D"]').check();
+    await page.locator('input[type="radio"][value="D"]').check();
     await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
   }
   await page.getByRole("button", { name: "Kumpulkan tes" }).click();
@@ -41,6 +41,8 @@ function attemptRow(page: Page, f: AttemptFixture, label: string, number: number
   return page.getByRole("row").filter({ hasText: f.login.studentAName }).filter({ hasText: label }).filter({ hasText: `Pengerjaan ke-${number}` });
 }
 async function grant(admin: Page, f: AttemptFixture, label: string, number: number) {
+  // Izin ulang diatur per pengerjaan di tabel Monitoring, bukan di detail nilai akhir.
+  await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
   const row = attemptRow(admin, f, label, number);
   await row.getByRole("button", { name: /Berikan izin ulang/ }).click();
   const dialog = admin.getByRole("dialog", { name: "Berikan izin mengulang?" });
@@ -48,12 +50,14 @@ async function grant(admin: Page, f: AttemptFixture, label: string, number: numb
   await expect(dialog).toBeHidden(); await expect(row).toContainText("Izin tersedia");
 }
 async function changeMethod(admin: Page, f: AttemptFixture) {
+  await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
   await admin.getByRole("button", { name: `Ubah metode nilai akhir ${f.login.activeName}` }).click();
   const dialog = admin.getByRole("dialog", { name: "Ubah metode nilai akhir?" });
   await expect(dialog).toContainText("dihitung ulang");
   await dialog.getByRole("button", { name: "Ya, ubah metode" }).click(); await expect(dialog).toBeHidden();
 }
 async function reopen(admin: Page, f: AttemptFixture) {
+  await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
   await finalRow(admin, f).getByRole("button", { name: /Buka kembali/ }).click();
   const dialog = admin.getByRole("dialog", { name: "Buka kembali nilai akhir?" });
   await expect(dialog).toContainText("tidak dipulihkan otomatis");
@@ -120,7 +124,7 @@ test("nilai lintas kategori, ulang, izin lama, visibilitas, perubahan metode dan
     await loginAsAdmin(admin);
     const regId = await startWithToken(page, regular, "987654"); await finish(page, true);
     const makeupId = await startWithToken(page, f.runId, "987654"); await finish(page, false);
-    await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
+    await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     await expect(finalRow(admin, f)).toContainText("Sementara");
     await expect(finalRow(admin, f)).toContainText("100,00");
     await grant(admin, f, "Jadwal fiktif", 1);
@@ -129,7 +133,7 @@ test("nilai lintas kategori, ulang, izin lama, visibilitas, perubahan metode dan
     await schedule.getByRole("button", { name: "Mulai ulang tes" }).click(); await page.getByLabel("Token tes").fill("987654");
     await page.getByRole("button", { name: "Mulai pengulangan" }).click(); await expect(page).toHaveURL(/\/peserta\/pengerjaan\/\d+/);
     const retakeId = page.url().match(/\/pengerjaan\/(\d+)/)![1]; await finish(page, true);
-    await admin.reload(); await expect(finalRow(admin, f)).toContainText("3 selesai");
+    await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`); await expect(finalRow(admin, f)).toContainText("3 selesai");
     await finalRow(admin, f).getByRole("button", { name: /Tetapkan nilai akhir/ }).click();
     const staleFinalize = admin.getByRole("dialog", { name: "Tetapkan nilai akhir?" });
     const remedialId = await startWithToken(page, remedial, "987654");
@@ -151,7 +155,7 @@ test("nilai lintas kategori, ulang, izin lama, visibilitas, perubahan metode dan
     await attemptRow(staleAdmin, f, "Remidi nilai akhir", 1).getByRole("button", { name: /Berikan izin ulang/ }).click();
     const staleGrant = staleAdmin.getByRole("dialog", { name: "Berikan izin mengulang?" });
     await admin.bringToFront();
-    const capture = admin.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/data-tes/monitoring");
+    const capture = admin.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname.startsWith("/data-tes/nilai-akhir/"));
     await finalRow(admin, f).getByRole("button", { name: /Tetapkan nilai akhir/ }).click();
     const confirm = admin.getByRole("dialog", { name: "Tetapkan nilai akhir?" }); await expect(confirm).toContainText("2 saat daftar dimuat");
     await confirm.getByRole("button", { name: "Ya, tetapkan nilai" }).click(); const finalRequest = await capture;
@@ -185,9 +189,9 @@ test("nilai lintas kategori, ulang, izin lama, visibilitas, perubahan metode dan
     for (const secret of ["correctCount", "questionCount", "correct_count", "correct_option"]) expect(body).not.toContain(secret);
     await plain.goto("/peserta/nilai"); expect(await plain.content()).not.toContain("50,00"); await expect(plain.getByText(/^Nilai akhir · (Rata-rata|Tertinggi)$/)).toHaveCount(0);
     await plainContext.close(); await setVisibility(admin, "Susulan", true);
-    await admin.bringToFront(); await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
+    await admin.bringToFront(); await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     // Dialog buka kembali yang dibuka sebelum perubahan metode harus ditolak.
-    const staleReopenPage = await adminContext.newPage(); await staleReopenPage.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
+    const staleReopenPage = await adminContext.newPage(); await staleReopenPage.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     await finalRow(staleReopenPage, f).getByRole("button", { name: /Buka kembali/ }).click();
     const staleReopen = staleReopenPage.getByRole("dialog", { name: "Buka kembali nilai akhir?" });
     await admin.bringToFront(); await changeMethod(admin, f); await expect(finalRow(admin, f)).toContainText("100,00");
@@ -232,7 +236,7 @@ test("mulai pelaksanaan lain yang menang membuat penetapan ditolak", async ({ pa
     await client.query("UPDATE exam_work_settings SET submission_window_minutes=10080 WHERE id=1");
     await seedAttemptToken(client, f, "global", "122334"); await loginParticipant(page, f.login.username, f.login.passwordA);
     await startWithToken(page, f.runId, "122334"); await finish(page, true);
-    await loginAsAdmin(admin); await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
+    await loginAsAdmin(admin); await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     await finalRow(admin, f).getByRole("button", { name: /Tetapkan nilai akhir/ }).click();
     const dialog = admin.getByRole("dialog", { name: "Tetapkan nilai akhir?" });
     await openStart(page, nextRun); await page.getByLabel("Token tes").fill("122334");
@@ -265,8 +269,8 @@ test("penetapan menang atas mulai pertama, izin baru dan penetapan ganda", async
     await client.query("UPDATE exam_work_settings SET submission_window_minutes=10080 WHERE id=1");
     await seedAttemptToken(client, f, "global", "344556"); await loginParticipant(page, f.login.username, f.login.passwordA);
     await startWithToken(page, f.runId, "344556"); await finish(page, true);
-    await loginAsAdmin(admin); await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
-    const duplicate = await adminContext.newPage(); await duplicate.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
+    await loginAsAdmin(admin); await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
+    const duplicate = await adminContext.newPage(); await duplicate.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     const grantPage = await adminContext.newPage(); await grantPage.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
     await finalRow(admin, f).getByRole("button", { name: /Tetapkan nilai akhir/ }).click();
     const dialog = admin.getByRole("dialog", { name: "Tetapkan nilai akhir?" });
@@ -307,12 +311,12 @@ test("respons hilang dipulihkan pada tab yang sama dan request terlambat dipagar
     await client.query("UPDATE exam_work_settings SET submission_window_minutes=10080 WHERE id=1");
     await seedAttemptToken(client, f, "global", "556677"); await loginParticipant(page, f.login.username, f.login.passwordA);
     await startWithToken(page, f.runId, "556677"); await finish(page, true);
-    await loginAsAdmin(admin); await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
+    await loginAsAdmin(admin); await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     let captured: Request | undefined;
     let sendFirst = false;
     const handler = async (route: Route) => {
       const request = route.request();
-      if (request.method() === "POST" && new URL(request.url()).pathname === "/data-tes/monitoring") {
+      if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/data-tes/nilai-akhir/")) {
         captured = request; if (sendFirst) await route.fetch(); await route.abort("failed");
       } else await route.continue();
     };
@@ -368,9 +372,9 @@ test("nilai akhir rata-rata dibulatkan setelah agregasi, bukan dari tampilan per
     const first = await startWithToken(page, f.runId, "667788");
     const correct = (await client.query<{ answer: string }>(`SELECT s.correct_option AS answer FROM exam_attempt_questions q
       JOIN exam_question_snapshots s ON s.id=q.snapshot_id WHERE q.attempt_id=$1 AND q.position=1`, [first])).rows[0].answer;
-    await page.locator(`button[role="radio"][value="${correct}"]`).check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
+    await page.locator(`input[type="radio"][value="${correct}"]`).check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     await finish(page, false); await startWithToken(page, remedial, "667788"); await finish(page, false);
-    await loginAsAdmin(admin); await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
+    await loginAsAdmin(admin); await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     await expect(finalRow(admin, f)).toContainText("16,67"); await changeMethod(admin, f);
     // (100/6 + 0)/2 = 8,333... -> 8,33; 16,67/2 akan memberi 8,335.
     await expect(finalRow(admin, f)).toContainText("8,33");
@@ -410,7 +414,7 @@ test("sesi admin yang habis saat menunggu tidak menetapkan atau menerima nilai",
     await client.query("UPDATE exam_work_settings SET submission_window_minutes=10080 WHERE id=1");
     await seedAttemptToken(client, f, "global", "778899"); await loginParticipant(page, f.login.username, f.login.passwordA);
     await startWithToken(page, f.runId, "778899"); await finish(page, true);
-    await loginAsAdmin(admin); await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
+    await loginAsAdmin(admin); await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     await finalRow(admin, f).getByRole("button", { name: /Tetapkan nilai akhir/ }).click();
     const dialog = admin.getByRole("dialog", { name: "Tetapkan nilai akhir?" });
     const firstSession = await expireSoon();
@@ -425,11 +429,11 @@ test("sesi admin yang habis saat menunggu tidak menetapkan atau menerima nilai",
 
     // Kunci tabel memaksa halaman monitoring menunggu setelah autentikasi awal;
     // nama dan nilai tidak boleh dikirim jika sesi habis sebelum respons siap.
-    await loginAsAdmin(admin); await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
+    await loginAsAdmin(admin); await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     await expect(finalRow(admin, f)).toContainText("100,00");
     const secondSession = await expireSoon();
     await blocker.query("BEGIN"); await blocker.query("LOCK TABLE exam_final_grade_settings IN ACCESS EXCLUSIVE MODE");
-    const responsePromise = admin.request.get(`/data-tes/monitoring?tes=${f.login.activeTest}`, { maxRedirects: 0, failOnStatusCode: false, timeout: 30_000 });
+    const responsePromise = admin.request.get(`/data-tes/nilai-akhir/${f.login.activeTest}`, { maxRedirects: 0, failOnStatusCode: false, timeout: 30_000 });
     await waitForBlocked(client, "exam_final_grade_settings"); await waitUntilExpired(secondSession);
     await blocker.query("COMMIT");
     const response = await responsePromise; const body = await response.text();
@@ -450,19 +454,19 @@ test("worker menyelesaikan pengerjaan lewat batas sebelum nilai akhir dapat dite
   try {
     await seedAttemptToken(client, f, "global", "889900"); await loginParticipant(page, f.login.username, f.login.passwordA);
     const attemptId = await startWithToken(page, f.runId, "889900");
-    await page.locator('button[role="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
+    await page.locator('input[type="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     // Baris dikunci melewati deadline; worker memakai SKIP LOCKED dan tidak
     // boleh membuat hasil parsial. Tidak ada kunjungan peserta setelah ini.
     await client.query("UPDATE exam_attempts SET deadline=clock_timestamp()+interval '4 seconds' WHERE id=$1", [attemptId]);
     await blocker.query("BEGIN"); await blocker.query("SELECT id FROM exam_attempts WHERE id=$1 FOR UPDATE", [attemptId]);
     await expect.poll(async () => (await client.query<{ expired: boolean }>("SELECT deadline<=clock_timestamp() AS expired FROM exam_attempts WHERE id=$1", [attemptId])).rows[0].expired, { timeout: 10_000 }).toBe(true);
-    await loginAsAdmin(admin); await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
+    await loginAsAdmin(admin); await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     await expect(finalRow(admin, f)).toContainText("1 belum selesai");
     await expect(finalRow(admin, f).getByRole("button", { name: /Tetapkan nilai akhir/ })).toBeDisabled();
-    await expect(attemptRow(admin, f, "Jadwal fiktif", 1)).toContainText("Menunggu penyelesaian");
+    await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`); await expect(attemptRow(admin, f, "Jadwal fiktif", 1)).toContainText("Menunggu penyelesaian");
     await blocker.query("COMMIT");
     await expect.poll(async () => (await client.query<{ reason: string | null }>("SELECT completion_reason AS reason FROM exam_attempts WHERE id=$1", [attemptId])).rows[0].reason, { timeout: 12_000, intervals: [100, 250, 500] }).toBe("time_expired");
-    await admin.reload(); await expect(finalRow(admin, f)).toContainText("100,00");
+    await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`); await expect(finalRow(admin, f)).toContainText("100,00");
     await finalRow(admin, f).getByRole("button", { name: /Tetapkan nilai akhir/ }).click();
     const dialog = admin.getByRole("dialog", { name: "Tetapkan nilai akhir?" });
     await dialog.getByRole("button", { name: "Ya, tetapkan nilai" }).click(); await expect(dialog).toBeHidden();

@@ -1,10 +1,8 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
-import Link from "next/link";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowLeft, ChevronDown, ChevronRight, CircleAlert, Info, Plus, Shuffle, UsersRound } from "lucide-react";
+import { ChevronDown, ChevronRight, CircleAlert, Info, Plus, Shuffle, UsersRound } from "lucide-react";
 import { toast } from "sonner";
 
 import { saveSessionPlan } from "@/app/data-tes/daftar/sesi/actions";
@@ -47,8 +45,9 @@ function ClassCheckbox({
 }) {
   return (
     <FormCheckbox
+      indeterminate={indeterminate}
       aria-label={label}
-      checked={indeterminate ? "indeterminate" : checked}
+      checked={checked}
       disabled={disabled}
       onChange={(event) => onChange(event.target.checked)}
       className="size-4 shrink-0 cursor-pointer accent-primary disabled:cursor-not-allowed"
@@ -211,13 +210,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
 
   return (
     <div className="max-w-6xl space-y-5">
-      <Button asChild variant="ghost" size="sm">
-        <Link href="/data-tes/daftar">
-          <ArrowLeft className="size-4" /> Kembali ke Daftar Tes
-        </Link>
-      </Button>
-
-      <Alert className="rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] text-[#4b5893] dark:border-border dark:bg-accent/40 dark:text-accent-foreground">
+      <Alert className="rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
         <Info className="size-4" />
         <AlertTitle>Pembagian tetap per periode</AlertTitle>
         <AlertDescription className="text-xs leading-5">
@@ -228,9 +221,9 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
       </Alert>
 
       <Card className="gap-0 rounded-2xl p-5 sm:p-6">
-        <Label htmlFor="session-period" className="mb-2 block text-sm font-semibold">
+        <label htmlFor="session-period" className="mb-2 block text-sm font-semibold">
           Periode <span className="text-destructive">*</span>
-        </Label>
+        </label>
         <FormSelect
           id="session-period"
           value={selected?.id ?? ""}
@@ -238,6 +231,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
             startChanging(() =>
               router.push(
                 event.target.value ? `/data-tes/daftar/sesi?periode=${encodeURIComponent(event.target.value)}` : "/data-tes/daftar/sesi",
+                { scroll: false },
               ),
             )
           }
@@ -291,9 +285,9 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {capacities.map((capacity, index) => (
                 <div key={index} className="rounded-xl border p-3">
-                  <Label htmlFor={`capacity-${index + 1}`} className="mb-1.5 block text-xs font-semibold">
+                  <label htmlFor={`capacity-${index + 1}`} className="mb-1.5 block text-xs font-semibold">
                     Kapasitas sesi {index + 1}
-                  </Label>
+                  </label>
                   <Input
                     id={`capacity-${index + 1}`}
                     type="number"
@@ -370,9 +364,9 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
             <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
               <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
                 <div className="w-full min-w-44 max-w-xs space-y-1.5">
-                  <Label htmlFor="session-student-search" className="block text-xs font-semibold">
+                  <label htmlFor="session-student-search" className="block text-xs font-semibold">
                     Cari siswa atau kelas
-                  </Label>
+                  </label>
                   <Input
                     id="session-student-search"
                     value={query}
@@ -386,9 +380,9 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                   />
                 </div>
                 <div className="w-full max-w-44 space-y-1.5">
-                  <Label htmlFor="session-view-filter" className="block text-xs font-semibold">
+                  <label htmlFor="session-view-filter" className="block text-xs font-semibold">
                     Filter tampilan
-                  </Label>
+                  </label>
                   <FormSelect
                     id="session-view-filter"
                     value={sessionFilter}
@@ -527,7 +521,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                                   key={row.studentId}
                                   className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5"
                                 >
-                                  <Label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
+                                  <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
                                     <FormCheckbox
                                       aria-label={`Pilih ${row.studentName} ${row.nisn}`}
                                       checked={isChosen}
@@ -545,7 +539,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                                       )}
                                       {!row.active && <span className="text-destructive"> · kelas tidak aktif</span>}
                                     </span>
-                                  </Label>
+                                  </label>
 
                                   <FormSelect
                                     aria-label={`Sesi ${row.studentName} ${row.nisn}`}

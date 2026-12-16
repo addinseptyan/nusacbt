@@ -5,7 +5,6 @@ import { makeImportWorkbook } from '../helpers/import-workbook.mjs';
 import { cleanupAttemptFixture, seedAttemptFixture, type AttemptFixture } from './exam-attempt-helpers';
 import { loginAsAdmin } from './helpers';
 import { loginParticipant, loginTestDatabase } from './participant-login-helpers';
-import { selectOption } from "./native-controls";
 
 test.use({ actionTimeout: 15_000 });
 type Pupil = { id:string; name:string; nisn:string; classId:string; label:string };
@@ -35,17 +34,17 @@ async function setupRoster(client:pg.Client,f:AttemptFixture,target:string) {
   return {pupils,xi,xii,history};
 }
 async function choosePlan(page:Page, source:string,target:string) {
-  await selectOption(page.getByLabel('Tahun asal'), source);await selectOption(page.getByLabel('Tahun tujuan'), target);
+  await page.getByLabel('Tahun asal').selectOption(source);await page.getByLabel('Tahun tujuan').selectOption(target);
   await page.getByRole('button',{name:'Buat pratinjau'}).click();
   await expect(page.getByText('Siswa yang sudah ada dipertahankan')).toBeVisible();
 }
 async function completeChoices(page:Page,pupils:Pupil[],xii:string) {
   const [promoted,graduated,left,repeated,changed]=pupils;
-  await expect(page.getByLabel(`Keputusan ${promoted.name} ${promoted.nisn}`)).toHaveAttribute("data-value", 'promoted');
-  await selectOption(page.getByLabel(`Keputusan ${graduated.name} ${graduated.nisn}`), 'graduated');
-  await selectOption(page.getByLabel(`Keputusan ${left.name} ${left.nisn}`), 'left');
-  await selectOption(page.getByLabel(`Keputusan ${repeated.name} ${repeated.nisn}`), 'repeated');
-  await selectOption(page.getByLabel(`Kelas tujuan ${changed.name} ${changed.nisn}`), xii);
+  await expect(page.getByLabel(`Keputusan ${promoted.name} ${promoted.nisn}`)).toHaveValue('promoted');
+  await page.getByLabel(`Keputusan ${graduated.name} ${graduated.nisn}`).selectOption('graduated');
+  await page.getByLabel(`Keputusan ${left.name} ${left.nisn}`).selectOption('left');
+  await page.getByLabel(`Keputusan ${repeated.name} ${repeated.nisn}`).selectOption('repeated');
+  await page.getByLabel(`Kelas tujuan ${changed.name} ${changed.nisn}`).selectOption(xii);
 }
 async function confirmRollover(page:Page) {
   await page.getByRole('button',{name:'Periksa dan simpan perpindahan'}).click();
@@ -71,7 +70,7 @@ test('pratinjau dan koreksi tahun, siswa baru, impor, pergantian tahun dan sesi 
     const existingRow=page.getByRole('row').filter({hasText:pupils[5].name});
     await expect(existingRow).toContainText('Data tujuan dipertahankan');
     await expect(existingRow).not.toContainText('Tidak ditempatkan');
-    await expect(page.getByLabel(`Kelas tujuan ${a.studentAName} ${(await client.query('SELECT nisn FROM school_students WHERE id=$1',[a.studentA])).rows[0].nisn}`)).toHaveAttribute("data-value", xi);
+    await expect(page.getByLabel(`Kelas tujuan ${a.studentAName} ${(await client.query('SELECT nisn FROM school_students WHERE id=$1',[a.studentA])).rows[0].nisn}`)).toHaveValue(xi);
     await completeChoices(page,pupils,xii);
     await client.query('UPDATE academic_year_enrollments SET updated_at=clock_timestamp() WHERE academic_year_id=$1 AND student_id=$2',[a.yearId,a.studentA]);
     await confirmRollover(page);
@@ -93,7 +92,7 @@ test('pratinjau dan koreksi tahun, siswa baru, impor, pergantian tahun dan sesi 
     expect((await client.query('SELECT 1 FROM participant_identities WHERE period_id=$1 AND student_id=$2',[a.periodB,a.studentA])).rowCount).toBe(0);
     await page.goto(`/data-peserta/siswa?tahun=${target}`);await expect(page.getByRole('row').filter({hasText:pupils[1].name})).toContainText('Lulus');
     await page.getByRole('button',{name:'Tambah siswa baru'}).click();let dialog=page.getByRole('dialog',{name:'Tambah siswa baru'});
-    await dialog.getByLabel('Nama siswa').fill(`Baru manual ${a.suffix}`);await dialog.getByLabel('NISN').fill(extraNisns[0]);await selectOption(dialog.getByLabel('Kelas / rombel'), a.classId);
+    await dialog.getByLabel('Nama siswa').fill(`Baru manual ${a.suffix}`);await dialog.getByLabel('NISN').fill(extraNisns[0]);await dialog.getByLabel('Kelas / rombel').selectOption(a.classId);
     await dialog.getByRole('button',{name:'Simpan',exact:true}).click();await expect(dialog).toBeHidden();
     await page.goto('/data-peserta/import');await page.getByRole('combobox',{name:'Tahun ajaran'}).click();await page.getByRole('option',{name:'2041/2042'}).click();
     const workbook=makeImportWorkbook({rows:[{cells:[1,`Baru impor ${a.suffix}`,extraNisns[1],`X ${a.majorName}`]}]});
@@ -106,7 +105,7 @@ test('pratinjau dan koreksi tahun, siswa baru, impor, pergantian tahun dan sesi 
     expect((await client.query('SELECT 1 FROM student_class_placements WHERE period_id=$1 AND student_id=ANY($2::bigint[]) AND ended_at IS NULL',[a.periodB,newRows.map((r)=>r.id)])).rowCount).toBe(2);
     await page.goto('/data-peserta/periode');await expect(page.getByRole('button',{name:`Aktifkan login ${a.periodBName}`})).toBeDisabled();
     await page.getByRole('button',{name:'Tambah periode'}).click();dialog=page.getByRole('dialog',{name:'Tambah periode'});
-    await selectOption(dialog.getByLabel('Tahun ajaran'), target);await dialog.getByLabel('Nama periode').fill(`Periode tambahan ${a.suffix}`);
+    await dialog.getByLabel('Tahun ajaran').selectOption(target);await dialog.getByLabel('Nama periode').fill(`Periode tambahan ${a.suffix}`);
     await dialog.getByLabel('Tanggal mulai').fill('2041-08-01');await dialog.getByRole('button',{name:'Simpan periode'}).click();await expect(dialog).toBeHidden();
     periodExtra=(await client.query<{id:string}>('SELECT id::text AS id FROM exam_periods WHERE name=$1',[`Periode tambahan ${a.suffix}`])).rows[0].id;
     expect((await client.query('SELECT 1 FROM student_class_placements WHERE period_id=$1 AND ended_at IS NULL',[periodExtra])).rowCount).toBe(8);
@@ -169,7 +168,7 @@ test('periode lama dipetakan secara eksplisit dan konflik kelas tidak ditimpa',a
     await loginAsAdmin(page);await page.goto('/data-peserta/periode');
     async function attach(name:string, expectConflict=false) {
       await page.getByRole('button',{name:`Ubah periode ${name}`}).click();const editor=page.getByRole('dialog',{name:'Ubah periode'});
-      await selectOption(editor.getByLabel('Tahun ajaran'), a.yearId);await editor.getByRole('button',{name:'Simpan periode'}).click();
+      await editor.getByLabel('Tahun ajaran').selectOption(a.yearId);await editor.getByRole('button',{name:'Simpan periode'}).click();
       if(expectConflict){await expect(editor.getByRole('alert')).toContainText('kelas/status berbeda');await editor.getByRole('button',{name:'Batal'}).click();}
       else await expect(editor).toBeHidden();
     }
@@ -181,7 +180,7 @@ test('periode lama dipetakan secara eksplisit dan konflik kelas tidak ditimpa',a
     expect((await client.query('SELECT ended_at FROM student_class_placements WHERE id=$1',[a.placementA])).rows[0].ended_at).toBeNull();
     await page.goto(`/data-peserta/siswa?tahun=${a.yearId}`);
     await page.getByRole('row').filter({hasText:a.studentAName}).getByRole('button',{name:`Kelola ${a.studentAName}`}).click();
-    const student=page.getByRole('dialog',{name:`Kelola siswa · ${a.studentAName}`});await selectOption(student.getByLabel('Kelas / rombel'), xi);
+    const student=page.getByRole('dialog',{name:`Kelola siswa · ${a.studentAName}`});await student.getByLabel('Kelas / rombel').selectOption(xi);
     await student.getByRole('button',{name:'Simpan perubahan',exact:true}).click();await expect(student).toBeHidden();
     expect((await client.query('SELECT ended_at FROM student_class_placements WHERE id=$1',[a.placementA])).rows[0].ended_at).not.toBeNull();
     expect((await client.query('SELECT placement_id::text AS id FROM exam_schedule_participants WHERE run_id=$1 AND student_id=$2',[f.runId,a.studentA])).rows[0].id).toBe(a.placementA);

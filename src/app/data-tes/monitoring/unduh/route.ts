@@ -18,7 +18,7 @@ export async function GET(request:Request) {
     const fileName = sanitizeExportName(searchParams.get("nama") ?? "", "monitoring-tes-nusacbt");
     searchParams.delete("nama");
     const parsed = parseMonitoringFilters(searchParams); if (!parsed.ok) return fail(400,parsed.error);
-    const workbook = await withMonitoringSnapshot(parsed.filters,1,1,true,(data) => monitoringWorkbook(data,data.effectiveFilters),{ zoneExplicit: searchParams.has("zona") });
+    const workbook = await withMonitoringSnapshot(parsed.filters,1,true,(data) => monitoringWorkbook(data,data.effectiveFilters),{ zoneExplicit: searchParams.has("zona") });
     return new Response(new Uint8Array(workbook),{status:200,headers:{...headers,"Content-Type":"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Content-Disposition":contentDisposition(xlsxFileName(fileName)),"Content-Length":String(workbook.byteLength)}});
   } catch(error) {
     if (error instanceof MonitoringSessionExpired) return fail(401,"Sesi admin telah berakhir.");

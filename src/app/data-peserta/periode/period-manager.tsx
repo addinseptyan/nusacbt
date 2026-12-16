@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, CalendarRange, Info, LogIn, LogOut, Pencil, Plus, Trash2 } from "lucide-react";
@@ -25,6 +24,7 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { ExamPeriod } from "@/lib/period-types";
 import { FormSelect } from "@/components/form-select";
+import { FormDate } from "@/components/form-date";
 
 const dateFormatter = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -84,22 +84,22 @@ function PeriodEditor({
         <form key={period?.id ?? "baru"} onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && <Alert variant="destructive" role="alert"><Info className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="space-y-2">
-            <Label htmlFor="period-year" className="text-sm font-semibold">Tahun ajaran <span className="text-destructive">*</span></Label>
+            <label htmlFor="period-year" className="text-sm font-semibold">Tahun ajaran <span className="text-destructive">*</span></label>
             {period?.yearId ? <><input type="hidden" name="yearId" value={period.yearId} /><p id="period-year" className="rounded-xl border p-3 text-sm">{period.yearName}</p></> : <FormSelect id="period-year" name="yearId" required disabled={pending} defaultValue="" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="">Pilih tahun ajaran</option>{years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</FormSelect>}
             {period && !period.yearId && <p className="text-xs text-amber-700 dark:text-amber-300">Periode lama belum dipetakan. Siswa aktif periode akan ditambahkan ke tahun ini; konflik kelas/status harus diperiksa dahulu.</p>}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="period-name" className="text-sm font-semibold">Nama periode <span className="text-destructive">*</span></Label>
+            <label htmlFor="period-name" className="text-sm font-semibold">Nama periode <span className="text-destructive">*</span></label>
             <Input id="period-name" name="name" maxLength={100} defaultValue={period?.name ?? ""} placeholder="Contoh: Ujian Semester Ganjil" required disabled={pending} className="h-11 rounded-xl" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
-              <Label htmlFor="period-start" className="text-sm font-semibold">Tanggal mulai <span className="text-destructive">*</span></Label>
-              <Input id="period-start" name="startDate" type="date" defaultValue={period?.startDate ?? ""} required disabled={pending} className="h-11 rounded-xl" />
+              <label htmlFor="period-start" className="text-sm font-semibold">Tanggal mulai <span className="text-destructive">*</span></label>
+              <FormDate id="period-start" name="startDate" defaultValue={period?.startDate ?? ""} required disabled={pending} className="h-11 rounded-xl" />
             </div>
             <div className="space-y-2">
-              <Label htmlFor="period-end" className="text-sm font-semibold">Tanggal akhir</Label>
-              <Input id="period-end" name="endDate" type="date" defaultValue={period?.endDate ?? ""} disabled={pending} className="h-11 rounded-xl" />
+              <label htmlFor="period-end" className="text-sm font-semibold">Tanggal akhir</label>
+              <FormDate id="period-end" name="endDate" defaultValue={period?.endDate ?? ""} disabled={pending} className="h-11 rounded-xl" />
             </div>
           </div>
           <DialogFooter className="mt-5 -mx-4 -mb-4 rounded-b-2xl">
@@ -272,10 +272,10 @@ export function PeriodManager({ periods, years, activeYearId, activeRevision }: 
 
   return (
     <>
-      <Alert className="mb-6 max-w-4xl rounded-2xl border-border bg-accent px-4 py-3 text-accent-foreground dark:bg-accent/40">
-        <Info className="size-4 text-primary" />
+      <Alert className="mb-6 max-w-4xl rounded-2xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200">
+        <Info className="size-4 text-[#727fc8] dark:text-indigo-300" />
         <AlertTitle className="text-[12px] font-bold">Identitas peserta per periode &amp; multi-periode aktif</AlertTitle>
-        <AlertDescription className="mt-0.5 text-[12px] leading-5 text-accent-foreground/80">
+        <AlertDescription className="mt-0.5 text-[12px] leading-5 text-[#6873a0] dark:text-indigo-200/70">
           Siswa dikelola per tahun ajaran, sedangkan identitas dan sandi per periode. Anda dapat mengaktifkan satu atau beberapa periode pada tahun aktif secara bersamaan.
         </AlertDescription>
       </Alert>
@@ -315,7 +315,7 @@ export function PeriodManager({ periods, years, activeYearId, activeRevision }: 
             <div className="flex items-center gap-2.5"><h2 className="text-[15px] font-bold">Daftar periode</h2><Badge variant="secondary" className="rounded-full text-[10px]">{periods.length} periode</Badge></div>
             <p className="mt-1 text-[12px] text-muted-foreground">Tambah periode pada tahun ajaran yang sudah dibuat. Periode lama perlu dipetakan secara eksplisit.</p>
           </div>
-          <Button onClick={openCreate} className="h-10 px-4 font-semibold"><Plus className="size-4" /> Tambah periode</Button>
+          <Button onClick={openCreate} className="h-10 rounded-xl px-4 font-semibold"><Plus className="size-4" /> Tambah periode</Button>
         </div>
 
         {periods.length === 0 ? (

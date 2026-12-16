@@ -32,7 +32,7 @@ export function SharedScoresDialog() {
   }
   return <>
     <Dialog open={open} onOpenChange={changeOpen}>
-      <DialogTrigger asChild><Button type="button" variant="outline" className="h-9 px-3 text-xs font-semibold" disabled={!hydrated}><Award className="size-4" /> Nilai dibagikan</Button></DialogTrigger>
+      <DialogTrigger asChild><Button type="button" variant="outline" className="h-9 rounded-lg px-3 text-xs font-semibold" disabled={!hydrated}><Award className="size-4" /> Nilai dibagikan</Button></DialogTrigger>
       <DialogContent showCloseButton={false} className="max-h-[min(90dvh,44rem)] overflow-y-auto rounded-[24px] p-5 sm:max-w-lg sm:p-6">
         <DialogHeader><DialogTitle>Nilai yang dibagikan</DialogTitle><DialogDescription>Nilai pengerjaan yang dibuka pengawas. Nilai akhir ditampilkan setelah ditetapkan dan seluruh kategori penyumbangnya dibuka.</DialogDescription></DialogHeader>
         {loading && <p role="status" className="py-5 text-sm text-muted-foreground">Memuat nilai…</p>}
@@ -43,6 +43,6 @@ export function SharedScoresDialog() {
         <DialogFooter className="-mx-5 -mb-5 sm:-mx-6 sm:-mb-6">{result && !result.ok && !result.login && <Button type="button" variant="outline" onClick={() => void load(1)}>Coba lagi</Button>}<Button type="button" variant="outline" onClick={() => changeOpen(false)}>Tutup</Button></DialogFooter>
       </DialogContent>
     </Dialog>
-    <noscript><Button asChild variant="outline" className="h-9 px-3 text-xs"><Link href="/peserta/nilai">Nilai dibagikan tanpa JavaScript</Link></Button></noscript>
+    <noscript><Button asChild variant="outline" className="h-9 rounded-xl px-3 text-xs"><Link href="/peserta/nilai">Nilai dibagikan tanpa JavaScript</Link></Button></noscript>
   </>;
 }

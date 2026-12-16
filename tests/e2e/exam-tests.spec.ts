@@ -5,7 +5,6 @@ import sharp from "sharp";
 import { parseMathML } from "../../src/lib/question-math.mjs";
 import { loginAsAdmin } from "./helpers";
 import { cleanupTopics, createQuestion, createTopic, deletion, selectComboboxOption, sessionDigest, suffix, testDatabase } from "./question-helpers";
-import { selectOption } from "./native-controls";
 
 async function createPeriod(client: pg.Client, tag: string) {
   return (await client.query<{ id: string }>("INSERT INTO exam_periods(name,start_date,end_date) VALUES($1,'2026-01-01','2026-12-31') RETURNING id::text AS id", [`Periode Tes ${tag}`])).rows[0].id;
@@ -32,7 +31,7 @@ async function openForm(page: Page, id?: string) {
 }
 async function fillForm(form: Locator, periodId: string, name: string) {
   await form.getByLabel("Nama tes").fill(name);
-  await selectOption(form.getByLabel("Periode ujian"), periodId);
+  await form.getByLabel("Periode ujian").selectOption(periodId);
   await form.getByLabel("Tanggal dan waktu mulai").fill("2026-11-17T23:30");
   await form.getByLabel("Durasi (menit)").fill("90");
 }
@@ -150,7 +149,7 @@ test("rancangan kosong dapat disimpan; filter, pencarian, dan tampilan ponsel te
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await form.getByRole("button", { name: "Simpan rancangan" }).click(); await expect(form).toBeHidden();
     const result = await client.query<{ id: string }>("SELECT id::text AS id FROM exam_tests WHERE period_id=$1", [period]); const id = result.rows[0].id;
-    await page.getByLabel("Cari tes").fill(`Kosong ${tag}`); await selectOption(page.getByLabel("Filter periode tes"), period);
+    await page.getByLabel("Cari tes").fill(`Kosong ${tag}`); await page.getByLabel("Filter periode tes").selectOption(period);
     await expect(row(page, id)).toContainText("0 soal"); expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
     await page.getByLabel("Cari tes").fill("tidak ada hasil 789xz"); await expect(page.getByText("Tidak ada tes yang cocok")).toBeVisible();
   } finally { await cleanup(client, period, []); await client.end(); }
@@ -223,7 +222,7 @@ test("tag tes, filter tag, pencarian multi-kata, dan peringatan tanggal di luar 
     await loginAsAdmin(page); await page.goto("/data-tes/daftar");
     const form = await openForm(page);
     await form.getByLabel("Nama tes").fill(`Fisika Lanjut ${tag}`);
-    await selectOption(form.getByLabel("Periode ujian"), periodId);
+    await form.getByLabel("Periode ujian").selectOption(periodId);
     // Tanggal di luar rentang 2026-06-01..2026-06-30 -> tampilkan peringatan lunak tetapi tetap boleh disimpan
     await form.getByLabel("Tanggal dan waktu mulai").fill("2026-07-05T08:00");
     await expect(form.getByText("Tanggal di luar rentang periode (peringatan)")).toBeVisible();
@@ -289,7 +288,7 @@ test("urutan daftar tes default abjad A-Z, pilihan urut persisten, dan jumlah so
 
     await loginAsAdmin(page);
     await page.goto("/data-tes/daftar");
-    await selectOption(page.getByLabel("Filter periode tes"), periodId);
+    await page.getByLabel("Filter periode tes").selectOption(periodId);
 
     const list = page.getByRole("list", { name: "Daftar rancangan tes" }).getByRole("listitem");
     await expect(list).toHaveCount(2);
@@ -301,14 +300,14 @@ test("urutan daftar tes default abjad A-Z, pilihan urut persisten, dan jumlah so
 
     // Ubah ke Nama Z-A dan pastikan tersimpan setelah reload
     const sortSelect = page.getByLabel("Urutkan daftar tes");
-    await expect(sortSelect).toHaveAttribute("data-value", "name_asc");
-    await selectOption(sortSelect, "name_desc");
+    await expect(sortSelect).toHaveValue("name_asc");
+    await sortSelect.selectOption("name_desc");
     await expect(list.nth(0)).toContainText(`Zebra ${tag}`);
     await expect(list.nth(1)).toContainText(`Alpha ${tag}`);
 
     await page.reload();
-    await selectOption(page.getByLabel("Filter periode tes"), periodId);
-    await expect(page.getByLabel("Urutkan daftar tes")).toHaveAttribute("data-value", "name_desc");
+    await page.getByLabel("Filter periode tes").selectOption(periodId);
+    await expect(page.getByLabel("Urutkan daftar tes")).toHaveValue("name_desc");
     await expect(list.nth(0)).toContainText(`Zebra ${tag}`);
 
     // Buka form dan periksa jumlah soal per topik di combobox tanpa ID soal internal

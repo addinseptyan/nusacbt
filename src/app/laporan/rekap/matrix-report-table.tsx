@@ -308,7 +308,7 @@ export function MatrixReportTable({
 
               <DrawerFooter className="border-t">
                 <DrawerClose asChild>
-                  <Button type="button" variant="outline" className="w-full ">
+                  <Button type="button" variant="outline" className="w-full rounded-xl">
                     Tutup
                   </Button>
                 </DrawerClose>

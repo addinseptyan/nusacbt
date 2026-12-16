@@ -158,7 +158,7 @@ export function BackupManager({ data }: { data: ToolDashboardData }) {
               type="button"
               onClick={handleDownloadBackup}
               disabled={downloading}
-              className="h-10 px-5 font-semibold"
+              className="h-10 rounded-xl px-5 font-semibold"
             >
               {downloading ? (
                 <>
@@ -170,7 +170,7 @@ export function BackupManager({ data }: { data: ToolDashboardData }) {
                 </>
               )}
             </Button>
-            <Button asChild variant="outline" className="h-10 ">
+            <Button asChild variant="outline" className="h-10 rounded-xl">
               <Link href="/tool/pemulihan" prefetch={false}>
                 Buka Upload / Pemulihan Database
               </Link>

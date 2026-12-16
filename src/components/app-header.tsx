@@ -29,7 +29,7 @@ export function AppHeader() {
   const initial = displayName.slice(0, 1).toUpperCase() || "A";
 
   return (
-    <header className="sticky top-0 z-40 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-md sm:px-7 lg:px-9">
+    <header className="sticky top-0 z-40 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-card/70 px-4 backdrop-blur-md sm:px-7 lg:px-9">
       <div className="flex min-w-0 items-center gap-3">
         <SidebarTrigger aria-label="Buka atau tutup sidebar" className="size-9 rounded-lg text-muted-foreground hover:text-foreground" />
         <Separator orientation="vertical" className="h-5!" />
@@ -59,7 +59,7 @@ export function AppHeader() {
         <ThemeToggle />
         <Separator orientation="vertical" className="hidden h-8! sm:block" />
         <div className="hidden items-center gap-2.5 sm:flex" data-testid="header-user-info">
-          <span className="flex size-9 items-center justify-center rounded-xl bg-[#e9eefb] text-xs font-bold text-[#6677bd] dark:bg-accent/40 dark:text-primary">{initial}</span>
+          <span className="flex size-9 items-center justify-center rounded-xl bg-[#e9eefb] text-xs font-bold text-[#6677bd] dark:bg-indigo-950 dark:text-indigo-300">{initial}</span>
           <span className="flex min-w-0 max-w-48 flex-col gap-0.5 leading-none">
             <span className="truncate text-[12px] font-semibold text-foreground">{displayName}</span>
             <span className="truncate text-[10px] text-muted-foreground">{roleLabel} · {branding.appName}</span>

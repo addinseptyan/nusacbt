@@ -27,7 +27,7 @@ export default async function AppSettingsPage() {
           <CircleAlert className="size-4" />
           <AlertTitle>Pengaturan aplikasi belum dapat dimuat</AlertTitle>
           <AlertDescription>
-            Pastikan PostgreSQL berjalan dan migrasi sampai <code>025_app_settings.sql</code> telah dijalankan dengan{" "}
+            Pastikan PostgreSQL berjalan dan migrasi sampai <code>036_app_settings_netral.sql</code> telah dijalankan dengan{" "}
             <code>npm run db:migrate</code>.
           </AlertDescription>
         </Alert>

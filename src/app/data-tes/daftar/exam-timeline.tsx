@@ -1,11 +1,9 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from "react";
-import { ArrowLeftRight, CalendarDays, ChevronLeft, ChevronRight, Clock3 } from "lucide-react";
+import { ArrowLeftRight, ArrowUpDown, CalendarCheck, CalendarClock, CalendarDays, ChevronLeft, ChevronRight, Clock3, Layers, RotateCcw } from "lucide-react";
 import { toast } from "sonner";
 
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { PendingLink } from "@/components/pending-link";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
@@ -13,6 +11,7 @@ import type { ExamRunKind } from "@/lib/exam-session-types";
 import { layoutTimelineDay, shiftTimelineDate, timelineLocal, timelineRangeLength, validTimelineDate } from "@/lib/exam-timeline.mjs";
 import type { ExamTimeZone } from "@/lib/exam-test-types";
 import { FormSelect } from "@/components/form-select";
+import { FormDate } from "@/components/form-date";
 
 const TIMELINE_MAX_DAYS_STORAGE_KEY = "nusacbt.timeline.maxDays.v1";
 
@@ -32,7 +31,7 @@ const serverReady = () => false;
 const HEADER_HEIGHT = 52, MIN_DAY_HEIGHT = 124, LANE_HEIGHT = 44;
 const labels: Record<ExamRunKind, string> = { regular: "Reguler", makeup: "Susulan", remedial: "Remidi" };
 const colors: Record<ExamRunKind | "base", { card: string; line: string; dot: string }> = {
-  regular: { card: "border-border bg-accent text-accent-foreground", line: "bg-primary", dot: "bg-primary" },
+  regular: { card: "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100", line: "bg-emerald-600 dark:bg-emerald-400", dot: "bg-emerald-600" },
   makeup: { card: "border-blue-300 bg-blue-50 text-blue-950 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-100", line: "bg-blue-600 dark:bg-blue-400", dot: "bg-blue-600" },
   remedial: { card: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100", line: "bg-amber-600 dark:bg-amber-400", dot: "bg-amber-600" },
   base: { card: "border-slate-300 bg-slate-100 text-slate-950 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100", line: "bg-slate-500 dark:bg-slate-400", dot: "bg-slate-500" },
@@ -84,6 +83,13 @@ function ItemTarget({ item, onEditBase, ready, className, style, label, tooltip 
   // Kartu dapat terpotong di layar kecil. Tooltip menampilkan teks penuh saat
   // hover/fokus, sedangkan daftar lengkap di bawah tersedia untuk layar sentuh.
   return tooltip ? <Tooltip><TooltipTrigger asChild>{target}</TooltipTrigger><TooltipContent sideOffset={6} className="max-w-[min(22rem,calc(100vw-2rem))] break-words">{label}</TooltipContent></Tooltip> : target;
+}
+
+const kindIcons = { all: CalendarDays, regular: CalendarCheck, makeup: CalendarClock, remedial: RotateCcw } as const;
+
+function KindIcon({ kind }: { kind: "all" | ExamRunKind }) {
+  const Icon = kindIcons[kind as keyof typeof kindIcons] ?? CalendarDays;
+  return <Icon className="size-3.5" aria-hidden="true" />;
 }
 
 export function ExamTimeline({ items, clock, defaultTimeZone = "WIB", onEditBase }: { items: TimelineItem[]; clock: TimelineClock; defaultTimeZone?: ExamTimeZone; onEditBase: (id: string) => void }) {
@@ -194,6 +200,10 @@ export function ExamTimeline({ items, clock, defaultTimeZone = "WIB", onEditBase
     } catch { /* Abaikan error penyimpanan browser. */ }
     toast.success(`Maksimal rentang timeline disimpan menjadi ${nextDays} hari.`);
   }
+  function applyDraft(next: DateRange) {
+    setDraft(next);
+    chooseRange(next);
+  }
   function chooseToday() {
     const anchor = clockAnchor.current;
     const estimated = anchor && new Date(anchor.server + Math.max(0, Date.now() - anchor.client)).toISOString();
@@ -203,31 +213,32 @@ export function ExamTimeline({ items, clock, defaultTimeZone = "WIB", onEditBase
 
   return <Card aria-label="Timeline tes" className="relative z-0 isolate mb-6 min-w-0 gap-0 overflow-hidden rounded-[20px] py-0">
     <div className="flex flex-wrap items-start justify-between gap-5 border-b p-5 sm:px-6">
-      <div className="min-w-0"><div className="flex items-center gap-2"><span className="flex size-9 items-center justify-center rounded-xl bg-accent text-primary dark:bg-accent/40 dark:text-primary"><CalendarDays className="size-4" /></span><div><p className="text-[10px] font-bold tracking-[0.12em] text-primary uppercase dark:text-primary">Jadwal pelaksanaan</p><h2 className="text-base font-bold">Timeline tes</h2></div></div>
+      <div className="min-w-0"><div className="flex items-center gap-2"><span className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300"><CalendarDays className="size-4" /></span><div><p className="text-[10px] font-bold tracking-[0.12em] text-indigo-600 uppercase dark:text-indigo-300">Jadwal pelaksanaan</p><h2 className="text-base font-bold">Timeline tes</h2></div></div>
         <p className="mt-2 max-w-xl text-xs leading-5 text-muted-foreground">Lihat jadwal per hari. Draf, jadwal dirilis, dan rancangan yang belum memiliki pelaksanaan tetap ditampilkan.</p></div>
       <div className="flex flex-wrap items-end gap-2">
         <div className="flex h-9 items-center rounded-lg border bg-muted/40 px-2.5 text-xs font-semibold text-muted-foreground">Zona {zone}</div>
-        <div><Label htmlFor="timeline-max-days" className="mb-1 block text-xs font-semibold">Maksimal hari</Label><FormSelect id="timeline-max-days" aria-label="Maksimal hari timeline" disabled={!ready} value={String(maxDays)} onChange={(event) => handleMaxDaysChange(Number(event.target.value))} className="h-9 rounded-lg border bg-background px-2 text-sm">{[1, 2, 3, 4, 5, 6, 7].map((daysOption) => <option key={daysOption} value={daysOption}>{daysOption} hari</option>)}</FormSelect></div>
-        <fieldset className="min-w-0"><legend className="mb-1 text-xs font-semibold">Rentang tanggal · maksimal {maxDays} hari</legend><div className="flex flex-wrap items-center gap-1.5">
-          <Label className="sr-only" htmlFor="timeline-from">Tanggal mulai</Label><input id="timeline-from" type="date" disabled={!ready} min="2000-01-01" max="2100-12-31" value={draft.start} onChange={(event) => setDraft((value) => ({ ...value, start: event.target.value }))} aria-invalid={draftCount === null} aria-describedby={draftCount === null ? "timeline-range-error" : undefined} className="h-9 max-w-[9.5rem] min-w-0 rounded-lg border bg-background px-2 text-xs sm:text-sm" />
+        <div><label htmlFor="timeline-max-days" className="mb-1 block text-xs font-semibold">Maksimal hari</label><FormSelect id="timeline-max-days" aria-label="Maksimal hari timeline" disabled={!ready} value={String(maxDays)} onChange={(event) => handleMaxDaysChange(Number(event.target.value))} className="h-9 rounded-lg border bg-background px-2 text-sm">{[1, 2, 3, 4, 5, 6, 7].map((daysOption) => <option key={daysOption} value={daysOption}>{daysOption} hari</option>)}</FormSelect></div>
+        <fieldset className="min-w-0"><legend className="mb-1 text-xs font-semibold">Rentang tanggal · maksimal {maxDays} hari</legend><div className="flex flex-wrap items-center gap-2">
+          <label className="sr-only" htmlFor="timeline-from">Tanggal mulai</label><FormDate id="timeline-from" disabled={!ready} min="2000-01-01" max="2100-12-31" value={draft.start} shortLabel onChange={(event) => applyDraft({ ...draft, start: event.target.value })} aria-invalid={draftCount === null} aria-describedby={draftCount === null ? "timeline-range-error" : undefined} className="h-9 w-[11.5rem] min-w-0 rounded-lg border bg-background px-2 text-xs sm:text-sm" />
           <span aria-hidden="true" className="text-xs text-muted-foreground">–</span>
-          <Label className="sr-only" htmlFor="timeline-to">Tanggal akhir</Label><input id="timeline-to" type="date" disabled={!ready} min="2000-01-01" max="2100-12-31" value={draft.end} onChange={(event) => setDraft((value) => ({ ...value, end: event.target.value }))} aria-invalid={draftCount === null} aria-describedby={draftCount === null ? "timeline-range-error" : undefined} className="h-9 max-w-[9.5rem] min-w-0 rounded-lg border bg-background px-2 text-xs sm:text-sm" />
-          <Button type="button" size="sm" variant="outline" disabled={!ready || draftCount === null} onClick={() => chooseRange(draft)}>Terapkan rentang</Button>
+          <label className="sr-only" htmlFor="timeline-to">Tanggal akhir</label><FormDate id="timeline-to" disabled={!ready} min="2000-01-01" max="2100-12-31" value={draft.end} shortLabel onChange={(event) => applyDraft({ ...draft, end: event.target.value })} aria-invalid={draftCount === null} aria-describedby={draftCount === null ? "timeline-range-error" : undefined} className="h-9 w-[11.5rem] min-w-0 rounded-lg border bg-background px-2 text-xs sm:text-sm" />
         </div></fieldset>
-        <div className="flex gap-1"><Button type="button" size="sm" variant="outline" aria-label="Rentang sebelumnya" disabled={!ready || !previous || !previousEnd} onClick={() => previous && previousEnd && chooseRange({ start: previous, end: previousEnd })}><ChevronLeft className="size-4" /></Button>
-          <Button type="button" size="sm" variant="outline" disabled={!ready} onClick={chooseToday}>Hari ini</Button>
-          <Button type="button" size="sm" variant="outline" aria-label="Rentang berikutnya" disabled={!ready || !next || !nextEnd} onClick={() => next && nextEnd && chooseRange({ start: next, end: nextEnd })}><ChevronRight className="size-4" /></Button></div>
+        <div className="flex h-9 items-stretch divide-x overflow-hidden rounded-lg border bg-background" role="group" aria-label="Pindah rentang">
+          <button type="button" aria-label="Rentang sebelumnya" disabled={!ready || !previous || !previousEnd} onClick={() => previous && previousEnd && chooseRange({ start: previous, end: previousEnd })} className="inline-flex items-center justify-center px-2.5 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"><ChevronLeft className="size-4" /></button>
+          <button type="button" disabled={!ready} onClick={chooseToday} className="inline-flex items-center px-3 text-xs font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50">Hari ini</button>
+          <button type="button" aria-label="Rentang berikutnya" disabled={!ready || !next || !nextEnd} onClick={() => next && nextEnd && chooseRange({ start: next, end: nextEnd })} className="inline-flex items-center justify-center px-2.5 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"><ChevronRight className="size-4" /></button>
+        </div>
         {draftCount === null && <p id="timeline-range-error" role="alert" className="w-full text-xs text-destructive">Pilih tanggal awal dan akhir yang valid, dengan rentang 1–{maxDays} hari.</p>}
       </div>
     </div>
     <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3 sm:px-6" aria-label="Sorot kategori">
       <span className="mr-1 text-xs font-semibold">Sorot kategori:</span>
-      {(["all", "regular", "makeup", "remedial"] as const).map((kind) => <Button key={kind} type="button" size="sm" variant={selected === kind ? "default" : "outline"} aria-pressed={selected === kind} disabled={!ready} onClick={() => setSelected(kind)} className="h-8 rounded-full text-xs">{kind === "all" ? "Semua" : labels[kind]}</Button>)}
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-muted/60 p-1">{(["all", "regular", "makeup", "remedial"] as const).map((kind) => <button key={kind} type="button" aria-pressed={selected === kind} disabled={!ready} onClick={() => setSelected(kind)} className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 ${selected === kind ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:bg-background hover:text-foreground"}`}><KindIcon kind={kind} />{kind === "all" ? "Semua" : labels[kind]}</button>)}</div>
       <span className="text-[11px] text-muted-foreground">Kategori lain tetap terlihat lebih redup.</span>
     </div>
     <div className="flex flex-wrap items-center gap-2 border-b px-5 py-3 sm:px-6" role="group" aria-label="Urutkan jadwal">
       <span className="mr-1 text-xs font-semibold">Urutkan daftar:</span>
-      {([["kelas", "Kelas"], ["tes", "Nama tes"]] as const).map(([value, text]) => { const active = sort.by === value; return <Button key={value} type="button" size="sm" variant={active ? "default" : "outline"} aria-pressed={active} aria-label={`Urutkan ${text} ${active && sort.dir === "desc" ? "Z sampai A" : "A sampai Z"}`} disabled={!ready} onClick={() => toggleSort(value)} className="h-8 rounded-full text-xs">{text}{active && (sort.dir === "asc" ? " ↑ A–Z" : " ↓ Z–A")}</Button>; })}
+      <div className="inline-flex flex-wrap items-center gap-1 rounded-xl bg-muted/60 p-1">{([["kelas", "Kelas"], ["tes", "Nama tes"]] as const).map(([value, text]) => { const active = sort.by === value; return <button key={value} type="button" aria-pressed={active} aria-label={`Urutkan ${text} ${active && sort.dir === "desc" ? "Z sampai A" : "A sampai Z"}`} disabled={!ready} onClick={() => toggleSort(value)} className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-3 text-xs font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 ${active ? "bg-foreground text-background shadow-sm" : "text-muted-foreground hover:bg-background hover:text-foreground"}`}>{value === "kelas" ? <Layers className="size-3.5" aria-hidden="true" /> : <ArrowUpDown className="size-3.5" aria-hidden="true" />}{text}{active && (sort.dir === "asc" ? " ↑ A–Z" : " ↓ Z–A")}</button>; })}</div>
       <span className="text-[11px] text-muted-foreground">Klik lagi untuk membalik A–Z / Z–A. Berlaku untuk tes yang berjalan bersamaan dan daftar lengkap. Garis waktu tetap menurut jam.</span>
     </div>
     <div className="flex flex-wrap items-center justify-between gap-2 bg-muted/25 px-5 py-3 text-[11px] text-muted-foreground sm:px-6">
@@ -238,8 +249,8 @@ export function ExamTimeline({ items, clock, defaultTimeZone = "WIB", onEditBase
     <div ref={scroll} role="region" aria-label="Garis waktu tes, gulir untuk tanggal dan geser mendatar untuk jam" tabIndex={0} data-testid="timeline-viewport"
       className="max-w-full overflow-auto [--date-col-width:110px] focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-ring sm:[--date-col-width:170px]" style={{ height: viewportHeight, maxHeight: "min(80dvh, 48rem)" }}>
       <div style={{ width: "calc(200% - var(--date-col-width))" }}>
-        <div className="sticky top-0 z-30 flex border-b border-border bg-[#f1f5fe] dark:border-slate-700 dark:bg-slate-900" style={{ height: HEADER_HEIGHT }}>
-          <div ref={dateHeader} className="sticky left-0 z-40 flex w-[var(--date-col-width)] shrink-0 items-center justify-between gap-2 border-r border-border bg-[#e7efff] px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"><span>Hari &amp; tanggal</span><span className="hidden whitespace-nowrap text-[10px] font-medium text-slate-500 sm:inline dark:text-slate-300">{count} HARI</span></div>
+        <div className="sticky top-0 z-30 flex border-b border-indigo-100 bg-[#f1f5fe] dark:border-slate-700 dark:bg-slate-900" style={{ height: HEADER_HEIGHT }}>
+          <div ref={dateHeader} className="sticky left-0 z-40 flex w-[var(--date-col-width)] shrink-0 items-center justify-between gap-2 border-r border-indigo-100 bg-[#e7efff] px-3 text-xs font-bold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"><span>Hari &amp; tanggal</span><span className="hidden whitespace-nowrap text-[10px] font-medium text-slate-500 sm:inline dark:text-slate-300">{count} HARI</span></div>
           <div aria-label={`Skala jam 00 sampai 24 ${zone}`} className="relative min-w-0 flex-1 text-[10px] font-semibold text-slate-500 dark:text-slate-300">
             {Array.from({ length: 25 }, (_, hour) => {
               const mobile = hour % 3 === 0, desktop = hour % 2 === 0;
@@ -255,8 +266,8 @@ export function ExamTimeline({ items, clock, defaultTimeZone = "WIB", onEditBase
           const date = dateParts(day.date); const isToday = day.date === today;
           return <section key={day.date} data-testid="timeline-day" data-date={day.date} aria-label={`${date.weekday}, ${date.number} ${date.month} ${date.year}`} className="flex border-b last:border-b-0" style={{ height: day.height }}>
             <div className="sticky left-0 z-20 flex w-[var(--date-col-width)] shrink-0 flex-col justify-center gap-2 border-r bg-card px-3 py-3 sm:px-4">
-              <div className="flex items-start gap-2"><span className={`text-lg leading-none font-bold tabular-nums ${isToday ? "text-primary dark:text-primary" : ""}`}>{date.number}</span><div className="min-w-0"><p className="text-xs font-bold">{date.weekday}</p><p className="text-[10px] leading-4 text-muted-foreground">{date.month} {date.year}</p></div></div>
-              <div className="flex flex-wrap gap-1"><span className="w-fit rounded-full bg-accent px-2 py-0.5 text-[10px] font-semibold text-primary dark:bg-accent/40 dark:text-accent-foreground">{day.events.length ? `${day.events.length} jadwal` : "Kosong"}</span>{isToday && <span className="w-fit rounded-full bg-primary px-2 py-0.5 text-[10px] font-semibold text-white">Hari ini</span>}</div>
+              <div className="flex items-start gap-2"><span className={`text-lg leading-none font-bold tabular-nums ${isToday ? "text-indigo-600 dark:text-indigo-300" : ""}`}>{date.number}</span><div className="min-w-0"><p className="text-xs font-bold">{date.weekday}</p><p className="text-[10px] leading-4 text-muted-foreground">{date.month} {date.year}</p></div></div>
+              <div className="flex flex-wrap gap-1"><span className="w-fit rounded-full bg-indigo-50 px-2 py-0.5 text-[10px] font-semibold text-indigo-700 dark:bg-indigo-950 dark:text-indigo-200">{day.events.length ? `${day.events.length} jadwal` : "Kosong"}</span>{isToday && <span className="w-fit rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-semibold text-white">Hari ini</span>}</div>
             </div>
             <div className={`relative min-w-0 flex-1 ${index % 2 ? "bg-[#fafbfe] dark:bg-slate-900/20" : "bg-[#f6f8fe] dark:bg-slate-900/35"}`} style={{ backgroundImage: "linear-gradient(to right, var(--border) 1px, transparent 1px)", backgroundSize: "4.1666667% 100%" }}>
               {isToday && <div aria-hidden="true" data-testid="timeline-now" className="pointer-events-none absolute inset-y-0 z-[5] w-px bg-red-500" style={{ left: percent(nowMinutes) }}><span className="absolute -left-1 top-0 size-2 rounded-full bg-red-500" /><span className="absolute bottom-1 left-1 rounded bg-card px-1 text-[9px] font-bold text-red-600 dark:text-red-300">{nowLocal?.slice(11, 16)}</span></div>}

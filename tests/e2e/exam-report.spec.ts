@@ -128,7 +128,7 @@ test("matriks dan Excel menjaga snapshot, formula literal, filter, no-JS, keraha
 
     const oldOnly = new URLSearchParams({ tes: f.login.activeTest, kelas: oldClass, kategori: "makeup" });
     await admin.page.goto(`/laporan/rekap?${oldOnly}`); await expect(admin.page.getByTestId("matrix-row")).toHaveCount(1);
-    await expect(admin.page.getByLabel("Kelas / rombel")).toHaveAttribute("data-value", oldClass);
+    await expect(admin.page.getByLabel("Kelas / rombel")).toHaveValue(oldClass);
     const impossible = new URLSearchParams(q); impossible.set("kelas", oldClass);
     await admin.page.goto(`/laporan/rekap?${impossible}`); await expect(admin.page.getByTestId("matrix-row")).toHaveCount(0);
     const wildcard = new URLSearchParams({ tes: f.login.activeTest, siswa: "%", kategori: "makeup" });

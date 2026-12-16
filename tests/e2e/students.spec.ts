@@ -4,7 +4,6 @@ import pg from "pg";
 
 import { postgresConfig } from "../../src/lib/postgres-config.mjs";
 import { loginAsAdmin } from "./helpers";
-import { selectOption } from "./native-controls";
 
 function testDatabase() {
   if (process.env.PGDATABASE !== "nusacbt_test") throw new Error("Tes siswa hanya boleh memakai PGDATABASE=nusacbt_test.");
@@ -91,14 +90,14 @@ test("admin dapat menambah, mencari, memfilter, dan mengubah siswa serta kelas/s
     await page.getByRole("button", { name: "Data Peserta", exact: true }).click();
     await page.getByRole("link", { name: "Data Siswa", exact: true }).click();
     await expect(page).toHaveURL(/\/data-peserta\/siswa$/);
-    await selectOption(page.getByLabel("Tahun ajaran"), fixture.yearId(fixture.yearA));
+    await page.getByLabel("Tahun ajaran").selectOption(fixture.yearId(fixture.yearA));
     await expect(page).toHaveURL(new RegExp(`/data-peserta/siswa\\?tahun=${fixture.yearId(fixture.yearA)}$`));
 
     await page.getByRole("button", { name: "Tambah siswa baru" }).click();
     let dialog = page.getByRole("dialog", { name: "Tambah siswa baru" });
     await dialog.getByLabel("Nama siswa").fill(`  ${name}  `);
     await dialog.getByLabel("NISN").fill(nisn);
-    await selectOption(dialog.getByLabel("Kelas / rombel"), fixture.classId("X"));
+    await dialog.getByLabel("Kelas / rombel").selectOption(fixture.classId("X"));
     const actionRequest = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/data-peserta/siswa");
     await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
     const request = await actionRequest;
@@ -124,7 +123,7 @@ test("admin dapat menambah, mencari, memfilter, dan mengubah siswa serta kelas/s
     dialog = page.getByRole("dialog", { name: "Tambah siswa baru" });
     await dialog.getByLabel("Nama siswa").fill(`Duplikat ${suffix}`);
     await dialog.getByLabel("NISN").fill(nisn);
-    await selectOption(dialog.getByLabel("Kelas / rombel"), fixture.classId("X"));
+    await dialog.getByLabel("Kelas / rombel").selectOption(fixture.classId("X"));
     await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
     await expect(dialog.getByRole("alert")).toContainText("NISN sudah digunakan");
     await dialog.getByRole("button", { name: "Batal" }).click();
@@ -134,16 +133,16 @@ test("admin dapat menambah, mencari, memfilter, dan mengubah siswa serta kelas/s
     await page.getByLabel("Nama / NISN").fill(`tidak-ada-${suffix}`);
     await expect(page.getByText("Tidak ada siswa pada pilihan ini.")).toBeVisible();
     await page.getByLabel("Nama / NISN").fill("");
-    await selectOption(page.getByLabel("Kelas / rombel"), fixture.classId("XI"));
+    await page.getByLabel("Kelas / rombel").selectOption(fixture.classId("XI"));
     await expect(page.getByText("Tidak ada siswa pada pilihan ini.")).toBeVisible();
-    await selectOption(page.getByLabel("Kelas / rombel"), "");
+    await page.getByLabel("Kelas / rombel").selectOption("");
 
     // Ubah identitas (nama + NISN) dan kelas sekaligus melalui dialog terpadu Kelola (tanpa window.confirm).
     await studentRow(page, nisn).getByRole("button", { name: "Kelola" }).click();
     dialog = page.getByRole("dialog", { name: new RegExp(`^Kelola siswa ·`) });
     await dialog.getByLabel("Nama siswa").fill(renamed);
     await dialog.getByLabel("NISN").fill(newNumber);
-    await selectOption(dialog.getByLabel("Kelas / rombel"), fixture.classId("XI"));
+    await dialog.getByLabel("Kelas / rombel").selectOption(fixture.classId("XI"));
     await dialog.getByRole("button", { name: "Simpan perubahan", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(studentRow(page, newNumber)).toContainText(renamed.toUpperCase());
@@ -172,7 +171,7 @@ test("admin dapat menambah, mencari, memfilter, dan mengubah siswa serta kelas/s
     await openStudents(page, fixture.yearId(fixture.yearA));
     await studentRow(page, newNumber).getByRole("button", { name: "Kelola" }).click();
     dialog = page.getByRole("dialog", { name: `Kelola siswa · ${renamed.toUpperCase()}` });
-    await selectOption(dialog.getByLabel("Status siswa"), "graduated");
+    await dialog.getByLabel("Status siswa").selectOption("graduated");
     await dialog.getByRole("button", { name: "Simpan perubahan", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(studentRow(page, newNumber)).toContainText("Lulus");
@@ -186,12 +185,12 @@ test("admin dapat menambah, mencari, memfilter, dan mengubah siswa serta kelas/s
     ]);
 
     // Siswa yang sudah ada dapat ditambahkan ke tahun ajaran lain.
-    await selectOption(page.getByLabel("Tahun ajaran"), fixture.yearId(fixture.yearB));
+    await page.getByLabel("Tahun ajaran").selectOption(fixture.yearId(fixture.yearB));
     await expect(page).toHaveURL(new RegExp(`/data-peserta/siswa\\?tahun=${fixture.yearId(fixture.yearB)}$`));
     await page.getByRole("button", { name: "Tambahkan siswa yang sudah ada" }).click();
     dialog = page.getByRole("dialog", { name: "Tambahkan siswa yang sudah ada" });
-    await selectOption(dialog.getByLabel("Siswa"), studentId);
-    await selectOption(dialog.getByLabel("Kelas / rombel"), fixture.classId("XII"));
+    await dialog.getByLabel("Siswa").selectOption(studentId);
+    await dialog.getByLabel("Kelas / rombel").selectOption(fixture.classId("XII"));
     await dialog.getByRole("button", { name: "Simpan", exact: true }).click();
     await expect(dialog).toBeHidden();
     await expect(studentRow(page, newNumber)).toContainText(`XII ${fixture.renamedMajor}`);
@@ -276,7 +275,7 @@ test("aksi roster dan identitas menolak sesi admin yang dicabut", async ({ page 
     let editor = page.getByRole("dialog", { name: "Tambah siswa baru" });
     await editor.getByLabel("Nama siswa").fill(`Tertolak ${suffix}`);
     await editor.getByLabel("NISN").fill(attemptedNisn);
-    await selectOption(editor.getByLabel("Kelas / rombel"), fixture.classId("X"));
+    await editor.getByLabel("Kelas / rombel").selectOption(fixture.classId("X"));
     await revokeCurrentSession(page, client);
     let response = page.waitForResponse((item) => item.request().method() === "POST" && new URL(item.url()).pathname.startsWith("/data-peserta/siswa"));
     await editor.getByRole("button", { name: "Simpan", exact: true }).click();
@@ -288,7 +287,7 @@ test("aksi roster dan identitas menolak sesi admin yang dicabut", async ({ page 
     await openStudents(page, fixture.yearId(fixture.yearA));
     await studentRow(page, nisn).getByRole("button", { name: "Kelola" }).click();
     editor = page.getByRole("dialog", { name: `Kelola siswa · ${name}` });
-    await selectOption(editor.getByLabel("Kelas / rombel"), fixture.classId("XI"));
+    await editor.getByLabel("Kelas / rombel").selectOption(fixture.classId("XI"));
     await editor.getByLabel("Nama siswa").fill(`Identitas Tertolak ${suffix}`);
     await revokeCurrentSession(page, client);
     response = page.waitForResponse((item) => item.request().method() === "POST" && new URL(item.url()).pathname.startsWith("/data-peserta/siswa"));
@@ -328,7 +327,7 @@ test("perubahan roster dan identitas yang lebih baru tidak ditimpa atau bertabra
     await openStudents(page, fixture.yearId(fixture.yearA));
     await studentRow(page, nisn).getByRole("button", { name: "Kelola" }).click();
     const rosterDialog = page.getByRole("dialog", { name: `Kelola siswa · ${name}` });
-    await selectOption(rosterDialog.getByLabel("Kelas / rombel"), fixture.classId("XII"));
+    await rosterDialog.getByLabel("Kelas / rombel").selectOption(fixture.classId("XII"));
     await client.query("UPDATE academic_year_enrollments SET class_id=$1, class_name_snapshot=$2 WHERE academic_year_id=$3 AND student_id=$4", [fixture.classId("XI"), `XI ${fixture.major}`, fixture.yearId(fixture.yearA), studentId]);
     await rosterDialog.getByRole("button", { name: "Simpan perubahan", exact: true }).click();
     await expect(rosterDialog.getByRole("alert")).toContainText("Data siswa pada tahun ini berubah");
@@ -353,10 +352,10 @@ test("perubahan roster dan identitas yang lebih baru tidak ditimpa atau bertabra
     await otherPage.getByRole("button", { name: "Tambahkan siswa yang sudah ada" }).click();
     const d1 = page.getByRole("dialog", { name: "Tambahkan siswa yang sudah ada" });
     const d2 = otherPage.getByRole("dialog", { name: "Tambahkan siswa yang sudah ada" });
-    await selectOption(d1.getByLabel("Siswa"), raceStudentId);
-    await selectOption(d1.getByLabel("Kelas / rombel"), fixture.classId("X"));
-    await selectOption(d2.getByLabel("Siswa"), raceStudentId);
-    await selectOption(d2.getByLabel("Kelas / rombel"), fixture.classId("XI"));
+    await d1.getByLabel("Siswa").selectOption(raceStudentId);
+    await d1.getByLabel("Kelas / rombel").selectOption(fixture.classId("X"));
+    await d2.getByLabel("Siswa").selectOption(raceStudentId);
+    await d2.getByLabel("Kelas / rombel").selectOption(fixture.classId("XI"));
     await Promise.all([
       d1.getByRole("button", { name: "Simpan", exact: true }).click(),
       d2.getByRole("button", { name: "Simpan", exact: true }).click(),
@@ -386,7 +385,7 @@ test("nama siswa ditampilkan sebagai teks, bukan markup atau perintah SQL", asyn
     const editor = page.getByRole("dialog", { name: "Tambah siswa baru" });
     await editor.getByLabel("Nama siswa").fill(name);
     await editor.getByLabel("NISN").fill(nisn);
-    await selectOption(editor.getByLabel("Kelas / rombel"), fixture.classId("X"));
+    await editor.getByLabel("Kelas / rombel").selectOption(fixture.classId("X"));
     await editor.getByRole("button", { name: "Simpan", exact: true }).click();
     await expect(editor).toBeHidden();
     await expect(studentRow(page, nisn)).toContainText(name.toUpperCase());

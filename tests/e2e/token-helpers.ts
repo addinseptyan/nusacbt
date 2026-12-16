@@ -1,7 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, type Locator, type Page } from "@playwright/test";
 import type pg from "pg";
-import { selectOption } from "./native-controls";
 
 export async function tokenBaseline(client: pg.Client) {
   const rows = (await client.query<{ id: string; openGlobal: boolean }>("SELECT id::text AS id, (scope='global' AND revoked_at IS NULL) AS \"openGlobal\" FROM exam_access_tokens")).rows;
@@ -38,7 +37,7 @@ export function tokenRow(page: Page, id: string) {
   return page.getByRole("list", { name: "Riwayat token" }).getByRole("listitem").filter({ has: page.getByText(new RegExp(`^Token #${id} ·`)) });
 }
 export async function issueForm(page: Page, target = "global", duration = "15"): Promise<Locator> {
-  await selectOption(page.getByLabel(`Durasi token ${target}`), duration);
+  await page.getByLabel(`Durasi token ${target}`).selectOption(duration);
   await page.getByRole("button", { name: new RegExp(`^(Aktifkan|Ganti) token ${target}$`) }).click();
   const dialog = page.getByRole("dialog", { name: /^(Aktifkan token\?|Ganti token aktif\?)$/ }); await expect(dialog).toBeVisible(); return dialog;
 }

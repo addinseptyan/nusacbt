@@ -1,6 +1,5 @@
 "use client";
 
-import { Label } from "@/components/ui/label";
 import { AlertTriangle, Check, CheckCircle2, CircleAlert, Clock, Database, Download, ExternalLink, Image as ImageIcon, Info, Lock, Palette, RefreshCw, RotateCcw, Save, School, Tag, Trash2, Upload, Wrench } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useRef, useState } from "react";
@@ -26,7 +25,7 @@ import {
 } from "@/lib/app-settings-validation.mjs";
 import { FormSelect } from "@/components/form-select";
 import { FormCheckbox } from "@/components/form-checkbox";
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import { FormRadio } from "@/components/form-radio";
 
 const inputClass =
   "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none transition focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
@@ -195,7 +194,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
       setRemoveLogo(false);
       setLogoFileName("");
       if (logoInputRef.current) logoInputRef.current.value = "";
-      document.documentElement.setAttribute("data-palette", "emerald");
+      document.documentElement.setAttribute("data-palette", "netral");
       toast.success(result.message);
       router.refresh();
     } catch {
@@ -233,9 +232,9 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
 
             <div className="mt-5 grid gap-4 sm:grid-cols-2">
               <div>
-                <Label htmlFor="app-name" className="mb-1.5 block text-xs font-semibold">
+                <label htmlFor="app-name" className="mb-1.5 block text-xs font-semibold">
                   Nama aplikasi <span className="text-destructive">*</span>
-                </Label>
+                </label>
                 <input
                   id="app-name"
                   name="appName"
@@ -250,9 +249,9 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
               </div>
 
               <div>
-                <Label htmlFor="school-name" className="mb-1.5 block text-xs font-semibold">
+                <label htmlFor="school-name" className="mb-1.5 block text-xs font-semibold">
                   Nama sekolah
-                </Label>
+                </label>
                 <input
                   id="school-name"
                   name="schoolName"
@@ -266,9 +265,9 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
               </div>
 
               <div className="sm:col-span-2">
-                <Label htmlFor="app-description" className="mb-1.5 block text-xs font-semibold">
+                <label htmlFor="app-description" className="mb-1.5 block text-xs font-semibold">
                   Keterangan aplikasi
-                </Label>
+                </label>
                 <input
                   id="app-description"
                   name="appDescription"
@@ -282,9 +281,9 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
               </div>
 
               <div className="sm:col-span-2">
-                <Label htmlFor="participant-info" className="mb-1.5 block text-xs font-semibold">
+                <label htmlFor="participant-info" className="mb-1.5 block text-xs font-semibold">
                   Informasi untuk peserta
-                </Label>
+                </label>
                 <textarea
                   id="participant-info"
                   name="participantInfo"
@@ -315,9 +314,9 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
             </div>
 
             <div className="mt-4 max-w-sm">
-              <Label htmlFor="default-time-zone" className="mb-1.5 block text-xs font-semibold">
+              <label htmlFor="default-time-zone" className="mb-1.5 block text-xs font-semibold">
                 Zona waktu standar
-              </Label>
+              </label>
               <FormSelect
                 id="default-time-zone"
                 name="defaultTimeZone"
@@ -347,11 +346,11 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
               </div>
             </div>
 
-            <RadioGroup asChild value={colorPalette} onValueChange={(next) => setColorPalette(next as ColorPaletteId)}><div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-label="Pilihan palet warna">
+            <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3" role="radiogroup" aria-label="Pilihan palet warna">
               {APP_COLOR_PALETTES.map((palette) => {
                 const selected = colorPalette === palette.id;
                 return (
-                  <Label
+                  <label
                     key={palette.id}
                     className={`flex cursor-pointer items-center gap-3 rounded-2xl border p-3.5 transition ${
                       selected
@@ -359,7 +358,13 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
                         : "border-border bg-background hover:bg-muted/50"
                     }`}
                   >
-                    <RadioGroupItem value={palette.id} className="sr-only" />
+                    <FormRadio
+                      name="colorPalette"
+                      value={palette.id}
+                      checked={selected}
+                      onChange={() => setColorPalette(palette.id)}
+                      className="sr-only"
+                    />
                     <span
                       aria-hidden="true"
                       className="flex size-9 shrink-0 items-center justify-center rounded-xl text-white shadow-xs"
@@ -371,10 +376,10 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
                       <span className="block text-sm font-semibold text-foreground">{palette.label}</span>
                       <span className="block truncate text-[11px] text-muted-foreground">{palette.detail}</span>
                     </span>
-                  </Label>
+                  </label>
                 );
               })}
-            </div></RadioGroup>
+            </div>
           </Card>
 
           <Card id="mode-aplikasi" className="gap-0 scroll-mt-24 rounded-[20px] p-5 sm:p-6">
@@ -405,38 +410,50 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
               </Alert>
             ) : (
               <div className="mt-4 space-y-3">
-                <RadioGroup asChild value={appMode} onValueChange={(next) => setAppMode(next as AppModeId)}><div className="grid gap-3 sm:grid-cols-2" aria-label="Mode aplikasi">
-                  <Label
+                <div className="grid gap-3 sm:grid-cols-2" role="radiogroup" aria-label="Mode aplikasi">
+                  <label
                     className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${
                       appMode === "production"
                         ? "border-primary bg-accent/60 ring-2 ring-primary/20"
                         : "border-border bg-background hover:bg-muted/50"
                     }`}
                   >
-                    <RadioGroupItem value="production" className="mt-0.5" />
+                    <FormRadio
+                      name="appMode"
+                      value="production"
+                      checked={appMode === "production"}
+                      onChange={() => setAppMode("production")}
+                      className="mt-0.5 size-4 accent-primary"
+                    />
                     <span className="min-w-0">
                       <span className="block text-sm font-bold text-foreground">Production (Disarankan)</span>
                       <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                         Melindungi data berdependensi dari penghapusan agar riwayat ujian tidak hilang.
                       </span>
                     </span>
-                  </Label>
-                  <Label
+                  </label>
+                  <label
                     className={`flex cursor-pointer items-start gap-3 rounded-2xl border p-4 transition ${
                       appMode === "dev"
                         ? "border-amber-500 bg-amber-50/70 ring-2 ring-amber-500/20 dark:bg-amber-950/30"
                         : "border-border bg-background hover:bg-muted/50"
                     }`}
                   >
-                    <RadioGroupItem value="dev" className="mt-0.5" />
+                    <FormRadio
+                      name="appMode"
+                      value="dev"
+                      checked={appMode === "dev"}
+                      onChange={() => setAppMode("dev")}
+                      className="mt-0.5 size-4 accent-amber-600"
+                    />
                     <span className="min-w-0">
                       <span className="block text-sm font-bold text-foreground">Dev (Pengembangan / Uji)</span>
                       <span className="mt-1 block text-xs leading-5 text-muted-foreground">
                         Mengizinkan Superadmin menghapus data beserta dependensinya dan mereset database simulasi.
                       </span>
                     </span>
-                  </Label>
-                </div></RadioGroup>
+                  </label>
+                </div>
 
                 {appMode === "dev" && (
                   <Alert className="rounded-xl border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
@@ -492,7 +509,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
                         size="sm"
                         disabled={seedPending || pending || resetPending}
                         onClick={handleSeedSample}
-                        className="shrink-0 "
+                        className="shrink-0 rounded-xl"
                       >
                         {seedPending ? <Spinner className="size-3.5" /> : <Database className="size-3.5" />} Isi data contoh
                       </Button>
@@ -538,9 +555,9 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
                 )}
               </div>
               <div>
-                <Label htmlFor="logo-file" className="mb-1 block text-xs font-medium text-muted-foreground">
+                <label htmlFor="logo-file" className="mb-1 block text-xs font-medium text-muted-foreground">
                   Unggah PNG/JPEG (maks. 1 MiB)
-                </Label>
+                </label>
                 <input
                   ref={logoInputRef}
                   id="logo-file"
@@ -629,7 +646,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
               </AlertDescription>
             </Alert>
 
-            <Button type="submit" disabled={pending || resetPending} className="mt-5 h-11 w-full font-semibold">
+            <Button type="submit" disabled={pending || resetPending} className="mt-5 h-11 w-full rounded-xl font-semibold">
               {pending ? <Spinner aria-hidden="true" className="size-4" /> : <Save className="size-4" />}
               {pending ? "Menyimpan pengaturan..." : "Simpan pengaturan aplikasi"}
             </Button>
@@ -688,7 +705,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
               Data yang akan dihapus permanen: tahun ajaran, periode ujian, kelas &amp; jurusan, siswa &amp; penempatan, akun peserta, mata pelajaran, bank soal &amp; gambar soal, rancangan &amp; pelaksanaan tes, token, pengerjaan ujian (termasuk yang sedang berjalan), serta nilai akhir.
             </div>
 
-            <Label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border p-3 text-xs leading-5">
+            <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border p-3 text-xs leading-5">
               <FormCheckbox
                 checked={resetAck}
                 disabled={resetPending}
@@ -698,12 +715,12 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
               <span>
                 Saya memahami bahwa seluruh data operasional akan dihapus permanen dan tidak dapat dikembalikan kecuali dari cadangan ZIP.
               </span>
-            </Label>
+            </label>
 
             <div>
-              <Label htmlFor="reset-db-phrase" className="mb-1.5 block text-xs font-semibold">
+              <label htmlFor="reset-db-phrase" className="mb-1.5 block text-xs font-semibold">
                 Ketik <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-destructive">RESET DATABASE</code> untuk mengonfirmasi:
-              </Label>
+              </label>
               <Input
                 id="reset-db-phrase"
                 value={resetPhrase}
