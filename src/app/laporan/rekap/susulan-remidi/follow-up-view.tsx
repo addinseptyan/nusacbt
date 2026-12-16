@@ -19,6 +19,7 @@ import {
   type FollowUpFilter,
   type FollowUpItem,
 } from "@/lib/followup-report.mjs";
+import { FormSelect } from "@/components/form-select";
 
 type Field = FollowUpFilter["field"];
 type SortKey = "name" | "nisn" | "class" | "test" | "score";
@@ -254,9 +255,9 @@ function TablePanel({ kind, title, description, rows, periodName, periodId, kkm,
         <p className="p-4 text-sm text-muted-foreground">{active ? "Tidak ada siswa yang cocok dengan pencarian atau filter." : "Tidak ada siswa."}</p>
       ) : (
         <>
-          <div className="max-h-[460px] overflow-auto">
+          <div className="overflow-x-auto">
             <table aria-label={title} className="w-full min-w-[640px] text-left text-sm">
-              <thead className="sticky top-0 z-10 bg-muted text-xs text-muted-foreground shadow-[inset_0_-1px_0_var(--border)]">
+              <thead className="bg-muted text-xs text-muted-foreground">
                 <tr>
                   <th scope="col" className="p-3 text-left">No</th>
                   <SortHeader label="Nama" sortKey="name" sort={sort} onSort={sortBy} />

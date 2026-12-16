@@ -3,7 +3,7 @@
 import { CheckSquare, CircleAlert, Download, FileText, Image as ImageIcon, Info, Search, Square } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useMemo, useState, useTransition, type FormEvent } from "react";
 import { toast } from "sonner";
 
 import { loadExportQuestionIds } from "@/app/data-modul/export-soal/actions";
@@ -15,6 +15,7 @@ import { Card } from "@/components/ui/card";
 import { Spinner } from "@/components/ui/spinner";
 import type { QuestionLetter, QuestionTopicOption } from "@/lib/question-types";
 import { formatTopicLabel } from "@/lib/topic-validation.mjs";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 export type ExportQuestionSummary = {
   id: string;
@@ -81,6 +82,17 @@ export function ExportWordManager({
   const currentListPage = Math.min(page, listPageCount - 1);
   const listStart = currentListPage * LIST_PAGE_SIZE;
   const batchCount = Math.max(1, Math.ceil(total / MAX_EXPORT_PER_FILE));
+
+  // Terapkan filter lewat router agar posisi scroll tetap (form GET native memuat ulang dari atas).
+  function submitFilters(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const params = new URLSearchParams();
+    new FormData(event.currentTarget).forEach((value, key) => {
+      if (typeof value === "string" && value) params.append(key, value);
+    });
+    const query = params.toString();
+    startNavigation(() => router.replace(`/data-modul/export-soal${query ? `?${query}` : ""}`, { scroll: false }));
+  }
 
   // Pindah halaman mempertahankan filter dan pilihan; hanya parameter halaman di URL yang berubah.
   function goToPage(next: number) {
@@ -177,7 +189,7 @@ export function ExportWordManager({
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
           Saring soal menurut topik atau kata kunci, lalu pilih hingga {MAX_EXPORT_PER_FILE} soal per berkas <code>.docx</code>.
         </p>
-        <form action="/data-modul/export-soal" method="get" className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
+        <form action="/data-modul/export-soal" method="get" onSubmit={submitFilters} className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
           <div>
             <label htmlFor="export-topic" className="mb-1 block text-xs font-semibold">
               Topik / Mata Pelajaran
@@ -286,8 +298,7 @@ export function ExportWordManager({
                 const imgCount = (item.hasPromptImage ? 1 : 0) + item.optionImageCount;
                 return (
                   <li key={item.id} className="flex items-start gap-3 px-5 py-4 hover:bg-muted/30">
-                    <input
-                      type="checkbox"
+                    <FormCheckbox
                       aria-label={`Pilih soal nomor ${idx + 1}`}
                       checked={checked}
                       disabled={pending}
@@ -358,8 +369,7 @@ export function ExportWordManager({
             </div>
 
             <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-border bg-muted/30 p-3.5 text-sm">
-              <input
-                type="checkbox"
+              <FormCheckbox
                 checked={includeKeys}
                 onChange={(e) => setIncludeKeys(e.target.checked)}
                 className="mt-1 size-4 accent-primary"

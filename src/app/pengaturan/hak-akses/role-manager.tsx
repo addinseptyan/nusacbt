@@ -33,6 +33,7 @@ import {
   type AdminPermission,
 } from "@/lib/admin-permissions.mjs";
 import type { AdminRoleItem } from "@/lib/admin-users-service";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 const cardClass = "gap-0 rounded-[20px] p-5 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]";
 
@@ -249,8 +250,7 @@ function RoleEditorCard({
                           checked ? "border-primary/45 bg-accent/50" : "border-border bg-card"
                         } ${disabled ? "cursor-not-allowed opacity-65" : "cursor-pointer hover:bg-accent/30"}`}
                       >
-                        <input
-                          type="checkbox"
+                        <FormCheckbox
                           checked={checked}
                           disabled={disabled}
                           onChange={() => togglePermission(perm.key)}

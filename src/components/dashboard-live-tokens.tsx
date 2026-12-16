@@ -44,7 +44,7 @@ function DashboardLiveTokensContent({
     <Card className="mt-4 gap-0 rounded-[18px] bg-card p-5 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)] sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-3">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground">
             <KeyRound className="size-[18px]" />
           </span>
           <div>
@@ -53,7 +53,7 @@ function DashboardLiveTokensContent({
               {liveTokens.length > 0 ? (
                 <Badge
                   data-testid="live-token-badge"
-                  className="gap-1.5 rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-bold text-white hover:bg-emerald-600 dark:bg-emerald-500 dark:text-emerald-950"
+                  className="gap-1.5 rounded-full bg-primary px-2.5 py-0.5 text-[10px] font-bold text-white hover:bg-primary"
                 >
                   <span aria-hidden="true" data-testid="live-token-ping" className="relative flex size-2">
                     <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80 motion-reduce:animate-none" />
@@ -95,15 +95,15 @@ function DashboardLiveTokensContent({
               {liveTokens.map((token) => (
                 <tr key={token.id} data-testid="dashboard-live-token-row" className="align-middle">
                   <td className="px-3 py-3 whitespace-nowrap">
-                    <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
-                      <span aria-hidden="true" className="size-2 rounded-full bg-emerald-500" />
+                    <span className="inline-flex items-center gap-2 rounded-full border border-border bg-accent px-2.5 py-1 text-[11px] font-semibold text-accent-foreground">
+                      <span aria-hidden="true" className="size-2 rounded-full bg-accent0" />
                       Aktif
                     </span>
                   </td>
                   <td className="px-3 py-3">
                     <div className="flex flex-wrap items-center gap-2 font-semibold text-foreground">
                       {token.scope === "global" ? (
-                        <Globe2 className="size-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        <Globe2 className="size-4 shrink-0 text-primary" />
                       ) : (
                         <Radio className="size-4 shrink-0 text-amber-600 dark:text-amber-400" />
                       )}

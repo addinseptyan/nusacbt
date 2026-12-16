@@ -19,6 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
+import { FormSelect } from "@/components/form-select";
 
 export type YearEnrollment = {
   id: string;
@@ -190,11 +191,11 @@ export function YearStudentManager({
         <div className="grid gap-3 sm:grid-cols-3">
           <div>
             <label htmlFor="student-year" className="mb-1 block text-xs font-semibold">Tahun ajaran</label>
-            <select
+            <FormSelect
               id="student-year"
               className={field}
               value={selectedYearId ?? ""}
-              onChange={(e) => router.push(e.target.value ? `/data-peserta/siswa?tahun=${encodeURIComponent(e.target.value)}` : "/data-peserta/siswa")}
+              onChange={(e) => router.push(e.target.value ? `/data-peserta/siswa?tahun=${encodeURIComponent(e.target.value)}` : "/data-peserta/siswa", { scroll: false })}
             >
               <option value="">Pilih tahun ajaran</option>
               {years.map((y) => (
@@ -203,11 +204,11 @@ export function YearStudentManager({
                   {y.id === activeYearId ? " · aktif" : ""}
                 </option>
               ))}
-            </select>
+            </FormSelect>
           </div>
           <div>
             <label htmlFor="student-class-filter" className="mb-1 block text-xs font-semibold">Kelas / rombel</label>
-            <select
+            <FormSelect
               id="student-class-filter"
               className={field}
               value={classFilter}
@@ -220,7 +221,7 @@ export function YearStudentManager({
               {classes.map((c) => (
                 <option key={c.id} value={c.id}>{c.label}</option>
               ))}
-            </select>
+            </FormSelect>
           </div>
           <div>
             <label htmlFor="student-search" className="mb-1 block text-xs font-semibold">Nama / NISN</label>
@@ -455,7 +456,7 @@ export function YearStudentManager({
             )}
             <div>
               <label htmlFor="year-student-class" className="mb-1 block text-sm font-semibold">Kelas / rombel</label>
-              <select
+              <FormSelect
                 id="year-student-class"
                 name="classId"
                 required
@@ -469,13 +470,13 @@ export function YearStudentManager({
                     {c.label}
                   </option>
                 ))}
-              </select>
+              </FormSelect>
             </div>
             {editing && (
               <>
                 <div>
                   <label htmlFor="year-student-status" className="mb-1 block text-sm font-semibold">Status siswa</label>
-                  <select
+                  <FormSelect
                     id="year-student-status"
                     name="status"
                     defaultValue={editing.status}
@@ -485,7 +486,7 @@ export function YearStudentManager({
                     <option value="active">Aktif</option>
                     <option value="graduated">Lulus</option>
                     <option value="left">Keluar</option>
-                  </select>
+                  </FormSelect>
                   <p className="mt-1 text-xs text-muted-foreground">Lulus/keluar menyimpan kelas terakhir sebagai riwayat.</p>
                 </div>
                 <Alert role="note" className="rounded-xl">

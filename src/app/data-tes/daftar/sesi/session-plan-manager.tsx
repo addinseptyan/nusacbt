@@ -22,6 +22,8 @@ import {
 } from "@/lib/exam-session-grouping.mjs";
 import { distributeExamSessions, SESSION_MAX_CAPACITY, SESSION_MAX_GROUPS } from "@/lib/exam-session-validation.mjs";
 import type { SessionPlanPage, SessionStudent } from "@/lib/exam-session-types";
+import { FormSelect } from "@/components/form-select";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 const selectClass = "h-10 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 const CLASS_PAGE_SIZE = 25;
@@ -42,11 +44,8 @@ function ClassCheckbox({
   onChange: (checked: boolean) => void;
 }) {
   return (
-    <input
-      ref={(el) => {
-        if (el) el.indeterminate = indeterminate;
-      }}
-      type="checkbox"
+    <FormCheckbox
+      indeterminate={indeterminate}
       aria-label={label}
       checked={checked}
       disabled={disabled}
@@ -225,13 +224,14 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
         <label htmlFor="session-period" className="mb-2 block text-sm font-semibold">
           Periode <span className="text-destructive">*</span>
         </label>
-        <select
+        <FormSelect
           id="session-period"
           value={selected?.id ?? ""}
           onChange={(event) =>
             startChanging(() =>
               router.push(
                 event.target.value ? `/data-tes/daftar/sesi?periode=${encodeURIComponent(event.target.value)}` : "/data-tes/daftar/sesi",
+                { scroll: false },
               ),
             )
           }
@@ -244,7 +244,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
               {period.name} · {period.startDate}
             </option>
           ))}
-        </select>
+        </FormSelect>
         <p className="mt-3 text-xs leading-5 text-muted-foreground">
           Periode ini untuk pembagian kelompok; tidak mengubah periode login yang dipilih admin.
         </p>
@@ -383,7 +383,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                   <label htmlFor="session-view-filter" className="block text-xs font-semibold">
                     Filter tampilan
                   </label>
-                  <select
+                  <FormSelect
                     id="session-view-filter"
                     value={sessionFilter}
                     onChange={(event) => {
@@ -402,7 +402,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                         Hanya Sesi {i + 1}
                       </option>
                     ))}
-                  </select>
+                  </FormSelect>
                 </div>
               </div>
 
@@ -484,7 +484,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                         </div>
 
                         <div className="flex w-full items-center gap-2 sm:w-auto">
-                          <select
+                          <FormSelect
                             aria-label={`Sesi kelas ${group.classLabel}`}
                             value={summary.classSessionValue}
                             disabled={pending || summary.activeCount === 0}
@@ -502,7 +502,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                                 Sesi {i + 1}
                               </option>
                             ))}
-                          </select>
+                          </FormSelect>
                         </div>
                       </div>
 
@@ -522,8 +522,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                                   className="flex flex-wrap items-center justify-between gap-2.5 px-3.5 py-2.5"
                                 >
                                   <label className="flex min-w-0 flex-1 cursor-pointer items-start gap-2.5">
-                                    <input
-                                      type="checkbox"
+                                    <FormCheckbox
                                       aria-label={`Pilih ${row.studentName} ${row.nisn}`}
                                       checked={isChosen}
                                       disabled={pending || (!row.active && row.sessionNumber === null)}
@@ -542,7 +541,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                                     </span>
                                   </label>
 
-                                  <select
+                                  <FormSelect
                                     aria-label={`Sesi ${row.studentName} ${row.nisn}`}
                                     value={studentSelectValue}
                                     disabled={pending || !isChosen || !row.active}
@@ -559,7 +558,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                                         Sesi {i + 1}
                                       </option>
                                     ))}
-                                  </select>
+                                  </FormSelect>
                                 </li>
                               );
                             })}

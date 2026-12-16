@@ -22,6 +22,8 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import { QUESTION_IMAGE_SLOTS, QUESTION_LETTERS, type Question, type QuestionImageSlot, type QuestionTopicOption } from "@/lib/question-types";
 import { formatTopicLabel } from "@/lib/topic-validation.mjs";
+import { FormCheckbox } from "@/components/form-checkbox";
+import { FormRadio } from "@/components/form-radio";
 
 const PAGE_SIZE = 25;
 // Batas yang sama dengan server (QUESTION_BATCH_MAX).
@@ -51,7 +53,7 @@ function ImageField({ question, slot, hasImage, disabled }: { question: Question
       {question && hasImage && <QuestionImage question={question} slot={slot} alt={`${label} yang tersimpan`} />}
       <Input id={id} type="file" name={`image_${slot}`} accept="image/png,image/jpeg" disabled={disabled} className="h-auto max-w-full py-2 text-xs" />
       <p className="text-[11px] leading-5 text-muted-foreground">PNG/JPEG, maksimal 1 MiB sebelum dan sesudah diproses. {hasImage ? "Pilih file baru untuk mengganti; gambar baru tampil setelah disimpan." : "Gambar baru tampil setelah disimpan."}</p>
-      {hasImage && <label className="flex items-center gap-2 text-[12px]"><input type="checkbox" name={`remove_${slot}`} value="1" disabled={disabled} className="accent-primary" /> Hapus gambar tersimpan</label>}
+      {hasImage && <label className="flex items-center gap-2 text-[12px]"><FormCheckbox name={`remove_${slot}`} value="1" disabled={disabled} className="accent-primary" /> Hapus gambar tersimpan</label>}
     </div>
   );
 }
@@ -160,7 +162,7 @@ function QuestionEditor({
               const option = question?.options.find((item) => item.letter === letter);
               return (
                 <div key={letter} className="space-y-3 rounded-2xl border border-border p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor={`option-${letter}`} className="text-sm font-bold">Pilihan {letter}</label><label className="flex items-center gap-2 text-[12px] font-semibold"><input type="radio" name="correctOption" value={letter} defaultChecked={question?.correctOption === letter} required className="accent-primary" /> Jawaban {letter} benar</label></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor={`option-${letter}`} className="text-sm font-bold">Pilihan {letter}</label><label className="flex items-center gap-2 text-[12px] font-semibold"><FormRadio name="correctOption" value={letter} defaultChecked={question?.correctOption === letter} required className="accent-primary" /> Jawaban {letter} benar</label></div>
                   <QuestionRichEditor id={`option-${letter}`} field={`option_${letter}`} label={`Pilihan ${letter}`} initialText={option?.text ?? ""} initialDocument={option?.rich ?? null} disabled={pending} />
                   <ImageField question={question} slot={letter} hasImage={Boolean(option?.hasImage)} disabled={pending} />
                 </div>
@@ -289,7 +291,7 @@ function BatchDeleteDialog({ items, onClose, onDeleted }: { items: { id: string;
         <DialogHeader><DialogTitle className="text-lg font-bold">Hapus {items?.length ?? 0} soal terpilih?</DialogTitle><DialogDescription>{release ? "Soal yang dipilih beserta gambarnya akan dihapus permanen, termasuk yang masih dipakai. Relasi di tes dan jadwal dilepas; riwayat pengerjaan siswa tetap tersimpan. Tindakan ini tidak dapat dibatalkan." : "Soal yang dipilih beserta gambarnya akan dihapus permanen. Soal yang masih dipakai di tes atau jadwal ujian akan dilewati."}</DialogDescription></DialogHeader>
         {canRelease && (
           <label className="flex items-start gap-2 rounded-lg border border-amber-400 p-3 text-sm dark:border-amber-700">
-            <input type="checkbox" className="mt-1 size-4" checked={release} disabled={pending} onChange={(event) => setRelease(event.target.checked)} />
+            <FormCheckbox className="mt-1 size-4" checked={release} disabled={pending} onChange={(event) => setRelease(event.target.checked)} />
             <span>Mode Dev: lepaskan juga soal yang masih dipakai tes atau jadwal, lalu hapus</span>
           </label>
         )}
@@ -341,7 +343,7 @@ function TopicDeleteDialog({ topic, total, onClose, onDeleted }: { topic: { id: 
         </div>
         {canRelease && (
           <label className="flex items-start gap-2 rounded-lg border border-amber-400 p-3 text-sm dark:border-amber-700">
-            <input type="checkbox" className="mt-1 size-4" checked={release} disabled={pending} onChange={(event) => setRelease(event.target.checked)} />
+            <FormCheckbox className="mt-1 size-4" checked={release} disabled={pending} onChange={(event) => setRelease(event.target.checked)} />
             <span>Mode Dev: lepaskan juga soal yang masih dipakai tes atau jadwal, lalu hapus</span>
           </label>
         )}

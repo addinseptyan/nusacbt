@@ -47,7 +47,7 @@ function mapPublicSettings(
     appDescription: row.appDescription ?? DEFAULT_APP_SETTINGS.appDescription,
     schoolName: row.schoolName ?? "",
     participantInfo: row.participantInfo ?? "",
-    colorPalette: isValidPalette(row.colorPalette) ? row.colorPalette : "emerald",
+    colorPalette: isValidPalette(row.colorPalette) ? row.colorPalette : "netral",
     defaultTimeZone: parseAppTimeZone(row.defaultTimeZone),
     hasLogo: Boolean(row.hasLogo),
     revision: row.revision || "1",

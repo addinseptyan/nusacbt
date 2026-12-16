@@ -272,6 +272,17 @@ export function findNavigationPage(href: string): NavigationMatch | undefined {
       permissions: ["monitoring.view"],
     };
   }
+  // Detail nilai akhir dibuka dari Nilai Akhir, tanpa menu sidebar baru.
+  if (/^\/data-tes\/nilai-akhir\/[^/]+$/.test(href)) {
+    return {
+      title: "Detail Nilai Akhir",
+      href,
+      description: "Rincian nilai akhir peserta dan metode penilaian untuk satu tes.",
+      section: "Data Tes",
+      parent: { title: "Nilai Akhir", href: "/data-tes/nilai-akhir" },
+      permissions: ["grading_overrides.manage"],
+    };
+  }
   if (href === "/data-tes/daftar/sesi") {
     return {
       title: "Kelompok Sesi",

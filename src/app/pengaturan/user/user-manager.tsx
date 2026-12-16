@@ -45,6 +45,7 @@ import type {
   AdminUserAuditItem,
   AdminUserItem,
 } from "@/lib/admin-users-service";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 const cardClass = "gap-0 rounded-[20px] p-5 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]";
 
@@ -360,7 +361,7 @@ export function UserManager({
                     <td className="py-3.5 pr-4">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {user.isActive ? (
-                          <Badge variant="secondary" className="rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                          <Badge variant="secondary" className="rounded-full bg-accent0/12 text-accent-foreground">
                             Aktif
                           </Badge>
                         ) : (
@@ -519,8 +520,7 @@ export function UserManager({
             </div>
             {currentAdmin.isSuperuser && (
               <label className="flex items-center gap-2.5 rounded-xl border border-border p-3 text-[13px]">
-                <input
-                  type="checkbox"
+                <FormCheckbox
                   checked={createIsSuperuser}
                   onChange={(e) => setCreateIsSuperuser(e.target.checked)}
                   className="size-4 accent-primary"
@@ -577,8 +577,7 @@ export function UserManager({
               </div>
             </div>
             <label className="flex items-center gap-2 text-[13px]">
-              <input
-                type="checkbox"
+              <FormCheckbox
                 checked={createIsActive}
                 onChange={(e) => setCreateIsActive(e.target.checked)}
                 className="size-4 accent-primary"
@@ -614,8 +613,7 @@ export function UserManager({
               </div>
               {currentAdmin.isSuperuser && (
                 <label className="flex items-center gap-2.5 rounded-xl border border-border p-3 text-[13px]">
-                  <input
-                    type="checkbox"
+                  <FormCheckbox
                     checked={editIsSuperuser}
                     disabled={editUser.id === currentAdmin.id && editUser.isSuperuser}
                     onChange={(e) => setEditIsSuperuser(e.target.checked)}
@@ -649,8 +647,7 @@ export function UserManager({
                 </div>
               )}
               <label className="flex items-center gap-2 text-[13px]">
-                <input
-                  type="checkbox"
+                <FormCheckbox
                   checked={editIsActive}
                   disabled={editUser.id === currentAdmin.id}
                   onChange={(e) => setEditIsActive(e.target.checked)}

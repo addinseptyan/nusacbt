@@ -23,6 +23,9 @@ import {
   type AppTimeZone,
   type ColorPaletteId,
 } from "@/lib/app-settings-validation.mjs";
+import { FormSelect } from "@/components/form-select";
+import { FormCheckbox } from "@/components/form-checkbox";
+import { FormRadio } from "@/components/form-radio";
 
 const inputClass =
   "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm text-foreground outline-none transition focus-visible:border-ring focus-visible:ring-2 focus-visible:ring-ring/30";
@@ -191,7 +194,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
       setRemoveLogo(false);
       setLogoFileName("");
       if (logoInputRef.current) logoInputRef.current.value = "";
-      document.documentElement.setAttribute("data-palette", "emerald");
+      document.documentElement.setAttribute("data-palette", "netral");
       toast.success(result.message);
       router.refresh();
     } catch {
@@ -314,7 +317,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
               <label htmlFor="default-time-zone" className="mb-1.5 block text-xs font-semibold">
                 Zona waktu standar
               </label>
-              <select
+              <FormSelect
                 id="default-time-zone"
                 name="defaultTimeZone"
                 value={defaultTimeZone}
@@ -326,7 +329,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
                     {zone.label} — {zone.detail}
                   </option>
                 ))}
-              </select>
+              </FormSelect>
             </div>
           </Card>
 
@@ -355,8 +358,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
                         : "border-border bg-background hover:bg-muted/50"
                     }`}
                   >
-                    <input
-                      type="radio"
+                    <FormRadio
                       name="colorPalette"
                       value={palette.id}
                       checked={selected}
@@ -416,8 +418,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
                         : "border-border bg-background hover:bg-muted/50"
                     }`}
                   >
-                    <input
-                      type="radio"
+                    <FormRadio
                       name="appMode"
                       value="production"
                       checked={appMode === "production"}
@@ -438,8 +439,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
                         : "border-border bg-background hover:bg-muted/50"
                     }`}
                   >
-                    <input
-                      type="radio"
+                    <FormRadio
                       name="appMode"
                       value="dev"
                       checked={appMode === "dev"}
@@ -706,8 +706,7 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
             </div>
 
             <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-border p-3 text-xs leading-5">
-              <input
-                type="checkbox"
+              <FormCheckbox
                 checked={resetAck}
                 disabled={resetPending}
                 onChange={(e) => setResetAck(e.target.checked)}
@@ -803,8 +802,8 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
             </AlertDescription>
           </Alert>
         ) : !updateResult.hasUpdate ? (
-          <Alert role="status" className="rounded-xl border-emerald-300 bg-emerald-50/70 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
-            <CheckCircle2 className="size-4 text-emerald-700 dark:text-emerald-300" />
+          <Alert role="status" className="rounded-xl border-border bg-accent text-accent-foreground">
+            <CheckCircle2 className="size-4 text-accent-foreground" />
             <AlertTitle className="text-xs font-bold">Sudah menggunakan versi terbaru ({updateResult.currentTag})</AlertTitle>
             <AlertDescription className="text-xs leading-5">
               Rilis terbaru di GitHub adalah <strong>{updateResult.latestTag}</strong>. Tidak ada pembaruan yang perlu dipasang.

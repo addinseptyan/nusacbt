@@ -48,7 +48,7 @@ export default async function AdminRolesPage() {
             <p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Pengaturan</p>
             <h1 className="mt-1 text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">Pengaturan Hak Akses</h1>
             <p className="mt-2 text-[13px] leading-6 text-muted-foreground">
-              Kelola peran dan matriks 21 izin granular untuk membatasi akses modul serta tindakan sensitif.
+              Kelola peran dan matriks 22 izin granular untuk membatasi akses modul serta tindakan sensitif.
             </p>
           </div>
         </div>

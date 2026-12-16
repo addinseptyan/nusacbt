@@ -19,6 +19,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { sortTopicsByQuestionCount } from "@/lib/topic-sorting.mjs";
 import type { QuestionTopic } from "@/lib/topic-types";
 import { formatTopicLabel, matchesMultiKeyword, validateTopicTags } from "@/lib/topic-validation.mjs";
+import { FormSelect } from "@/components/form-select";
 
 const dialogClass = "max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-lg";
 const PAGE_SIZE = 12;
@@ -385,7 +386,7 @@ export function TopicManager({
             </div>
             <div>
               <label htmlFor="topic-sort" className="mb-2 block text-[12px] font-semibold">Urutkan daftar mata pelajaran</label>
-              <select
+              <FormSelect
                 id="topic-sort"
                 value={sortMode}
                 onChange={(event) => { setSortMode(event.target.value as TopicSort); setPage(0); }}
@@ -394,7 +395,7 @@ export function TopicManager({
                 <option value="name">Nama (A–Z)</option>
                 <option value="questions_desc">Jumlah soal (paling banyak)</option>
                 <option value="questions_asc">Jumlah soal (paling sedikit)</option>
-              </select>
+              </FormSelect>
             </div>
           </div>
           {allTags.length > 0 && (

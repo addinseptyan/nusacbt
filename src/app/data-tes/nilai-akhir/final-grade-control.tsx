@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Spinner } from "@/components/ui/spinner";
 import type { FinalGradeMethod } from "@/lib/exam-final-grade.mjs";
+import { FormRadio } from "@/components/form-radio";
 
 const subscribe = () => () => {};
 const clientReady = () => true;

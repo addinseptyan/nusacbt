@@ -46,7 +46,7 @@ export default async function AccountPage({
   return <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9">
     <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
       <div className="flex items-start gap-3">
-      <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><UsersRound className="size-5" /></span>
+      <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><UsersRound className="size-5" /></span>
       <div><p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data peserta</p><h1 className="mt-1 text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">Akun Peserta</h1><p className="mt-2 text-[13px] leading-6 text-muted-foreground">Kelola identitas, sandi, dan penguncian login dalam satu daftar per periode.</p></div>
       </div>
       <Button asChild variant="outline" className="rounded-xl"><Link href="/data-peserta/akun/status-login" prefetch={false}><ListChecks className="size-4" /> Status login peserta</Link></Button>

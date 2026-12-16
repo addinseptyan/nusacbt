@@ -20,6 +20,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { DevCascadeEntityType, DevCascadeInspection } from "@/lib/dev-cascade-delete-service";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 function DevCascadeDeleteContent({
   entityType,
@@ -160,8 +161,7 @@ function DevCascadeDeleteContent({
 
             {!blocked && (
               <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-xs leading-5">
-                <input
-                  type="checkbox"
+                <FormCheckbox
                   checked={acknowledged}
                   onChange={(e) => setAcknowledged(e.target.checked)}
                   className="mt-0.5 size-4 shrink-0 accent-destructive"

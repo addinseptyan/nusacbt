@@ -29,7 +29,7 @@ export function AppHeader() {
   const initial = displayName.slice(0, 1).toUpperCase() || "A";
 
   return (
-    <header className="sticky top-0 z-40 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-border bg-card/95 px-4 backdrop-blur-md sm:px-7 lg:px-9">
+    <header className="sticky top-0 z-40 flex h-[72px] shrink-0 items-center justify-between gap-3 border-b border-border/60 bg-card/70 px-4 backdrop-blur-md sm:px-7 lg:px-9">
       <div className="flex min-w-0 items-center gap-3">
         <SidebarTrigger aria-label="Buka atau tutup sidebar" className="size-9 rounded-lg text-muted-foreground hover:text-foreground" />
         <Separator orientation="vertical" className="h-5!" />

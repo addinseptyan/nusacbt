@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/input";
 import { LockNotice, useLockCountdown } from "@/components/participant-lock-notice";
 import type { ActiveLoginPeriod } from "@/lib/participant-auth";
 import { LOGIN_LOCK_REASON } from "@/lib/participant-lock-format.mjs";
+import { FormSelect } from "@/components/form-select";
 
 const LOCK_STORAGE_KEY = "nusacbt.peserta.login-lock";
 
@@ -35,7 +36,7 @@ export function ParticipantLoginForm({ activePeriods, available }: { activePerio
       {multiPeriod && (
         <div className="space-y-2">
           <label htmlFor="participant-period" className="text-sm font-semibold">Periode ujian</label>
-          <select
+          <FormSelect
             id="participant-period"
             name="periodId"
             required
@@ -48,7 +49,7 @@ export function ParticipantLoginForm({ activePeriods, available }: { activePerio
             {activePeriods.map((period) => (
               <option key={period.id} value={period.id}>{period.name}</option>
             ))}
-          </select>
+          </FormSelect>
         </div>
       )}
       <div className="space-y-2">
