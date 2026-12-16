@@ -320,7 +320,7 @@ export function PeriodManager({ periods, years, activeYearId, activeRevision }: 
 
         {periods.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><CalendarRange className="size-6" /></span>
+            <span className="flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><CalendarRange className="size-6" /></span>
             <h3 className="mt-4 text-sm font-bold">Belum ada periode</h3>
             <p className="mt-1.5 max-w-sm text-[12px] leading-6 text-muted-foreground">Buat periode pertama untuk menyiapkan pengelolaan peserta ujian.</p>
           </div>
@@ -329,7 +329,7 @@ export function PeriodManager({ periods, years, activeYearId, activeRevision }: 
             {periods.map((period) => (
               <li key={period.id} className="flex flex-col gap-4 p-5 sm:px-6 lg:flex-row lg:items-center lg:gap-6">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><CalendarDays className="size-[18px]" /></span>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"><CalendarDays className="size-[18px]" /></span>
                   <div className="min-w-0">
                     <h3 className="break-words text-[13px] font-bold">{period.name}</h3>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">

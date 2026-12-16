@@ -785,8 +785,8 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
             </AlertDescription>
           </Alert>
         ) : !updateResult.hasUpdate ? (
-          <Alert role="status" className="rounded-xl border-emerald-300 bg-emerald-50/70 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100">
-            <CheckCircle2 className="size-4 text-emerald-700 dark:text-emerald-300" />
+          <Alert role="status" className="rounded-xl border-border bg-accent text-accent-foreground">
+            <CheckCircle2 className="size-4 text-accent-foreground" />
             <AlertTitle className="text-xs font-bold">Sudah menggunakan versi terbaru ({updateResult.currentTag})</AlertTitle>
             <AlertDescription className="text-xs leading-5">
               Rilis terbaru di GitHub adalah <strong>{updateResult.latestTag}</strong>. Tidak ada pembaruan yang perlu dipasang.

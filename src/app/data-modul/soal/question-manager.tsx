@@ -558,7 +558,7 @@ export function QuestionManager({
               return (
                 <li key={question.id} data-question-id={question.id} className="flex min-w-0 flex-col gap-3 p-5 sm:flex-row sm:items-start sm:gap-5 sm:px-6">
                   <div className="flex min-w-0 flex-1 items-start gap-3">{isTopicScoped && <FormCheckbox className="mt-1 size-4 shrink-0 accent-primary" checked={selected.has(question.id)} onChange={() => toggleQuestion(question)} aria-label={`Pilih soal ${question.id}`} />}
-                    <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-emerald-700 text-xs font-bold tabular-nums text-white shadow-xs dark:bg-emerald-500 dark:text-slate-950" aria-label={`Nomor ${rowNumber}`}>
+                    <span className="mt-0.5 inline-flex size-7 shrink-0 items-center justify-center rounded-lg bg-primary text-xs font-bold tabular-nums text-white shadow-xs dark:text-slate-950" aria-label={`Nomor ${rowNumber}`}>
                       {rowNumber}.
                     </span>
                     <div className="min-w-0 flex-1">

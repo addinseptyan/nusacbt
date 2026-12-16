@@ -29,7 +29,7 @@ function LoginBadge({ row }: { row: LoginStatusRow }) {
     return <Badge variant="destructive" className="text-[10px]" title={row.suspensionReason}>Ditangguhkan</Badge>;
   }
   if (!row.loginEnabled) return <Badge variant="outline" className="text-[10px]">Login nonaktif</Badge>;
-  if (row.loggedIn) return <Badge className="bg-emerald-600 text-[10px] text-white hover:bg-emerald-600">Sudah login</Badge>;
+  if (row.loggedIn) return <Badge className="bg-primary text-[10px] text-white hover:bg-primary">Sudah login</Badge>;
   return <Badge variant="secondary" className="text-[10px]">Belum login</Badge>;
 }
 

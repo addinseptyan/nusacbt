@@ -160,7 +160,7 @@ function LiveTokenModal({ slotKey, initial, onClose }: { slotKey: string; initia
         <div className="flex flex-wrap items-center gap-3">
           {view?.autoRotate && slotKey === "global" && <Badge variant="outline" className="rounded-full text-[10px]">Rotasi otomatis aktif</Badge>}
           {status === "Aktif"
-            ? <Badge data-testid="token-modal-live" className="gap-1.5 rounded-full bg-emerald-600 px-2.5 text-white hover:bg-emerald-600 dark:bg-emerald-500 dark:text-emerald-950">
+            ? <Badge data-testid="token-modal-live" className="gap-1.5 rounded-full bg-primary px-2.5 text-white hover:bg-primary">
                 <span aria-hidden="true" data-testid="token-modal-ping" className="relative flex size-2">
                   <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-white opacity-80 motion-reduce:animate-none" />
                   <span className="relative inline-flex size-2 rounded-full bg-white" />

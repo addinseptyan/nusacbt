@@ -112,7 +112,7 @@ export default async function ParticipantPage({ searchParams }: Props) {
                   <li key={test.id} className="min-w-0 rounded-2xl border bg-background p-4">
                     <div className="flex flex-wrap items-start justify-between gap-2">
                       <h3 className="min-w-0 break-words text-sm leading-6 font-bold">{test.name}</h3>
-                      <Badge variant="outline" className={test.status === "Berlangsung" ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : test.status === "Berakhir" ? "bg-muted text-muted-foreground" : "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200"}>{test.status}</Badge>
+                      <Badge variant="outline" className={test.status === "Berlangsung" ? "border-border bg-accent text-accent-foreground" : test.status === "Berakhir" ? "bg-muted text-muted-foreground" : "border-blue-200 bg-blue-50 text-blue-800 dark:border-blue-800 dark:bg-blue-950 dark:text-blue-200"}>{test.status}</Badge>
                     </div>
                     {test.tags.length > 0 && (
                       <div className="mt-1.5 flex flex-wrap gap-1">
@@ -132,7 +132,7 @@ export default async function ParticipantPage({ searchParams }: Props) {
                     {test.attemptId ? test.status === "Berlangsung" && !test.attemptCompleted ? (
                       <Button asChild size="sm" className="mt-4"><Link prefetch={false} href={`/peserta/pengerjaan/${test.attemptId}`}>Lanjutkan tes</Link></Button>
                     ) : <>
-                      {test.retakePermissionId && <p className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs leading-5 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"><strong>Izin mengulang tersedia.</strong> Satu kali, dengan batas akhir yang sama. Jawaban baru dimulai kosong.</p>}
+                      {test.retakePermissionId && <p className="mt-4 rounded-xl border border-border bg-accent px-3 py-2 text-xs leading-5 text-accent-foreground"><strong>Izin mengulang tersedia.</strong> Satu kali, dengan batas akhir yang sama. Jawaban baru dimulai kosong.</p>}
                       <div className="flex flex-wrap items-start gap-x-2"><ParticipantStatusDialog attemptId={test.attemptId} testName={test.name} runLabel={test.label} />
                         {test.retakePermissionId && <StartForm tokenLockSeconds={view.tokenLockSeconds} runId={test.id} testName={test.name} testTags={test.tags} runLabel={test.label} initialOpen={false} retakePermissionId={test.retakePermissionId} finalRevision={test.finalRevision} />}</div>
                     </>

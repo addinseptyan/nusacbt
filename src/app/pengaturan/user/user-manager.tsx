@@ -362,7 +362,7 @@ export function UserManager({
                     <td className="py-3.5 pr-4">
                       <div className="flex flex-wrap items-center gap-1.5">
                         {user.isActive ? (
-                          <Badge variant="secondary" className="rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300">
+                          <Badge variant="secondary" className="rounded-full bg-accent0/12 text-accent-foreground">
                             Aktif
                           </Badge>
                         ) : (

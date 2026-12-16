@@ -48,6 +48,6 @@ export function ScoreCategoryControl({ kind, visible, revision }: ScoreCategory)
         </DialogContent>
       </Dialog>
     </div>
-    {message && <p role="status" className="mt-2 text-xs font-semibold text-emerald-700 dark:text-emerald-300">{message}</p>}
+    {message && <p role="status" className="mt-2 text-xs font-semibold text-accent-foreground">{message}</p>}
   </section>;
 }

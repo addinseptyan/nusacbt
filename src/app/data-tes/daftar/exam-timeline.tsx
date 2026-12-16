@@ -32,7 +32,7 @@ const serverReady = () => false;
 const HEADER_HEIGHT = 52, MIN_DAY_HEIGHT = 124, LANE_HEIGHT = 44;
 const labels: Record<ExamRunKind, string> = { regular: "Reguler", makeup: "Susulan", remedial: "Remidi" };
 const colors: Record<ExamRunKind | "base", { card: string; line: string; dot: string }> = {
-  regular: { card: "border-emerald-300 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100", line: "bg-emerald-600 dark:bg-emerald-400", dot: "bg-emerald-600" },
+  regular: { card: "border-border bg-accent text-accent-foreground", line: "bg-primary", dot: "bg-primary" },
   makeup: { card: "border-blue-300 bg-blue-50 text-blue-950 dark:border-blue-700 dark:bg-blue-950 dark:text-blue-100", line: "bg-blue-600 dark:bg-blue-400", dot: "bg-blue-600" },
   remedial: { card: "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100", line: "bg-amber-600 dark:bg-amber-400", dot: "bg-amber-600" },
   base: { card: "border-slate-300 bg-slate-100 text-slate-950 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100", line: "bg-slate-500 dark:bg-slate-400", dot: "bg-slate-500" },

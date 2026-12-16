@@ -37,8 +37,8 @@ export function ParticipantStatusDialog({ attemptId, testName, runLabel }: { att
         {result && !result.ok && <div role="alert" className="rounded-xl bg-destructive/5 p-3 text-sm text-destructive">{result.error} {result.login && <Link className="underline" href="/peserta/login?sesi=berakhir">Masuk kembali</Link>}</div>}
         {result?.ok && result.state === "working" && <div className="rounded-xl bg-amber-50 p-4 text-sm text-amber-950 dark:bg-amber-950/50 dark:text-amber-100"><p>Tes masih berlangsung.</p><Button asChild size="sm" className="mt-3"><Link href={`/peserta/pengerjaan/${attemptId}`}>Lanjutkan tes</Link></Button></div>}
         {result?.ok && result.state === "finished" && <div className="space-y-3">
-          <p className="rounded-xl bg-emerald-50 p-4 text-sm leading-6 text-emerald-950 dark:bg-emerald-950/40 dark:text-emerald-100">{result.reason === "time_expired" ? "Waktu tes habis. Jawaban tersimpan telah dikumpulkan otomatis." : "Jawaban tersimpan telah dikumpulkan."}</p>
-          {result.score !== null ? <div className="rounded-xl border border-emerald-200 p-4 dark:border-emerald-800"><p className="text-xs font-semibold text-muted-foreground">Nilai pengerjaan</p><ScoreReveal score={result.score} /><p className="mt-1 text-xs text-muted-foreground">Nilai satu pengerjaan, bukan nilai akhir gabungan.</p></div>
+          <p className="rounded-xl bg-accent p-4 text-sm leading-6 text-accent-foreground">{result.reason === "time_expired" ? "Waktu tes habis. Jawaban tersimpan telah dikumpulkan otomatis." : "Jawaban tersimpan telah dikumpulkan."}</p>
+          {result.score !== null ? <div className="rounded-xl border border-border p-4"><p className="text-xs font-semibold text-muted-foreground">Nilai pengerjaan</p><ScoreReveal score={result.score} /><p className="mt-1 text-xs text-muted-foreground">Nilai satu pengerjaan, bukan nilai akhir gabungan.</p></div>
             : <p className="text-sm text-muted-foreground">Nilai belum dibagikan oleh pengawas.</p>}
         </div>}
         <DialogFooter className="-mx-5 -mb-5 sm:-mx-6 sm:-mb-6">

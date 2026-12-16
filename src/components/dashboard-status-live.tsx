@@ -182,7 +182,7 @@ export function DashboardMonitoringCard() {
                   <td className="px-3 py-3 text-right tabular-nums text-muted-foreground">{row.notStartedCount}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums text-blue-700 dark:text-blue-300">{row.workingCount}</td>
                   <td className="px-3 py-3 text-right font-semibold tabular-nums text-amber-700 dark:text-amber-300">{row.waitingCount}</td>
-                  <td className="px-3 py-3 text-right font-semibold tabular-nums text-emerald-700 dark:text-emerald-300">{row.submittedCount}</td>
+                  <td className="px-3 py-3 text-right font-semibold tabular-nums text-accent-foreground">{row.submittedCount}</td>
                   <td className="px-3 py-3 text-right tabular-nums text-muted-foreground">{row.timeExpiredCount}</td>
                   <td className="px-3 py-3 text-right">
                     <Button asChild variant="outline" size="sm" className="h-7 rounded-lg px-2.5 text-[11px]">

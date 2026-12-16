@@ -34,7 +34,7 @@ export default async function PasswordPage({ searchParams }: { searchParams: Pro
   return (
     <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9">
       <div className="mb-6 flex items-start gap-3">
-        <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><KeyRound className="size-5" /></span>
+        <span className="mt-0.5 flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><KeyRound className="size-5" /></span>
         <div><p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data peserta</p><h1 className="mt-1 text-[26px] leading-tight font-bold tracking-tight sm:text-[30px]">Sandi Peserta</h1><p className="mt-2 text-[13px] leading-6 text-muted-foreground">Buat, lihat secara terbatas, dan reset sandi untuk satu periode.</p></div>
       </div>
       <PasswordManager key={data.selected?.id ?? "none"} data={data} />

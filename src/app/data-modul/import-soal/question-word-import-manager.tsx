@@ -152,7 +152,7 @@ function AnswerPart({ part, value, index, correct, questionNumber, disabled, onP
   onRemove: () => void;
 }) {
   const letter = choiceLabel(index);
-  return <div className={correct ? "flex min-w-0 items-start gap-2.5 rounded-xl border border-emerald-300 bg-emerald-50/60 p-2.5 dark:border-emerald-800 dark:bg-emerald-950/25" : "flex min-w-0 items-start gap-2.5 rounded-xl border border-border bg-card p-2.5"}>
+  return <div className={correct ? "flex min-w-0 items-start gap-2.5 rounded-xl border border-border bg-accent p-2.5" : "flex min-w-0 items-start gap-2.5 rounded-xl border border-border bg-card p-2.5"}>
     <button
       type="button"
       disabled={disabled}
@@ -161,8 +161,8 @@ function AnswerPart({ part, value, index, correct, questionNumber, disabled, onP
       aria-label={`Jadikan pilihan ${letter} kunci jawaban soal ${questionNumber}`}
       title={correct ? "Kunci jawaban (klik untuk membatalkan)" : "Klik untuk menjadikan kunci jawaban"}
       className={correct
-        ? "mt-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-emerald-700 text-xs font-extrabold text-white hover:bg-emerald-800 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-emerald-400 dark:text-emerald-950 dark:hover:bg-emerald-300"
-        : "mt-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted text-xs font-extrabold text-foreground hover:border-emerald-400 hover:text-emerald-800 disabled:cursor-not-allowed disabled:opacity-50"}
+        ? "mt-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg bg-primary text-xs font-extrabold text-white hover:bg-primary disabled:cursor-not-allowed disabled:opacity-50"
+        : "mt-1 flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-border bg-muted text-xs font-extrabold text-foreground hover:border-border hover:text-accent-foreground disabled:cursor-not-allowed disabled:opacity-50"}
     >{letter}</button>
     <div className="min-w-0 flex-1">
       <EditableRichPart
@@ -176,7 +176,7 @@ function AnswerPart({ part, value, index, correct, questionNumber, disabled, onP
       />
     </div>
     <div className="flex shrink-0 flex-col items-end gap-1">
-      {correct && <span className="whitespace-nowrap pt-1.5 text-xs font-bold text-emerald-800 dark:text-emerald-200">✓ Kunci Jawaban</span>}
+      {correct && <span className="whitespace-nowrap pt-1.5 text-xs font-bold text-accent-foreground">✓ Kunci Jawaban</span>}
       <Button type="button" variant="ghost" size="icon-sm" disabled={disabled} onClick={onRemove} aria-label={`Hapus pilihan ${letter} soal ${questionNumber}`} title="Hapus pilihan">
         <X className="size-3.5" />
       </Button>
@@ -199,12 +199,12 @@ function QuestionCard({ question, busy, edited, onChange, onAddOption, onRemoveO
   const frame = !question.included
     ? "border-border bg-muted/20 opacity-80"
     : ready
-      ? "border-emerald-200 border-l-[3px] border-l-emerald-500 bg-card dark:border-emerald-900/70"
+      ? "border-border border-l-[3px] border-l-primary bg-card"
       : "border-rose-200 border-l-[3px] border-l-rose-500 bg-card dark:border-rose-900/70";
   const status: ReactNode = !question.included
     ? <Badge variant="secondary" className="rounded-full">Dikecualikan</Badge>
     : ready
-      ? <Badge className="rounded-full bg-emerald-700 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:text-emerald-950"><CheckCircle2 className="size-3" /> Siap Import</Badge>
+      ? <Badge className="rounded-full bg-primary text-white hover:bg-primary"><CheckCircle2 className="size-3" /> Siap Import</Badge>
       : <Badge variant="outline" className="rounded-full border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-200"><CircleAlert className="size-3" /> Perlu diperiksa</Badge>;
 
   return <li className={`min-w-0 overflow-hidden rounded-2xl border ${frame}`}>
@@ -225,7 +225,7 @@ function QuestionCard({ question, busy, edited, onChange, onAddOption, onRemoveO
         <div className="flex flex-wrap items-center justify-between gap-2">
           <p className="font-bold text-amber-900 dark:text-amber-100">⚠ Catatan dari dokumen Word</p>
           <Label className="flex cursor-pointer items-center gap-1.5 font-semibold text-amber-900 dark:text-amber-100">
-            <FormCheckbox checked={question.reviewed} disabled={busy || !question.included} onChange={(event) => onSetReviewed(event.currentTarget.checked)} aria-label={`Tandai catatan Word soal ${question.number} sudah ditinjau`} className="size-4 accent-emerald-700" />
+            <FormCheckbox checked={question.reviewed} disabled={busy || !question.included} onChange={(event) => onSetReviewed(event.currentTarget.checked)} aria-label={`Tandai catatan Word soal ${question.number} sudah ditinjau`} className="size-4 accent-primary" />
             Sudah ditinjau
           </Label>
         </div>
@@ -284,7 +284,7 @@ function SummaryChip({ tone, children }: { tone: "info" | "ok" | "bad" | "muted"
   const toneClass = tone === "info"
     ? "border-border bg-accent text-accent-foreground dark:border-border dark:bg-accent/40 dark:text-accent-foreground"
     : tone === "ok"
-      ? "border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"
+      ? "border-border bg-accent text-accent-foreground"
       : tone === "bad"
         ? "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-200"
         : "border-border bg-muted/40 text-muted-foreground";
@@ -399,11 +399,11 @@ export function QuestionWordImportManager({ topics }: { topics: QuestionTopicOpt
     <Alert className="min-w-0 rounded-2xl border-border bg-accent px-4 py-3 text-accent-foreground dark:bg-accent/40"><Info className="size-4 text-primary" /><AlertTitle className="text-[12px] font-bold">Tinjau, edit, lalu simpan</AlertTitle><AlertDescription className="mt-0.5 break-words text-[12px] leading-5 text-accent-foreground/80">Semua draf soal yang dapat dikenali akan ditampilkan. Lengkapi prompt, lima pilihan, dan satu kunci jawaban; soal yang tidak ingin diimpor bisa dikeluarkan. Tidak ada perubahan sebelum Anda menyimpan.</AlertDescription></Alert>
     {topics.length === 0 && <Alert><Info className="size-4" /><AlertTitle>Siapkan kategori</AlertTitle><AlertDescription>Tambahkan <Link href="/data-modul/topik" className="underline">topik atau mata pelajaran</Link> terlebih dahulu.</AlertDescription></Alert>}
     {error && <Alert variant="destructive" role="alert" className="min-w-0 rounded-2xl"><CircleAlert className="size-4" /><AlertTitle>Perlu diperiksa</AlertTitle><AlertDescription className="break-words">{error}</AlertDescription></Alert>}
-    {completed && <Alert role="status" className="rounded-2xl border-emerald-200 bg-emerald-50 text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-100"><CheckCircle2 className="size-4" /><AlertTitle>Impor selesai</AlertTitle><AlertDescription>{completed.alreadySaved ? "Pratinjau ini sebelumnya sudah tersimpan; tidak ada soal ganda yang ditambahkan." : `${completed.count} soal berhasil ditambahkan.`} <Link href="/data-modul/soal" className="font-semibold underline">Lihat Bank Soal</Link>.</AlertDescription></Alert>}
+    {completed && <Alert role="status" className="rounded-2xl border-border bg-accent text-accent-foreground"><CheckCircle2 className="size-4" /><AlertTitle>Impor selesai</AlertTitle><AlertDescription>{completed.alreadySaved ? "Pratinjau ini sebelumnya sudah tersimpan; tidak ada soal ganda yang ditambahkan." : `${completed.count} soal berhasil ditambahkan.`} <Link href="/data-modul/soal" className="font-semibold underline">Lihat Bank Soal</Link>.</AlertDescription></Alert>}
 
     <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.1fr)_minmax(250px,0.9fr)]">
       <Card className="min-w-0 gap-0 overflow-visible rounded-2xl p-4 ring-1 ring-border sm:p-5">
-        <div className="flex min-w-0 items-center gap-2.5"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><UploadCloud className="size-4" /></span><div className="min-w-0"><h2 className="text-sm font-bold">Pilih file dan kategori</h2><p className="text-[11px] text-muted-foreground">File .docx · maksimal 6 MiB · hingga 100 soal</p></div></div>
+        <div className="flex min-w-0 items-center gap-2.5"><span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"><UploadCloud className="size-4" /></span><div className="min-w-0"><h2 className="text-sm font-bold">Pilih file dan kategori</h2><p className="text-[11px] text-muted-foreground">File .docx · maksimal 6 MiB · hingga 100 soal</p></div></div>
         <form onSubmit={handlePreview} className="mt-4 min-w-0 space-y-3.5">
           <div className="min-w-0 space-y-1.5">
             <Label htmlFor="question-import-topic" className="text-xs font-semibold">Topik / mata pelajaran <span className="text-destructive">*</span></Label>

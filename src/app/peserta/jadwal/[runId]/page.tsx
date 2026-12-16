@@ -31,7 +31,7 @@ export default async function StartExamPage({ params }: { params: Promise<{ runI
       </div>
       <Card className="gap-0 rounded-[22px] p-5 sm:p-8">
         <div className="flex items-start gap-3">
-          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-200"><KeyRound className="size-5" /></span>
+          <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><KeyRound className="size-5" /></span>
           <div className="min-w-0">
             <p className="text-xs font-semibold text-muted-foreground">PERSIAPAN TES</p>
             <h1 className="mt-1 break-words text-2xl font-bold">{screen.name}</h1>

@@ -101,9 +101,9 @@ const RUN_SUMMARY_KINDS = [
   {
     key: "regular",
     label: "Reguler",
-    dot: "bg-emerald-600 dark:bg-emerald-400",
-    published: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100",
-    draft: "border-emerald-300 bg-emerald-50/40 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/35 dark:text-emerald-200",
+    dot: "bg-primary",
+    published: "border-border bg-accent text-accent-foreground",
+    draft: "border-border bg-accent text-accent-foreground",
   },
   {
     key: "makeup",

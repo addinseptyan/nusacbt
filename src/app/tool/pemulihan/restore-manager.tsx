@@ -164,9 +164,9 @@ export function RestoreManager({ data }: { data: ToolDashboardData }) {
       {restoreDoneMessage && (
         <Alert
           role="status"
-          className="rounded-2xl border-emerald-300 bg-emerald-50/80 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-100"
+          className="rounded-2xl border-border bg-accent text-accent-foreground"
         >
-          <CheckCircle2 className="size-4 text-emerald-600 dark:text-emerald-300" />
+          <CheckCircle2 className="size-4 text-primary" />
           <AlertTitle className="font-bold">Pemulihan berhasil</AlertTitle>
           <AlertDescription>{restoreDoneMessage}</AlertDescription>
         </Alert>
@@ -265,7 +265,7 @@ export function RestoreManager({ data }: { data: ToolDashboardData }) {
               variant={preview.canRestore ? "secondary" : "destructive"}
               className={
                 preview.canRestore
-                  ? "rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+                  ? "rounded-full bg-accent text-accent-foreground"
                   : "rounded-full"
               }
             >

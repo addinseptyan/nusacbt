@@ -45,12 +45,12 @@ const kindColors: Record<ExamRunKind, {
   divider: string;
 }> = {
   regular: {
-    section: "border-emerald-300 bg-emerald-50/45 dark:border-emerald-800 dark:bg-emerald-950/25",
-    header: "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/75 dark:text-emerald-100",
-    dot: "bg-emerald-600 dark:bg-emerald-400",
-    badge: "border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-900/70 dark:text-emerald-100",
-    thead: "border-emerald-200 bg-emerald-100/60 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200",
-    divider: "divide-emerald-200/70 dark:divide-emerald-800/60",
+    section: "border-border bg-accent",
+    header: "border-border bg-accent text-accent-foreground",
+    dot: "bg-primary",
+    badge: "border-border bg-accent text-accent-foreground",
+    thead: "border-border bg-accent text-accent-foreground",
+    divider: "divide-border",
   },
   makeup: {
     section: "border-blue-300 bg-blue-50/45 dark:border-blue-800 dark:bg-blue-950/25",
@@ -231,11 +231,11 @@ function RunActionDialog({test,run,students,planRevision,operation,onClose}:{tes
 
 function RunStatusBadge({ published }: { published: boolean }) {
   return <Badge variant="outline" data-status={published ? "published" : "draft"} className={published
-    ? "border-emerald-400 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200"
+    ? "border-border bg-accent text-accent-foreground"
     : "border-amber-400 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"}>
     <span aria-hidden="true" className="relative inline-flex size-1.5 shrink-0">
       {!published && <span className="absolute inline-flex size-full rounded-full bg-amber-500 opacity-60 motion-safe:animate-ping motion-safe:[animation-iteration-count:3]" />}
-      <span className={`relative inline-flex size-1.5 rounded-full ${published ? "bg-emerald-600 dark:bg-emerald-400" : "bg-amber-600 dark:bg-amber-400"}`} />
+      <span className={`relative inline-flex size-1.5 rounded-full ${published ? "bg-primary" : "bg-amber-600 dark:bg-amber-400"}`} />
     </span>
     {published ? "Dirilis" : "Draf"}
   </Badge>;

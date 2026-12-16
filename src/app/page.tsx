@@ -70,7 +70,7 @@ export default async function DashboardPage() {
         : "Database belum tersedia",
       href: "/data-peserta/siswa",
       icon: UsersRound,
-      color: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300",
+      color: "bg-accent text-primary",
     },
     {
       title: "Bank soal",
@@ -111,7 +111,7 @@ export default async function DashboardPage() {
           status: data.activeYearName && data.activeLoginPeriodCount > 0 && data.unmappedPeriods === 0 ? "Siap" : "Perlu diatur",
           ready: Boolean(data.activeYearName && data.activeLoginPeriodCount > 0 && data.unmappedPeriods === 0),
           href: data.activeYearName ? "/data-peserta/periode" : "/data-peserta/tahun-ajaran",
-          color: "bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300",
+          color: "bg-accent text-primary",
         },
         {
           number: "02",
@@ -301,7 +301,7 @@ export default async function DashboardPage() {
                   <ArrowDownToLine className="size-4 text-muted-foreground" />
                 </a>
                 <a href="/api/templates/peserta" download className="flex items-center gap-3 rounded-xl border border-border p-3 transition-colors hover:bg-muted/60">
-                  <span className="flex size-9 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300"><FileSpreadsheet className="size-4" /></span>
+                  <span className="flex size-9 items-center justify-center rounded-lg bg-accent text-primary"><FileSpreadsheet className="size-4" /></span>
                   <span className="min-w-0 flex-1"><span className="block text-[12px] font-semibold">Template peserta</span><span className="mt-0.5 block text-[10px] text-muted-foreground">Excel · .xlsx</span></span>
                   <ArrowDownToLine className="size-4 text-muted-foreground" />
                 </a>

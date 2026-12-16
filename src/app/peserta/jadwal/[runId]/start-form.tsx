@@ -53,14 +53,14 @@ export function StartForm({ runId, testName, testTags, runLabel, initialOpen = t
         onEscapeKeyDown={(event) => { if (pending) event.preventDefault(); }} onInteractOutside={(event) => { if (pending) event.preventDefault(); }}>
         <DialogHeader className="gap-0 text-left">
           <div className="flex items-center gap-3">
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300"><KeyRound className="size-5" aria-hidden="true" /></span>
-            <div className="min-w-0 flex-1"><p className="text-[10px] font-bold tracking-[0.12em] text-emerald-700 uppercase dark:text-emerald-300">Akses pengerjaan</p><DialogTitle className="mt-0.5 text-base leading-5 font-bold">Masukkan token ujian</DialogTitle></div>
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><KeyRound className="size-5" aria-hidden="true" /></span>
+            <div className="min-w-0 flex-1"><p className="text-[10px] font-bold tracking-[0.12em] text-accent-foreground uppercase">Akses pengerjaan</p><DialogTitle className="mt-0.5 text-base leading-5 font-bold">Masukkan token ujian</DialogTitle></div>
             <Button type="button" variant="ghost" size="icon-sm" className="text-muted-foreground" aria-label="Tutup" disabled={pending} onClick={() => changeOpen(false)}><X className="size-4" aria-hidden="true" /></Button>
           </div>
           <DialogDescription className="mt-2 text-[13px] leading-5">{retakePermissionId ? "Izin ini berlaku satu kali. Masukkan token untuk memulai ulang; batas akhir tetap sama dan jawaban dimulai kosong." : "Masukkan enam angka dari pengawas untuk membuka tes."}</DialogDescription>
         </DialogHeader>
         {testName && <div className="flex min-w-0 items-start gap-2.5 rounded-2xl border bg-muted/35 p-2.5">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-background text-emerald-700 dark:text-emerald-300"><ClipboardList className="size-4" aria-hidden="true" /></span>
+          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-background text-accent-foreground"><ClipboardList className="size-4" aria-hidden="true" /></span>
           <div className="min-w-0"><p className="text-[10px] font-bold tracking-[0.08em] text-muted-foreground uppercase">Tes yang akan dimulai</p><p className="mt-0.5 break-words text-sm leading-5 font-semibold">{testName}</p>{testTags && testTags.length > 0 && <div className="mt-1 flex flex-wrap gap-1">{testTags.map((tag) => <Badge key={tag} variant="secondary" className="rounded-full px-1.5 py-0 text-[10px]">{tag}</Badge>)}</div>}{runLabel && <p className="mt-0.5 break-words text-xs leading-4 text-muted-foreground">{runLabel}</p>}</div>
         </div>}
         <LockNotice remaining={lock.remaining} reason={lock.reason} title="Token sementara terkunci" hint="Tombol mulai tes aktif kembali setelah waktu habis." />
@@ -71,10 +71,10 @@ export function StartForm({ runId, testName, testTags, runLabel, initialOpen = t
           <input type="hidden" name="runId" value={runId} /><input type="hidden" name="expectedFinalRevision" value={finalRevision} />
           {retakePermissionId && <input type="hidden" name="retakeId" value={retakePermissionId} />}
           <div className="flex items-center justify-between gap-3"><Label htmlFor={id} className="text-sm font-semibold">Token tes</Label><span aria-hidden="true" className="text-xs font-medium text-muted-foreground">{token.length} / 6 angka</span></div>
-          <div className="relative w-full rounded-xl focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-emerald-600 dark:focus-within:outline-emerald-400">
+          <div className="relative w-full rounded-xl focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-ring">
             <div aria-hidden="true" data-testid="token-slots" className="grid grid-cols-6 gap-1.5 sm:gap-2">
-              {Array.from({ length: 6 }, (_, index) => <span key={index} className={`relative flex h-12 min-w-0 items-center justify-center rounded-xl border text-xl font-bold tabular-nums sm:h-14 ${token[index] ? "border-emerald-400 bg-emerald-50 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-100" : "border-input bg-background text-muted-foreground/60"} ${focused && Math.min(caret, 5) === index ? "ring-2 ring-emerald-500/40" : ""}`}>
-                {token[index] || "·"}{focused && Math.min(caret, 5) === index && <i data-testid="token-caret" className={`token-caret pointer-events-none absolute h-6 w-0.5 rounded-full bg-emerald-700 dark:bg-emerald-300 ${caret === 6 ? "right-2" : token[index] ? "left-2" : "left-1/2"}`} />}
+              {Array.from({ length: 6 }, (_, index) => <span key={index} className={`relative flex h-12 min-w-0 items-center justify-center rounded-xl border text-xl font-bold tabular-nums sm:h-14 ${token[index] ? "border-border bg-accent text-accent-foreground" : "border-input bg-background text-muted-foreground/60"} ${focused && Math.min(caret, 5) === index ? "ring-2 ring-ring/40" : ""}`}>
+                {token[index] || "·"}{focused && Math.min(caret, 5) === index && <i data-testid="token-caret" className={`token-caret pointer-events-none absolute h-6 w-0.5 rounded-full bg-primary ${caret === 6 ? "right-2" : token[index] ? "left-2" : "left-1/2"}`} />}
               </span>)}
             </div>
             <Input ref={input} id={id} name="token" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={token} disabled={pending}

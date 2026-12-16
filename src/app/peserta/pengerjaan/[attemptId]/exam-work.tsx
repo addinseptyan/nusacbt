@@ -33,7 +33,7 @@ function questionStatus(item: NavigationItem) {
   return item.doubtful ? `ragu-ragu, ${item.answered ? "terjawab" : "belum dijawab"}` : item.answered ? "terjawab" : "belum dijawab";
 }
 function questionColor(item: NavigationItem) {
-  return item.doubtful ? "border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-900 dark:text-amber-100" : item.answered ? "border-emerald-300 bg-emerald-100 text-emerald-950 dark:border-emerald-700 dark:bg-emerald-900 dark:text-emerald-100" : "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
+  return item.doubtful ? "border-amber-300 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-900 dark:text-amber-100" : item.answered ? "border-border bg-accent text-accent-foreground" : "border-slate-200 bg-slate-100 text-slate-800 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100";
 }
 
 function remainingText(seconds: number) {
@@ -185,7 +185,7 @@ export function ExamWork({ view }: { view: WorkingView }) {
   const base = `/peserta/pengerjaan/${view.attemptId}`;
   const image = (slot: string) => `${base}/gambar/${view.position}/${slot}`;
   const legend = [
-    { label: "Sudah dijawab", count: answeredClear, color: "border-emerald-300 bg-emerald-100 dark:border-emerald-700 dark:bg-emerald-900" },
+    { label: "Sudah dijawab", count: answeredClear, color: "border-border bg-accent" },
     { label: "Ragu-ragu", count: doubtfulCount, color: "border-amber-300 bg-amber-100 dark:border-amber-700 dark:bg-amber-900" },
     { label: "Belum dijawab", count: unansweredClear, color: "border-slate-300 bg-slate-100 dark:border-slate-600 dark:bg-slate-800" },
     { label: "Soal aktif", count: null, color: "border-background bg-background ring-2 ring-primary ring-offset-1 ring-offset-card" },
@@ -197,7 +197,7 @@ export function ExamWork({ view }: { view: WorkingView }) {
           <div className="min-w-0"><p className="whitespace-nowrap text-[10px] font-bold tracking-[0.12em] text-muted-foreground uppercase">NusaCBT<span className="hidden sm:inline"> · Ujian</span></p><p className="truncate text-xs font-bold sm:text-sm" title={`${view.testName} · ${view.runLabel}`}>{view.testName}</p></div></div>
 
         <div className="relative hidden min-w-0 max-w-[280px] flex-1 items-center gap-2.5 overflow-hidden rounded-2xl border border-white/60 bg-white/50 py-1 pl-1.5 pr-3.5 shadow-[0_8px_24px_-12px_rgba(15,23,42,0.35),inset_0_1px_0_rgba(255,255,255,0.7)] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.06] dark:shadow-[0_8px_24px_-12px_rgba(0,0,0,0.7),inset_0_1px_0_rgba(255,255,255,0.08)] md:flex" data-testid="exam-identity">
-          <span aria-hidden="true" className="pointer-events-none absolute -right-6 -top-8 size-24 rounded-full bg-emerald-300/50 blur-2xl dark:bg-emerald-500/20" /><span aria-hidden="true" className="pointer-events-none absolute -bottom-7 left-10 size-16 rounded-full bg-sky-300/50 blur-xl dark:bg-sky-500/15" /><span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/70 via-white/10 to-transparent dark:from-white/10 dark:via-transparent" /><span aria-hidden="true" className="relative flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/90 to-primary text-[11px] font-extrabold tracking-[-0.02em] text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_2px_6px_-2px_rgba(0,0,0,0.4)]">{initialsOf(view.participant.name)}</span>
+          <span aria-hidden="true" className="pointer-events-none absolute -right-6 -top-8 size-24 rounded-full bg-success/10 blur-2xl" /><span aria-hidden="true" className="pointer-events-none absolute -bottom-7 left-10 size-16 rounded-full bg-sky-300/50 blur-xl dark:bg-sky-500/15" /><span aria-hidden="true" className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/70 via-white/10 to-transparent dark:from-white/10 dark:via-transparent" /><span aria-hidden="true" className="relative flex size-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-primary/90 to-primary text-[11px] font-extrabold tracking-[-0.02em] text-primary-foreground shadow-[inset_0_1px_0_rgba(255,255,255,0.35),0_2px_6px_-2px_rgba(0,0,0,0.4)]">{initialsOf(view.participant.name)}</span>
           <div className="relative min-w-0 leading-tight">
             <p className="truncate text-sm font-bold" title={view.participant.name}>{view.participant.name}</p>
             <p className="truncate font-mono text-[11px] tracking-wide text-muted-foreground" title={view.participant.nisn}>NISN {view.participant.nisn}</p>
@@ -214,7 +214,7 @@ export function ExamWork({ view }: { view: WorkingView }) {
             <span className="text-muted-foreground">({view.total ? Math.round(100 * confirmedAnswered / view.total) : 0}%)</span>
           </div>
           <div className="mt-1 flex h-1.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
-            <span className="bg-emerald-600" style={{ width: `${100 * answeredClear / view.total}%` }} /><span className="bg-amber-400" style={{ width: `${100 * doubtfulCount / view.total}%` }} /><span className="bg-slate-300 dark:bg-slate-600" style={{ width: `${100 * unansweredClear / view.total}%` }} />
+            <span className="bg-primary" style={{ width: `${100 * answeredClear / view.total}%` }} /><span className="bg-amber-400" style={{ width: `${100 * doubtfulCount / view.total}%` }} /><span className="bg-slate-300 dark:bg-slate-600" style={{ width: `${100 * unansweredClear / view.total}%` }} />
           </div>
         </div>
         <Button type="button" size="sm" aria-label="Kumpulkan atau akhiri tes" disabled={!hydrated || blocked} onClick={() => void checkSubmission()}
@@ -232,7 +232,7 @@ export function ExamWork({ view }: { view: WorkingView }) {
       <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_300px]">
         <section className="min-w-0 rounded-[20px] border bg-card p-3.5 sm:rounded-[22px] sm:p-5" aria-labelledby="question-heading">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5 sm:gap-3 sm:pb-3"><h1 id="question-heading" className="text-base font-bold sm:text-lg">Soal {view.position} <span className="text-xs font-normal text-muted-foreground sm:text-sm">/ {view.total}</span></h1>
-            <span role="status" aria-live="polite" className={`text-xs font-semibold ${mode === "unsaved" || mode === "submit-unknown" ? "text-destructive" : "text-emerald-700 dark:text-emerald-300"}`}>
+            <span role="status" aria-live="polite" className={`text-xs font-semibold ${mode === "unsaved" || mode === "submit-unknown" ? "text-destructive" : "text-accent-foreground"}`}>
               {mode === "saving" ? pendingKind === "doubt" ? "Menyimpan tanda ragu…" : "Menyimpan jawaban…" : mode === "unsaved" ? "Belum dikonfirmasi tersimpan" : mode === "checking" ? "Memeriksa pengumpulan…" : mode === "submitting" ? "Menyelesaikan tes…" : mode === "submit-unknown" ? "Status perlu diperiksa" : mode === "navigating" ? "Memuat halaman…" : confirmed ? "Tersimpan di server" : confirmedDoubt ? "Tanda ragu tersimpan" : "Belum dijawab"}
             </span></div>
           <div className="mt-3 text-[15px] leading-6"><QuestionRichDisplay document={view.question.promptRich} fallback={view.question.prompt}
@@ -240,7 +240,7 @@ export function ExamWork({ view }: { view: WorkingView }) {
               image={view.question.hasPromptImage ? <img src={image("prompt")} alt="Gambar soal" className="mt-3 h-auto max-h-[480px] max-w-full rounded-lg object-contain" /> : null} /></div>
           <fieldset className="mt-3 space-y-2 sm:space-y-1.5" disabled={!hydrated || blocked || seconds === 0}>
             <legend className="mb-2 text-sm font-semibold">Pilih satu jawaban</legend>
-            <RadioGroup value={selected ?? ""} onValueChange={(v) => void save(v)} name={`question-${view.position}`} className="grid gap-2.5 sm:gap-3">{view.question.options.map((option) => <Label key={option.id} className={`flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm leading-5 transition-colors has-[:disabled]:cursor-not-allowed sm:gap-3 sm:py-2 ${selected === option.id ? "border-emerald-600 bg-emerald-50 dark:border-emerald-500 dark:bg-emerald-950/40" : "bg-background hover:bg-muted/40"}`}>
+            <RadioGroup value={selected ?? ""} onValueChange={(v) => void save(v)} name={`question-${view.position}`} className="grid gap-2.5 sm:gap-3">{view.question.options.map((option) => <Label key={option.id} className={`flex min-w-0 cursor-pointer items-center gap-2.5 rounded-xl border px-3 py-2.5 text-sm leading-5 transition-colors has-[:disabled]:cursor-not-allowed sm:gap-3 sm:py-2 ${selected === option.id ? "border-primary bg-accent" : "bg-background hover:bg-muted/40"}`}>
               <RadioGroupItem value={option.id} className="shrink-0" />
               <span className="font-bold">{option.label}.</span><span className="min-w-0 flex-1"><QuestionRichDisplay document={option.rich} fallback={option.text} />
                 {option.hasImage && <img src={image(option.id)} alt={`Gambar pilihan ${option.label}`} className="mt-2 h-auto max-h-[320px] max-w-full rounded-lg object-contain" />}</span>
@@ -287,9 +287,9 @@ export function ExamWork({ view }: { view: WorkingView }) {
         </section>
         <aside data-testid="exam-number-panel" className="hidden rounded-[20px] border bg-card p-3.5 sm:rounded-[22px] sm:p-4 lg:sticky lg:top-32 lg:block lg:max-h-[calc(100dvh-13rem)] lg:overflow-y-auto xl:top-24 xl:max-h-[calc(100dvh-10rem)]">
 
-          <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-bold">Navigasi soal</h2><p className="mt-0.5 text-xs text-muted-foreground lg:mt-1">{confirmedAnswered} dari {view.total} terjawab</p></div><span className="rounded-full bg-emerald-50 px-2.5 py-1 text-xs font-bold text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200">{view.total ? Math.round(100 * confirmedAnswered / view.total) : 0}%</span></div>
+          <div className="flex items-start justify-between gap-2"><div><h2 className="text-sm font-bold">Navigasi soal</h2><p className="mt-0.5 text-xs text-muted-foreground lg:mt-1">{confirmedAnswered} dari {view.total} terjawab</p></div><span className="rounded-full bg-accent px-2.5 py-1 text-xs font-bold text-accent-foreground">{view.total ? Math.round(100 * confirmedAnswered / view.total) : 0}%</span></div>
           <div role="img" aria-label={`Progres status: ${answeredClear} sudah dijawab tanpa ragu, ${doubtfulCount} ragu-ragu, ${unansweredClear} belum dijawab`} className="mt-2.5 flex h-2.5 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800 lg:mt-3">
-            <span className="bg-emerald-600" style={{ width: `${100 * answeredClear / view.total}%` }} /><span className="bg-amber-400" style={{ width: `${100 * doubtfulCount / view.total}%` }} /><span className="bg-slate-300 dark:bg-slate-600" style={{ width: `${100 * unansweredClear / view.total}%` }} />
+            <span className="bg-primary" style={{ width: `${100 * answeredClear / view.total}%` }} /><span className="bg-amber-400" style={{ width: `${100 * doubtfulCount / view.total}%` }} /><span className="bg-slate-300 dark:bg-slate-600" style={{ width: `${100 * unansweredClear / view.total}%` }} />
           </div>
           <ul aria-label="Keterangan status soal" className="mt-2.5 grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] leading-4 lg:mt-3 lg:gap-y-2">
             {legend.map((item) => <li key={item.label} className="flex min-w-0 items-center gap-2"><span aria-hidden="true" className={`size-3.5 shrink-0 rounded border ${item.color}`} /><span>{item.label}{item.count !== null ? ` (${item.count})` : ""}</span></li>)}
