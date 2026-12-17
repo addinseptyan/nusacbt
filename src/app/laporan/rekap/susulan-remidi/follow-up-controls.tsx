@@ -35,6 +35,16 @@ export function FollowUpControls({ periods, periodId, kkmInput }: {
   const [draft, setDraft] = useState(kkmInput);
   const [applied, setApplied] = useState(kkmInput);
   const [pending, startTransition] = useTransition();
+  // Nilai KKM dari props yang sudah diproses. Dipakai untuk menyinkronkan kolom saat URL berubah dari luar.
+  const [syncedKkm, setSyncedKkm] = useState(kkmInput);
+  if (kkmInput !== syncedKkm) {
+    setSyncedKkm(kkmInput);
+    // Hanya menimpa kolom bila tidak ada edit yang belum terkirim, agar ketikan pengguna tidak hilang.
+    if (draft === applied) {
+      setDraft(kkmInput);
+      setApplied(kkmInput);
+    }
+  }
 
   const navigate = useCallback((nextPeriod: string, nextKkm: string) => {
     const params = new URLSearchParams();

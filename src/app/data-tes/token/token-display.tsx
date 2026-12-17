@@ -72,7 +72,7 @@ export function TokenCode({ token, label, now }: { token: AccessTokenRecord | nu
   return <div className="flex min-w-0 flex-wrap items-center gap-2">
     <span aria-label={label} className={code ? `font-mono text-xl font-bold tracking-[0.16em] ${inactive ? "text-muted-foreground" : "text-foreground"}` : "text-xs font-medium text-muted-foreground"}>{text}</span>
     {inactive && <Badge variant="secondary" className="border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{status} · tidak berlaku</Badge>}
-    {code && !inactive && <Button type="button" variant="ghost" size="icon-sm" aria-label={`Salin ${label.toLowerCase()}`} onClick={copy}><Copy className="size-4" /></Button>}
+    {code && !inactive && <Button type="button" variant="ghost" size="icon" className="size-9" aria-label={`Salin ${label.toLowerCase()}`} onClick={copy}><Copy className="size-4" /></Button>}
     {token && code && !inactive && <LiveTokenButton token={token} label={label} />}
   </div>;
 }
@@ -96,7 +96,7 @@ export function LiveTokenProvider({ children }: { children: ReactNode }) {
 export function LiveTokenButton({ token, label }: { token: AccessTokenRecord; label: string }) {
   const opener = useContext(LiveTokenContext);
   const slotKey = token.scope === "global" ? "global" : `token:${token.id}`;
-  return <Button type="button" variant="ghost" size="icon-sm" aria-label={`Buka layar penuh ${label.toLowerCase()}`} onClick={() => opener?.open(slotKey, token)}><Maximize2 className="size-4" /></Button>;
+  return <Button type="button" variant="ghost" size="icon" className="size-9" aria-label={`Buka layar penuh ${label.toLowerCase()}`} onClick={() => opener?.open(slotKey, token)}><Maximize2 className="size-4" /></Button>;
 }
 
 // Modal di tab yang sama, 88% lebar dan tinggi jendela. Slot global selalu mengikuti token
