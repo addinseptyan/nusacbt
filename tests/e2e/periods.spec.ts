@@ -1,3 +1,4 @@
+import { choose, setDate } from "./native-controls";
 import { createHash, randomBytes, randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import pg from "pg";
@@ -36,15 +37,15 @@ test("admin dapat menambah, mengubah, dan menghapus periode dengan konfirmasi", 
     await expect(page.getByRole("heading", { name: "Periode Ujian" })).toBeVisible();
     await page.getByRole("button", { name: "Tambah periode" }).click();
     const editor = page.getByRole("dialog", { name: "Tambah periode" });
-    await editor.getByLabel(/Tahun ajaran/).selectOption(yearId);
+    await choose(editor.getByLabel(/Tahun ajaran/), yearId);
     await editor.getByLabel("Nama periode").fill(name);
-    await editor.getByLabel("Tanggal mulai").fill("2026-07-01");
-    await editor.getByLabel("Tanggal akhir").fill("2026-06-30");
+    await setDate(editor.getByLabel("Tanggal mulai"), "2026-07-01");
+    await setDate(editor.getByLabel("Tanggal akhir"), "2026-06-30");
     await editor.getByRole("button", { name: "Simpan periode" }).click();
     await expect(editor.getByRole("alert")).toContainText("Tanggal akhir tidak boleh lebih awal");
     expect((await client.query("SELECT 1 FROM exam_periods WHERE name = $1", [name])).rowCount).toBe(0);
 
-    await editor.getByLabel("Tanggal akhir").fill("2026-12-31");
+    await setDate(editor.getByLabel("Tanggal akhir"), "2026-12-31");
     const saveRequest = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/data-peserta/periode");
     await editor.getByRole("button", { name: "Simpan periode" }).click();
     const request = await saveRequest;
@@ -74,7 +75,7 @@ test("admin dapat menambah, mengubah, dan menghapus periode dengan konfirmasi", 
     await row.getByRole("button", { name: `Ubah periode ${name}` }).click();
     const edit = page.getByRole("dialog", { name: "Ubah periode" });
     await edit.getByLabel("Nama periode").fill(changedName);
-    await edit.getByLabel("Tanggal akhir").fill("");
+    await setDate(edit.getByLabel("Tanggal akhir"), "");
     await edit.getByRole("button", { name: "Simpan periode" }).click();
     await expect(edit).toBeHidden();
     row = page.getByRole("list", { name: "Daftar periode ujian" }).getByRole("listitem").filter({ hasText: changedName });
@@ -113,9 +114,9 @@ test("aksi menyimpan menolak sesi yang sudah dicabut", async ({ page }) => {
     await page.goto("/data-peserta/periode");
     await page.getByRole("button", { name: "Tambah periode" }).click();
     const editor = page.getByRole("dialog", { name: "Tambah periode" });
-    await editor.getByLabel(/Tahun ajaran/).selectOption(yearId);
+    await choose(editor.getByLabel(/Tahun ajaran/), yearId);
     await editor.getByLabel("Nama periode").fill(name);
-    await editor.getByLabel("Tanggal mulai").fill("2026-07-01");
+    await setDate(editor.getByLabel("Tanggal mulai"), "2026-07-01");
     await revokeCurrentSession(page, client);
     const actionResponse = page.waitForResponse((response) => response.request().method() === "POST" && new URL(response.url()).pathname === "/data-peserta/periode");
     await editor.getByRole("button", { name: "Simpan periode" }).click();

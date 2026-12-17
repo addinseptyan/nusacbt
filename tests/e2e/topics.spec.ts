@@ -1,3 +1,4 @@
+import { choose } from "./native-controls";
 import { createHash, randomBytes } from "node:crypto";
 import { expect, test, type Locator, type Page } from "@playwright/test";
 import pg from "pg";
@@ -447,10 +448,15 @@ test("pencarian dan paginasi bekerja pada daftar lebih dari satu halaman", async
     await expect(topicRow(page, names[23])).toBeVisible();
     await page.getByRole("button", { name: "Halaman sebelumnya" }).click();
     await expect(topicRow(page, names[0])).toBeVisible();
-    await search.fill(`${prefix} 25`);
-    await expect(page.getByText("Mata pelajaran tidak ditemukan")).toBeVisible();
-    await search.fill("%_");
-    await expect(page.getByText("Mata pelajaran tidak ditemukan")).toBeVisible();
+    // Pencarian bisa diketik sebelum hidrasi selesai; ulangi isian sampai hasil kosong tampil.
+    await expect(async () => {
+      await search.fill(`${prefix} 25`);
+      await expect(page.getByText("Mata pelajaran tidak ditemukan")).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
+    await expect(async () => {
+      await search.fill("%_");
+      await expect(page.getByText("Mata pelajaran tidak ditemukan")).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 30_000 });
   } finally { await cleanup(client, suffix); await client.end(); }
 });
 
@@ -485,10 +491,10 @@ test("pengurutan mata pelajaran mengikuti jumlah soal total sebelum dipaginasi",
     await expect(rows).toHaveCount(12);
     await expect(page.getByText("Halaman 1 dari 2 · 13 mata pelajaran")).toBeVisible();
     const sort = page.getByLabel("Urutkan daftar mata pelajaran");
-    await sort.selectOption("questions_desc");
+    await choose(sort, "questions_desc");
     await expect(rows.nth(0)).toContainText(names[12]);
     await expect(rows.nth(1)).toContainText(names[6]);
-    await sort.selectOption("questions_asc");
+    await choose(sort, "questions_asc");
     await expect(rows.nth(0)).toContainText(names[0]);
     await expect(rows.nth(11)).toContainText(names[6]);
     await page.getByRole("button", { name: "Halaman berikutnya" }).click();

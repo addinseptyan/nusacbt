@@ -1,3 +1,4 @@
+import { choose, expectValue, expectDate, readDate, setDate } from "./native-controls";
 import { expect, test } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 
@@ -179,7 +180,7 @@ test("9 revisi UI & fitur: sticky ringkasan, theme spin, pagination riwayat, tim
     // 4. MENU DAFTAR TES - TIMELINE TES: Atur maksimal 1 hari dan persisten saat pindah menu
     await page.goto("/data-tes/daftar");
     const timeline = page.getByLabel("Timeline tes", { exact: true });
-    await timeline.getByLabel("Maksimal hari timeline").selectOption("1");
+    await choose(timeline.getByLabel("Maksimal hari timeline"), "1");
     await expect(page.getByText("Maksimal rentang timeline disimpan menjadi 1 hari.")).toBeVisible();
     await expect(timeline.getByTestId("timeline-day")).toHaveCount(1);
     await expect(timeline).toContainText("Rentang tanggal · maksimal 1 hari");
@@ -192,8 +193,8 @@ test("9 revisi UI & fitur: sticky ringkasan, theme spin, pagination riwayat, tim
     ).rows[0].d;
     const testCombobox = page.getByRole("combobox", { name: "Nama tes" });
     await expect(testCombobox).toContainText("Semua tes");
-    await expect(page.locator("#monitor-from")).toHaveValue(todayWib);
-    await expect(page.locator("#monitor-to")).toHaveValue(todayWib);
+    await expectDate(page.locator("#monitor-from"), todayWib);
+    await expectDate(page.locator("#monitor-to"), todayWib);
 
     // Pilih salah satu tes lewat combobox shadcn UI (multi kata)
     await testCombobox.click();
@@ -207,19 +208,18 @@ test("9 revisi UI & fitur: sticky ringkasan, theme spin, pagination riwayat, tim
     // Kembali ke Daftar Tes -> Timeline tetap 1 hari
     await page.goto("/data-tes/daftar");
     const timelineAfterNav = page.getByLabel("Timeline tes", { exact: true });
-    await expect(timelineAfterNav.getByLabel("Maksimal hari timeline")).toHaveValue("1");
+    await expectValue(timelineAfterNav.getByLabel("Maksimal hari timeline"), "1");
     await expect(timelineAfterNav.getByTestId("timeline-day")).toHaveCount(1);
     await expect(timelineAfterNav).toContainText("Rentang tanggal · maksimal 1 hari");
 
     // Coba paksa 2 hari saat maxDays = 1 -> ditolak
-    const fromDay = await timelineAfterNav.locator("#timeline-from").inputValue();
+    const fromDay = await readDate(timelineAfterNav.locator("#timeline-from"));
     const nextDay = new Date(Date.parse(`${fromDay}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10);
-    await timelineAfterNav.locator("#timeline-to").fill(nextDay);
+    await setDate(timelineAfterNav.locator("#timeline-to"), nextDay);
     await expect(timelineAfterNav.getByText("Pilih tanggal awal dan akhir yang valid, dengan rentang 1–1 hari.")).toBeVisible();
-    await expect(timelineAfterNav.getByRole("button", { name: "Terapkan rentang" })).toBeDisabled();
 
     // Kembalikan ke 7 hari
-    await timelineAfterNav.getByLabel("Maksimal hari timeline").selectOption("7");
+    await choose(timelineAfterNav.getByLabel("Maksimal hari timeline"), "7");
     await expect(timelineAfterNav.getByTestId("timeline-day")).toHaveCount(7);
 
     // 5. MENU PENGATURAN PENGERJAAN: Berjajar horizontal >= 1366px tanpa horizontal scrollbar

@@ -490,7 +490,7 @@ test("pratinjau menampilkan teks sekali, badge Edited mengikuti perubahan, dan I
     await letterB.click();
     await expect(letterB).toHaveAttribute("aria-pressed", "false");
     await expect(first.getByText("✓ Kunci Jawaban")).toHaveCount(0);
-    await expect(first.locator('input[type="radio"]')).toHaveCount(0);
+    await expect(first.locator('button[role="radio"]')).toHaveCount(0);
 
     // Tombol Import tetap terlihat saat scroll ke soal terakhir
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

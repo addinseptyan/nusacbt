@@ -116,7 +116,7 @@ test.describe("Tool Backup & Pemulihan Database", () => {
         const opNoToolPage = await ctxNoTool.newPage();
         await opNoToolPage.goto("/login");
         await opNoToolPage.getByLabel("Username admin").fill(noToolUsername);
-        await opNoToolPage.getByLabel("Kata sandi").fill(opPassword);
+        await opNoToolPage.getByLabel("Kata sandi", { exact: true }).fill(opPassword);
         await opNoToolPage.getByRole("button", { name: "Masuk ke panel admin" }).click();
         await expect(opNoToolPage).toHaveURL(/\/$/);
 
@@ -157,7 +157,7 @@ test.describe("Tool Backup & Pemulihan Database", () => {
         const opToolPage = await ctxTool.newPage();
         await opToolPage.goto("/login");
         await opToolPage.getByLabel("Username admin").fill(toolUsername);
-        await opToolPage.getByLabel("Kata sandi").fill(opPassword);
+        await opToolPage.getByLabel("Kata sandi", { exact: true }).fill(opPassword);
         await opToolPage.getByRole("button", { name: "Masuk ke panel admin" }).click();
         await expect(opToolPage).toHaveURL(/\/$/);
 

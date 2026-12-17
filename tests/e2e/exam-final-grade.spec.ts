@@ -29,7 +29,7 @@ async function addRun(client: pg.Client, f: AttemptFixture, kind: Kind, label: s
 }
 async function finish(page: Page, correct: boolean) {
   if (correct) {
-    await page.locator('input[type="radio"][value="D"]').check();
+    await page.locator('button[role="radio"][value="D"]').check();
     await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
   }
   await page.getByRole("button", { name: "Kumpulkan tes" }).click();
@@ -372,7 +372,7 @@ test("nilai akhir rata-rata dibulatkan setelah agregasi, bukan dari tampilan per
     const first = await startWithToken(page, f.runId, "667788");
     const correct = (await client.query<{ answer: string }>(`SELECT s.correct_option AS answer FROM exam_attempt_questions q
       JOIN exam_question_snapshots s ON s.id=q.snapshot_id WHERE q.attempt_id=$1 AND q.position=1`, [first])).rows[0].answer;
-    await page.locator(`input[type="radio"][value="${correct}"]`).check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
+    await page.locator(`button[role="radio"][value="${correct}"]`).check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     await finish(page, false); await startWithToken(page, remedial, "667788"); await finish(page, false);
     await loginAsAdmin(admin); await admin.goto(`/data-tes/nilai-akhir/${f.login.activeTest}`);
     await expect(finalRow(admin, f)).toContainText("16,67"); await changeMethod(admin, f);
@@ -454,7 +454,7 @@ test("worker menyelesaikan pengerjaan lewat batas sebelum nilai akhir dapat dite
   try {
     await seedAttemptToken(client, f, "global", "889900"); await loginParticipant(page, f.login.username, f.login.passwordA);
     const attemptId = await startWithToken(page, f.runId, "889900");
-    await page.locator('input[type="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
+    await page.locator('button[role="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     // Baris dikunci melewati deadline; worker memakai SKIP LOCKED dan tidak
     // boleh membuat hasil parsial. Tidak ada kunjungan peserta setelah ini.
     await client.query("UPDATE exam_attempts SET deadline=clock_timestamp()+interval '4 seconds' WHERE id=$1", [attemptId]);

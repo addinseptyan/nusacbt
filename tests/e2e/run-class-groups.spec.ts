@@ -1,3 +1,4 @@
+import { choose, setDateTime } from "./native-controls";
 import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
@@ -39,9 +40,9 @@ test("peserta pelaksanaan dikelompokkan per kelas dengan pilih semua per kelas",
     await page.getByRole("button", { name: "Tambah pelaksanaan" }).click();
     const form = page.getByRole("dialog", { name: "Tambah pelaksanaan" });
     await expect(form).toBeVisible();
-    await form.getByLabel("Jenis pelaksanaan").selectOption("makeup");
+    await choose(form.getByLabel("Jenis pelaksanaan"), "makeup");
     await form.getByLabel("Nama pelaksanaan").fill(`Susulan kelas ${tag}`);
-    await form.getByLabel("Tanggal dan waktu mulai").fill("2040-07-01T07:30");
+    await setDateTime(form, "2040-07-01T07:30");
 
     const list = form.getByRole("list", { name: "Pilih peserta pelaksanaan" });
     await expect(list).toBeVisible();

@@ -16,7 +16,7 @@ function testDatabase() {
 async function loginWithCredentials(page: import("@playwright/test").Page, username: string, password: string) {
   await page.goto("/login");
   await page.getByLabel("Username admin").fill(username);
-  await page.getByLabel("Kata sandi").fill(password);
+  await page.getByLabel("Kata sandi", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Masuk ke panel admin" }).click();
 }
 

@@ -19,7 +19,6 @@ import {
   type FollowUpFilter,
   type FollowUpItem,
 } from "@/lib/followup-report.mjs";
-import { FormSelect } from "@/components/form-select";
 
 type Field = FollowUpFilter["field"];
 type SortKey = "name" | "nisn" | "class" | "test" | "score";

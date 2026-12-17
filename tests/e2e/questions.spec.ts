@@ -1,9 +1,22 @@
 import { randomBytes } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import sharp from "sharp";
 
 import { loginAsAdmin } from "./helpers";
 import { cleanupTopics, createQuestion, createTopic, deletion, editor, fillDraft, LETTERS, questionRow, selectComboboxOption, SLOTS, suffix, testDatabase } from "./question-helpers";
+
+
+// Checkbox "Hapus gambar tersimpan" dicari lewat label yang memuat input tersembunyi remove_<slot>.
+function removeBox(scope: Locator, slot: string) {
+  return scope.locator(`label:has(input[name="remove_${slot}"])`).getByRole("checkbox");
+}
+
+async function goToPage(page: Page, expected: string) {
+  await expect(async () => {
+    if (!(await page.getByText(expected).isVisible())) await page.getByRole("button", { name: "Halaman berikutnya" }).click();
+    await expect(page.getByText(expected)).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 30_000 });
+}
 
 test("kategori kosong meminta admin menyiapkan topik sebelum menambah soal", async ({ page }) => {
   const client = testDatabase(); await client.connect();
@@ -217,7 +230,7 @@ test("enam gambar disimpan atomik, hanya admin dapat mengakses, dan perubahan ti
 
     // Menghapus gambar pada soal kosong ditolak, sehingga keenam gambar utuh.
     let edit = await editor(page, id);
-    await edit.locator('input[name="remove_prompt"]').check();
+    await removeBox(edit, "prompt").check();
     await edit.getByRole("button", { name: "Simpan soal" }).click();
     await expect(edit.getByRole("alert")).toContainText("Isi soal harus berisi teks atau gambar");
     let again = (await client.query(query, [topics[0]])).rows[0];
@@ -228,13 +241,13 @@ test("enam gambar disimpan atomik, hanya admin dapat mengakses, dan perubahan ti
     const promptEditor = edit.getByRole("textbox", { name: "Isi soal", exact: true });
     await expect(promptEditor).toHaveAttribute("contenteditable", "true");
     await promptEditor.fill(`Teks pengganti ${tag}`);
-    await edit.locator('input[name="remove_A"]').check();
+    await removeBox(edit, "A").check();
     await edit.getByLabel("Gambar pilihan A", { exact: true }).setInputFiles({ name: "baru.jpg", mimeType: "image/jpeg", buffer: jpeg });
     await edit.getByRole("button", { name: "Simpan soal" }).click();
     await expect(edit.getByRole("alert")).toContainText("pilih mengganti atau menghapus gambar, bukan keduanya");
     again = (await client.query(query, [topics[0]])).rows[0];
     expect(again.revision).toBe(revision);
-    await edit.locator('input[name="remove_A"]').uncheck();
+    await removeBox(edit, "A").uncheck();
     await edit.getByRole("button", { name: "Simpan soal" }).click();
     await expect(edit).toBeHidden({ timeout: 30_000 });
     stored = (await client.query(query, [topics[0]])).rows[0];
@@ -250,7 +263,7 @@ test("enam gambar disimpan atomik, hanya admin dapat mengakses, dan perubahan ti
     expect(await newImage.body()).toEqual(stored.option_a_image);
 
     edit = await editor(page, id);
-    await edit.locator('input[name="remove_A"]').check();
+    await removeBox(edit, "A").check();
     await edit.getByRole("button", { name: "Simpan soal" }).click();
     await expect(edit.getByRole("alert")).toContainText("Pilihan A harus berisi teks atau gambar");
     const optionAEditor = edit.getByLabel("Pilihan A", { exact: true });
@@ -349,10 +362,9 @@ test("pencarian dan paginasi menangani lebih dari dua halaman serta filter kateg
     await expect(page.getByText("Halaman 1 dari 3 · 60 soal")).toBeVisible();
     // Urutan daftar adalah urutan pembuatan (ID naik): halaman pertama dimulai dari soal 01.
     await expect(page.getByRole("listitem").filter({ hasText: `Pertanyaan ${tag} 01` })).toBeVisible();
-    await page.getByRole("button", { name: "Halaman berikutnya" }).click();
-    await expect(page.getByText("Halaman 2 dari 3 · 60 soal")).toBeVisible();
-    await page.getByRole("button", { name: "Halaman berikutnya" }).click();
-    await expect(page.getByText("Halaman 3 dari 3 · 60 soal")).toBeVisible();
+    // Klik sebelum hidrasi selesai bisa hilang; ulangi klik hanya jika halaman tujuan belum tampil.
+    await goToPage(page, "Halaman 2 dari 3 · 60 soal");
+    await goToPage(page, "Halaman 3 dari 3 · 60 soal");
     await expect(page.getByRole("listitem").filter({ hasText: `Pertanyaan ${tag} 60` })).toBeVisible();
     await selectComboboxOption(page, "Filter mata pelajaran", topic);
     await expect(page.getByText("33 soal ditemukan")).toBeVisible();

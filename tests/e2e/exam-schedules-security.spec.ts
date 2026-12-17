@@ -1,3 +1,4 @@
+import { choose, setDateTime } from "./native-controls";
 import { expect, test } from "@playwright/test";
 
 import { loginAsAdmin } from "./helpers";
@@ -45,8 +46,8 @@ test("halaman privat dan aksi menolak asal asing, anonim, data palsu, serta oper
     });
     const label=`<img src=x onerror=alert(1)> ${f.suffix}`;
     await page.getByRole("button",{name:"Tambah pelaksanaan"}).click(); const editor=page.getByRole("dialog",{name:"Tambah pelaksanaan"});
-    await editor.getByLabel("Jenis pelaksanaan").selectOption("makeup"); await editor.getByLabel("Nama pelaksanaan").fill(label);
-    await editor.getByLabel("Tanggal dan waktu mulai").fill("2040-01-01T08:00");
+    await choose(editor.getByLabel("Jenis pelaksanaan"), "makeup"); await editor.getByLabel("Nama pelaksanaan").fill(label);
+    await setDateTime(editor, "2040-01-01T08:00");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     const saveRequest=page.waitForRequest((req)=>req.method()==="POST"&&new URL(req.url()).pathname===`/data-tes/daftar/${exam}`);
     await editor.getByRole("button",{name:"Simpan draf"}).click(); const savedRequest=await saveRequest; await expect(editor).toBeHidden();

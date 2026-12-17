@@ -47,11 +47,11 @@ test("token khusus, snapshot gambar/kunci, resume, penilaian dan perlindungan ri
     await page.goto(`/peserta/pengerjaan/${attempt}?soal=${original.position}`);
     await expect(page.getByText(f.login.questionSecret)).toBeVisible();
     expect(await page.content()).not.toContain("correct_option"); expect(await page.content()).not.toContain("correct_count");
-    await page.locator('input[type="radio"][value="D"]').check();
+    await page.locator('button[role="radio"][value="D"]').check();
     await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     await page.getByRole("button", { name: `Soal ${other.position}, belum dijawab` }).click();
     await expect(page.getByRole("heading", { name: new RegExp(`^Soal ${other.position} /`) })).toBeVisible();
-    await page.locator(`input[type="radio"][value="${other.correct === "A" ? "B" : "A"}"]`).check();
+    await page.locator(`button[role="radio"][value="${other.correct === "A" ? "B" : "A"}"]`).check();
     await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
 
     // Perubahan bank setelah mulai tidak boleh mengubah soal, gambar atau kunci snapshot.
@@ -59,7 +59,7 @@ test("token khusus, snapshot gambar/kunci, resume, penilaian dan perlindungan ri
     await page.goto(`/peserta/pengerjaan/${attempt}?soal=${original.position}`);
     await expect(page.getByText(f.login.questionSecret)).toBeVisible(); await expect(page.getByText(`BANK DIUBAH ${f.login.suffix}`)).toHaveCount(0);
     expect(await (await page.request.get(imageUrl)).body()).toEqual(PIXEL_PNG);
-    await expect(page.locator('input[type="radio"][value="D"]')).toBeChecked();
+    await expect(page.locator('button[role="radio"][value="D"]')).toBeChecked();
 
     // Token tidak lagi diperlukan untuk resume, sekalipun dicabut dan peserta login ulang.
     await client.query("UPDATE exam_access_tokens SET revoked_at=clock_timestamp(),revoked_reason='manual' WHERE id=ANY($1::bigint[])", [[globalId, testId]]);
@@ -114,15 +114,15 @@ test("jawaban offline tidak dianggap aman; retry dikonfirmasi, lalu otomatis din
   try {
     await seedAttemptToken(client, f, "global", "123456"); await loginParticipant(page, f.login.username, f.login.passwordA);
     const attempt = await startWithToken(page, f.runId, "123456");
-    await page.locator('input[type="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
+    await page.locator('button[role="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     await page.context().setOffline(true);
-    await page.locator('input[type="radio"][value="A"]').check();
+    await page.locator('button[role="radio"][value="A"]').check();
     await expect(page.getByRole("alert").filter({ hasText: "belum dapat dianggap aman" })).toBeVisible();
     expect((await client.query<{ answer: string }>("SELECT answer FROM exam_attempt_questions WHERE attempt_id=$1", [attempt])).rows[0].answer).toBe("D");
     await page.context().setOffline(false); await page.getByRole("button", { name: "Coba simpan lagi" }).click();
     await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     expect((await client.query<{ answer: string }>("SELECT answer FROM exam_attempt_questions WHERE attempt_id=$1", [attempt])).rows[0].answer).toBe("A");
-    await page.context().setOffline(true); await page.locator('input[type="radio"][value="D"]').check();
+    await page.context().setOffline(true); await page.locator('button[role="radio"][value="D"]').check();
     await expect(page.getByRole("alert").filter({ hasText: "belum dapat dianggap aman" })).toBeVisible();
     // Hanya fixture: mendekatkan deadline. Browser tetap offline selama worker bekerja.
     await client.query("UPDATE exam_attempts SET deadline=clock_timestamp()+interval '2 seconds' WHERE id=$1", [attempt]);
@@ -152,9 +152,9 @@ test("dua tab mulai membuat satu attempt; jawaban tab usang tidak menimpa dan as
     const attempt = page.url().match(/\/pengerjaan\/([1-9]\d*)/)![1];
     expect((await client.query("SELECT 1 FROM exam_attempts WHERE run_id=$1", [f.runId])).rowCount).toBe(1);
     const request = page.waitForRequest((r) => r.method() === "POST" && new URL(r.url()).pathname.includes(`/pengerjaan/${attempt}`));
-    await page.locator('input[type="radio"][value="A"]').check(); const savedRequest = await request;
+    await page.locator('button[role="radio"][value="A"]').check(); const savedRequest = await request;
     await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
-    await second.locator('input[type="radio"][value="B"]').check();
+    await second.locator('button[role="radio"][value="B"]').check();
     await expect(second.getByRole("alert").filter({ hasText: "Jawaban telah berubah pada tab atau perangkat lain" })).toBeVisible();
     expect((await client.query<{ answer: string; revision: string }>("SELECT answer,answer_revision::text AS revision FROM exam_attempt_questions WHERE attempt_id=$1", [attempt])).rows[0]).toEqual({ answer: "A", revision: "1" });
     const headers = savedRequest.headers(); const body = savedRequest.postDataBuffer();

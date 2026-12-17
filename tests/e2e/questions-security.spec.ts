@@ -228,9 +228,11 @@ test("tambah, ubah, hapus, dan gambar menolak sesi yang dicabut", async ({ page 
       await client.query("DELETE FROM admin_sessions WHERE token_hash=$1", [digest]);
       const denied = await page.request.get(imageUrl);
       expect(denied.status()).toBe(401); expect((await denied.body()).length).toBe(0);
-      const response = page.waitForResponse((item) => item.request().method() === "POST" && new URL(item.url()).pathname === "/data-modul/soal");
-      await form.getByRole("button", { name: operation === "delete" ? "Ya, hapus soal" : "Simpan soal" }).click();
-      await response; await expect(page).toHaveURL(/\/login$/);
+      // Sesi yang dicabut bisa membuat klien langsung dialihkan ke login sebelum tombol diklik;
+      // dalam kedua kasus server menolak mutasi (diperiksa lewat DB di bawah).
+      const posted = page.waitForResponse((item) => item.request().method() === "POST" && new URL(item.url()).pathname === "/data-modul/soal", { timeout: 15_000 }).then(() => true, () => false);
+      await form.getByRole("button", { name: operation === "delete" ? "Ya, hapus soal" : "Simpan soal" }).click({ timeout: 15_000 }).catch(() => undefined);
+      await posted; await expect(page).toHaveURL(/\/login$/);
       expect((await client.query("SELECT prompt_text FROM question_bank WHERE id=$1", [question.id])).rows).toEqual([{ prompt_text: `Asli ${tag}` }]);
       expect((await client.query("SELECT id FROM question_bank WHERE topic_id=$1", [topics[0]])).rowCount).toBe(1);
     }

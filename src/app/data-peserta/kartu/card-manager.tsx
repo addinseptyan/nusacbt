@@ -216,12 +216,12 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
     return () => window.clearTimeout(timer);
   }, [preview, invalidatePreview]);
 
-  // Filter diterapkan otomatis saat kelas berubah (tombol Terapkan dihapus sesuai pratinjau).
+  // Filter diterapkan otomatis saat kelas atau periode berubah (tombol Terapkan dihapus sesuai pratinjau).
   useEffect(() => {
     if (!autoApply.current) return;
     autoApply.current = false;
     filterFormRef.current?.requestSubmit();
-  }, [formClassIds]);
+  }, [formClassIds, formPeriod]);
   // Kirim filter lewat router agar posisi scroll tetap (form GET native memuat ulang dari atas).
   function submitFilters(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -365,7 +365,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
         {filters.sort !== "nama_az" && <input type="hidden" name="urut" value={filters.sort} />}
         {filters.groupBy !== "individu" && <input type="hidden" name="kelompok" value={filters.groupBy} />}
         {activePeriods.length > 1 && (
-          <div><label htmlFor="card-period" className="mb-1 block text-xs font-semibold">Periode aktif</label><FormSelect id="card-period" name="periode" value={formPeriod} onChange={(event) => setFormPeriod(event.target.value)} className={selectClass}>{activePeriods.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</FormSelect></div>
+          <div><label htmlFor="card-period" className="mb-1 block text-xs font-semibold">Periode aktif</label><FormSelect id="card-period" name="periode" value={formPeriod} onChange={(event) => { autoApply.current = true; setFormPeriod(event.target.value); }} className={selectClass}>{activePeriods.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</FormSelect></div>
         )}
         <div>
           <label htmlFor="card-class" className="mb-1 block text-xs font-semibold">Kelas / rombel</label>

@@ -1,3 +1,4 @@
+import { expectValue } from "./native-controls";
 import { expect, test, type Page } from "@playwright/test";
 
 import { loginAsAdmin } from "./helpers";
@@ -15,9 +16,9 @@ test("token OTP, identitas dan timer sticky, ragu, progres serta tepi navigasi 2
     await page.goto(`/peserta/jadwal/${f.runId}`);
     const tokenDialog = page.getByRole("dialog", { name: "Masukkan token ujian" });
     await expect(tokenDialog).toBeVisible(); await expect(tokenDialog.getByTestId("token-slots").locator("span")).toHaveCount(6);
-    const token = tokenDialog.getByLabel("Token tes"); await token.fill("009"); await token.press("Backspace"); await expect(token).toHaveValue("00");
+    const token = tokenDialog.getByLabel("Token tes"); await token.fill("009"); await token.press("Backspace"); await expectValue(token, "00");
     await token.press("a"); await expect(tokenDialog.getByRole("alert")).toContainText("angka");
-    await expect(token).toHaveValue("00"); await expect(tokenDialog.getByTestId("token-caret")).toBeVisible();
+    await expectValue(token, "00"); await expect(tokenDialog.getByTestId("token-caret")).toBeVisible();
     expect(await tokenDialog.getByTestId("token-caret").evaluate((node) => getComputedStyle(node).animationName)).toBe("token-caret-blink");
     await tokenDialog.getByRole("button", { name: "Mulai pengerjaan" }).click();
     await expect(tokenDialog.getByRole("alert")).toContainText("tepat enam angka");
@@ -26,14 +27,14 @@ test("token OTP, identitas dan timer sticky, ragu, progres serta tepi navigasi 2
       const data = new DataTransfer(); data.setData("text/plain", "00 12 34");
       node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
     });
-    await expect(tokenDialog.getByRole("alert")).toContainText("angka"); await expect(token).toHaveValue("00");
+    await expect(tokenDialog.getByRole("alert")).toContainText("angka"); await expectValue(token, "00");
     await token.evaluate((node: HTMLInputElement) => {
       const data = new DataTransfer(); data.setData("text/plain", "001234");
       node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
     });
-    await expect(token).toHaveValue("001234");
+    await expectValue(token, "001234");
     await expect(tokenDialog.getByTestId("token-slots").locator("span")).toHaveText(["0", "0", "1", "2", "3", "4"]);
-    await token.focus(); await token.press("x"); await expect(tokenDialog.getByRole("alert")).toContainText("angka"); await expect(token).toHaveValue("001234");
+    await token.focus(); await token.press("x"); await expect(tokenDialog.getByRole("alert")).toContainText("angka"); await expectValue(token, "001234");
     await token.press("ArrowLeft"); await expect(tokenDialog.getByTestId("token-caret")).toBeVisible();
     await tokenDialog.getByRole("button", { name: "Mulai pengerjaan" }).click();
     await expect(page).toHaveURL(/\/peserta\/pengerjaan\/[1-9]\d*/);
@@ -41,7 +42,7 @@ test("token OTP, identitas dan timer sticky, ragu, progres serta tepi navigasi 2
     const nisn = (await client.query<{ nisn: string }>("SELECT nisn FROM school_students WHERE id=$1", [f.login.studentA])).rows[0].nisn;
     const header = page.getByTestId("exam-sticky-header");
     await expect(header).toContainText(f.login.studentAName); await expect(header).toContainText(nisn);
-    await expect(header).toContainText(`X ${f.login.majorName}`); await expect(header).toContainText(f.login.periodAName);
+    await expect(header).toContainText("NusaCBT"); // Identitas header mengikuti branding lobby; kelas dan periode tidak ditampilkan.
     await expect(header.getByLabel(/Waktu tersisa/)).toBeVisible(); await expect(header).not.toContainText("Perkiraan sisa");
     expect(await header.evaluate((node) => getComputedStyle(node).position)).toBe("sticky");
     await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
@@ -52,14 +53,14 @@ test("token OTP, identitas dan timer sticky, ragu, progres serta tepi navigasi 2
     await expect(page.getByText("Tanda ragu tersimpan", { exact: true })).toBeVisible();
     await expect(page.getByRole("img", { name: /0 sudah dijawab tanpa ragu, 1 ragu-ragu, 19 belum dijawab/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "Soal 1, ragu-ragu, belum dijawab" })).toBeVisible();
-    await page.locator('input[type="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
+    await page.locator('button[role="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     await expect(page.getByRole("button", { name: "Soal 1, ragu-ragu, terjawab" })).toBeVisible();
     let row = (await client.query<{ answer: string; answerRev: string; doubtful: boolean; doubtRev: string }>(
       'SELECT answer,answer_revision::text AS "answerRev",is_doubtful AS doubtful,doubt_revision::text AS "doubtRev" FROM exam_attempt_questions WHERE attempt_id=$1 AND position=1', [attempt],
     )).rows[0];
     expect(row).toEqual({ answer: "D", answerRev: "1", doubtful: true, doubtRev: "1" });
     await page.reload(); await expect(page.getByRole("checkbox", { name: "Ragu-ragu" })).toBeChecked();
-    await expect(page.locator('input[type="radio"][value="D"]')).toBeChecked();
+    await expect(page.locator('button[role="radio"][value="D"]')).toBeChecked();
     await page.getByRole("button", { name: "Soal 2, belum dijawab" }).click();
     await expect(page.getByRole("heading", { name: /^Soal 2 \/ 20/ })).toBeVisible();
     await page.getByRole("checkbox", { name: "Ragu-ragu" }).check(); await expect(page.getByText("Tanda ragu tersimpan", { exact: true })).toBeVisible();
@@ -88,7 +89,7 @@ test("tanda ragu aman saat respons hilang, retry dan konflik tab tanpa mengubah 
   try {
     await seedAttemptToken(client, f, "global", "777888"); await loginParticipant(page, f.login.username, f.login.passwordA);
     const attempt = await startWithToken(page, f.runId, "777888");
-    await page.locator('input[type="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
+    await page.locator('button[role="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     const pattern = `**/peserta/pengerjaan/${attempt}`; let dropped = false;
     await page.route(pattern, async (route) => {
       if (!dropped && route.request().method() === "POST") { dropped = true; await route.fetch(); await route.abort("failed"); }
@@ -126,6 +127,8 @@ test("batas global terbaru ditegakkan server dan tab admin usang ditolak", async
     await expect.poll(async () => (await client.query<{ n: number }>("SELECT submission_window_minutes AS n FROM exam_work_settings WHERE id=1")).rows[0].n).toBe(value);
   };
   try {
+    // Baseline: test lain dapat mengubah batas pengumpulan, jadi kembalikan ke default migrasi (5 menit).
+    await client.query("UPDATE exam_work_settings SET submission_window_minutes=5 WHERE id=1");
     expect((await client.query<{ n: number }>("SELECT submission_window_minutes AS n FROM exam_work_settings WHERE id=1")).rows[0].n).toBe(5);
     await page.goto("/data-tes/pengaturan-pengerjaan"); await expect(page).toHaveURL(/\/login$/);
     await loginAsAdmin(admin); await admin.goto("/data-tes/pengaturan-pengerjaan");
@@ -138,7 +141,7 @@ test("batas global terbaru ditegakkan server dan tab admin usang ditolak", async
     await changeSetting(5);
     await seedAttemptToken(client, f, "global", "112244"); await loginParticipant(page, f.login.username, f.login.passwordA);
     const attempt = await startWithToken(page, f.runId, "112244");
-    await page.locator('input[type="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
+    await page.locator('button[role="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     await page.getByRole("checkbox", { name: "Ragu-ragu" }).check(); await expect.poll(async () => (await client.query<{ b: boolean }>("SELECT is_doubtful AS b FROM exam_attempt_questions WHERE attempt_id=$1", [attempt])).rows[0].b).toBe(true);
     await page.getByRole("button", { name: "Kumpulkan tes" }).click();
     let dialog = page.getByRole("dialog", { name: "Belum dapat dikumpulkan" }); await expect(dialog).toContainText("5 menit terakhir");
@@ -196,6 +199,6 @@ test("form token memiliki fallback tanpa JavaScript", async ({ page, browser }) 
     await fallback.getByRole("button", { name: "Mulai pengerjaan" }).click();
     await expect(fallback).toHaveURL(/\/peserta\/pengerjaan\/[1-9]\d*/);
     await expect(fallback.getByText(/JavaScript diperlukan untuk menyimpan jawaban/)).toBeVisible();
-    await expect(fallback.locator('input[type="radio"]').first()).toBeDisabled();
+    await expect(fallback.locator('button[role="radio"]').first()).toBeDisabled();
   } finally { await noJs.close(); await cleanupAttemptFixture(client, f); await client.end(); }
 });

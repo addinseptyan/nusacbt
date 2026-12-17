@@ -1,3 +1,4 @@
+import { choose } from "./native-controls";
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
 import pg from "pg";
@@ -83,7 +84,7 @@ test("pengaturan aplikasi menyimpan identitas, zona waktu bawaan, palet, logo, s
     await page.getByLabel("Nama sekolah").fill("SMA Harapan Nusantara");
     await page.getByLabel("Keterangan aplikasi").fill("Platform Ujian Resmi");
     await page.getByLabel("Informasi untuk peserta").fill("Peserta dilarang membawa alat komunikasi ke ruang ujian.");
-    await page.getByLabel("Zona waktu standar").selectOption("WITA");
+    await choose(page.getByLabel("Zona waktu standar"), "WITA");
     await page.getByRole("radio", { name: /Indigo/i }).check({ force: true });
 
     await page.locator("#logo-file").setInputFiles({
