@@ -1,13 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, useTransition, type ChangeEvent, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight, Globe2, History, Info, KeyRound, RefreshCw, Repeat, ShieldOff } from "lucide-react";
 import { toast } from "sonner";
 
 import { issueExamToken, resolveUncertainTokenIssue, revokeExamToken, updateGlobalTokenAutoRotate } from "@/app/data-tes/token/actions";
-import { formatTime, LiveTokenProvider, remaining, TokenCode, tokenName, tokenStatus, useServerNow, type Zone } from "@/app/data-tes/token/token-display";
+import { consumeKeptScroll, formatTime, LiveTokenProvider, refreshKeepingScroll, remaining, TokenCode, tokenName, tokenStatus, useServerNow, type Zone } from "@/app/data-tes/token/token-display";
 import { tokenHistoryUrl, tokenUrl, type DateFilter } from "@/app/data-tes/token/token-links";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
@@ -55,7 +55,7 @@ function IssueDialog({ target, now, onClose, onSuccess, onUncertain }: { target:
   const replacing = Boolean(target.slot && tokenStatus(target.slot, now) === "Aktif");
   const duration = durations.find((option) => option.value === target.duration)?.label ?? target.duration;
   function close() { if (!pending) onClose(); }
-  function reload() { if (!pending) { onClose(); router.refresh(); } }
+  function reload() { if (!pending) { onClose(); refreshKeepingScroll(router); } }
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (error?.reload || submitting.current) return;
     let id: string;
@@ -110,11 +110,11 @@ function UncertainIssueDialog({ operationId, onFinish }: { operationId: string; 
 
 function RevokeDialog({ token, autoRotateEnabled, onClose }: { token: AccessTokenRecord; autoRotateEnabled?: boolean; onClose: () => void }) {
   const router = useRouter(); const [pending, startTransition] = useTransition(); const [error, setError] = useState<Notice>(null);
-  function close() { if (!pending) onClose(); } function reload() { close(); router.refresh(); }
+  function close() { if (!pending) onClose(); } function reload() { close(); refreshKeepingScroll(router); }
   function revoke() {
     if (error?.reload) return; const data = new FormData(); data.set("id", token.id); data.set("revision", token.revision); data.set("confirmed", "1"); setError(null);
     startTransition(async () => {
-      try { const result = await revokeExamToken(data); if (!result.ok) { setError({ message: result.error, reload: result.reload }); return; } onClose(); toast.success(result.message); router.refresh(); }
+      try { const result = await revokeExamToken(data); if (!result.ok) { setError({ message: result.error, reload: result.reload }); return; } onClose(); toast.success(result.message); refreshKeepingScroll(router); }
       catch { setError({ message: "Hasil pencabutan belum dapat dipastikan. Muat ulang status sebelum mencoba lagi.", reload: true }); }
     });
   }
@@ -156,6 +156,11 @@ function TokenControls({
 
 function TokenManagerContent({ tests, current, autoRotate, filter, zone, defaultTimeZone = "WIB", page, pages, total, keyStatus, keyMessage, serverNow }: { tests: AccessTokenTestOption[]; current: AccessTokenRecord[]; autoRotate: GlobalTokenAutoRotateState; filter: DateFilter; zone: Zone; defaultTimeZone?: Zone; page: number; pages: number; total: number; keyStatus: TokenKeyStatus; keyMessage: string; serverNow: string }) {
   const router = useRouter(); const [issue, setIssue] = useState<IssueTarget | null>(null); const [revoking, setRevoking] = useState<AccessTokenRecord | null>(null);
+  // Setelah data baru tampil, kembalikan posisi scroll yang dicatat sebelum refresh.
+  useEffect(() => {
+    const y = consumeKeptScroll();
+    if (y !== null) window.scrollTo({ top: y });
+  }, [serverNow, current]);
   const [storageState, setStorageState] = useState<"checking" | "available" | "unavailable" | "invalid">("checking"); const [unresolved, setUnresolved] = useState<string | null>(null);
   const [draftDuration, setDraftDuration] = useState<{ base: number; value: string } | null>(null);
   const [autoPending, startAutoTransition] = useTransition();
@@ -179,7 +184,7 @@ function TokenManagerContent({ tests, current, autoRotate, filter, zone, default
     // baru saja kedaluwarsa, muat ulang snapshot server agar token terbaru tampil.
     if ((filter.mode === "today" && filter.date !== localDay) || endedIds || globalExpiredWhileAuto) {
       const reason = `${serverNow}:${localDay}:${endedIds}:${globalExpiredWhileAuto ? (globalSlot?.id ?? "none") : ""}`;
-      if (lastRefresh.current !== reason) { lastRefresh.current = reason; router.refresh(); }
+      if (lastRefresh.current !== reason) { lastRefresh.current = reason; refreshKeepingScroll(router); }
     }
   }, [filter.mode, filter.date, localDay, endedIds, globalExpiredWhileAuto, globalSlot?.id, router, serverNow]);
   const visibleTests = tests.filter((test) => Date.parse(test.endsAt) > now);
@@ -195,11 +200,11 @@ function TokenManagerContent({ tests, current, autoRotate, filter, zone, default
         const result = await updateGlobalTokenAutoRotate(data);
         if (!result.ok) {
           toast.error(result.error);
-          if (result.reload) router.refresh();
+          if (result.reload) refreshKeepingScroll(router);
           return;
         }
         toast.success(result.message);
-        router.refresh();
+        refreshKeepingScroll(router);
       } catch {
         toast.error("Pengaturan auto-generate gagal diperbarui. Muat ulang dan coba lagi.");
       }
@@ -213,15 +218,15 @@ function TokenManagerContent({ tests, current, autoRotate, filter, zone, default
     }
   }
 
-  function chooseDate(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault(); const value = new FormData(event.currentTarget).get("tanggal");
-    if (typeof value === "string" && value) router.push(tokenUrl(zone, { mode: "date", date: value }, 1, defaultTimeZone), { scroll: false });
+  function chooseDate(event: ChangeEvent<HTMLInputElement>) {
+    const value = event.target.value;
+    if (value) router.push(tokenUrl(zone, { mode: "date", date: value }, 1, defaultTimeZone), { scroll: false });
   }
   return <>
     <Alert className="mb-5 max-w-4xl rounded-xl border-[#e3e6fa] bg-[#f2f3ff] px-4 py-3 text-[#4b5893] dark:border-indigo-900/60 dark:bg-indigo-950/40 dark:text-indigo-200"><Info className="size-4" /><AlertTitle className="text-[12px] font-bold">Persiapan admin, belum untuk ujian</AlertTitle><AlertDescription className="text-[12px] leading-5">Token diperiksa saat peserta mulai. Token khusus berada pada tes induk dan dibagi oleh semua pelaksanaan, bukan token terpisah per sesi. Token khusus aktif mengesampingkan global; ketika khusus berakhir atau dicabut, global yang masih aktif digunakan kembali.</AlertDescription></Alert>
     {keyStatus !== "ready" && <Alert variant="destructive" role="alert" className="mb-5 max-w-4xl"><Info className="size-4" /><AlertTitle>Kunci token perlu diperiksa</AlertTitle><AlertDescription>{keyMessage} Token lama tetap tercatat; pencabutan token aktif masih tersedia. Lihat panduan kunci sebelum membuat token baru.</AlertDescription></Alert>}
     {(storageState === "unavailable" || storageState === "invalid") && <Alert variant="destructive" role="alert" className="mb-5 max-w-4xl"><Info className="size-4" /><AlertTitle>Penyimpanan sesi browser tidak tersedia</AlertTitle><AlertDescription>Aktifkan penyimpanan sesi dan muat ulang; pembuatan token dinonaktifkan untuk mencegah hasil yang tidak pasti.</AlertDescription></Alert>}
-    <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><p className="max-w-2xl text-xs leading-5 text-muted-foreground">Durasi dimulai segera saat diaktifkan. Hitung mundur adalah perkiraan berdasarkan jam server; muat ulang setelah perubahan oleh admin lain.</p><div className="flex flex-wrap items-end gap-2"><div className="flex h-9 items-center rounded-lg border border-input bg-muted/40 px-3 text-xs font-semibold text-muted-foreground">Zona {zone} · Pengaturan Aplikasi</div><Button type="button" variant="outline" onClick={() => router.refresh()} className="h-9 rounded-lg"><RefreshCw className="size-4" /> Muat ulang</Button><Button asChild variant="outline" className="h-9 rounded-lg"><Link href={tokenHistoryUrl(zone, filter, page, 1, defaultTimeZone)} prefetch={false}><History className="size-4" /> Lihat riwayat</Link></Button></div></div>
+    <div className="mb-4 flex flex-wrap items-end justify-between gap-3"><p className="max-w-2xl text-xs leading-5 text-muted-foreground">Durasi dimulai segera saat diaktifkan. Hitung mundur adalah perkiraan berdasarkan jam server; muat ulang setelah perubahan oleh admin lain.</p><div className="flex flex-wrap items-end gap-2"><div className="flex h-9 items-center rounded-lg border border-input bg-muted/40 px-3 text-xs font-semibold text-muted-foreground">Zona {zone} · Pengaturan Aplikasi</div><Button type="button" variant="outline" onClick={() => refreshKeepingScroll(router)} className="h-9 rounded-lg"><RefreshCw className="size-4" /> Muat ulang</Button><Button asChild variant="outline" className="h-9 rounded-lg"><Link href={tokenHistoryUrl(zone, filter, page, 1, defaultTimeZone)} prefetch={false}><History className="size-4" /> Lihat riwayat</Link></Button></div></div>
     <Card role="region" aria-label="Token global" className={`mb-6 gap-0 rounded-xl p-5 sm:p-6 ${globalActive ? "border-border bg-accent" : globalShown ? "border-amber-200 bg-amber-50/50 dark:border-amber-900 dark:bg-amber-950/20" : "border-border bg-muted/20"}`}><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex items-center gap-2"><Globe2 className={`size-5 ${globalActive ? "text-accent-foreground" : "text-muted-foreground"}`} /><h2 className="text-base font-bold">Token Global</h2>{globalShown && <Badge variant={globalActive ? "default" : "secondary"}>{tokenStatus(globalShown, now)}</Badge>}{autoRotate.enabled && <Badge variant="outline" className="gap-1 border-border bg-accent text-accent-foreground"><Repeat className="size-3" /> Auto tiap {autoDurationLabel}</Badge>}</div><p className="mt-1 text-xs leading-5 text-muted-foreground">Untuk tes tanpa token khusus yang aktif.</p></div>{globalShown && <p className="text-xs text-muted-foreground">Token #{globalShown.id}</p>}</div><div className="mt-5 flex flex-col justify-between gap-5 lg:flex-row lg:items-end"><div className="grid gap-4 sm:grid-cols-2 sm:gap-8"><div className="grid gap-2"><p className="text-xs font-medium text-muted-foreground">Kode global</p><TokenCode token={globalShown} label="Kode token global" now={now} /></div><div className="grid gap-2"><p className="text-xs font-medium text-muted-foreground">Sisa waktu</p><p aria-label="Sisa waktu token global" className="font-mono text-lg font-bold tabular-nums">{remaining(globalSlot, now)}</p>{globalShown && <p className="mt-1 text-xs text-muted-foreground">Berakhir {formatTime(globalShown.expiresAt, zone)}</p>}</div></div><TokenControls id="global" scope="global" test={null} slot={globalSlot} now={now} available={available} duration={globalDuration} onDurationChange={handleGlobalDurationChange} onIssue={setIssue} onRevoke={setRevoking} /></div>
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/80 px-4 py-3">
         <div className="min-w-0 flex-1">
@@ -252,7 +257,7 @@ function TokenManagerContent({ tests, current, autoRotate, filter, zone, default
       </div>
     </Card>
     <Card className="mb-6 gap-0 overflow-hidden rounded-xl py-0"><div className="border-b border-border p-5 sm:px-6"><div className="flex flex-wrap items-center gap-2"><KeyRound className="size-5 text-amber-700 dark:text-amber-300" /><h2 className="text-base font-bold">Token Khusus Tes</h2><Badge variant="secondary">{total} tes</Badge></div><p className="mt-1 text-xs leading-5 text-muted-foreground">Satu baris per tes, menampilkan pelaksanaan yang cocok dengan tanggal (termasuk draf). Jika belum ada pelaksanaan, digunakan jadwal dasar rancangan. Jadwal yang berakhir tidak ditampilkan.</p>
-      <div className="mt-4 flex flex-wrap items-end gap-3"><Field><Button asChild variant={filter.mode === "today" ? "default" : "outline"} className="h-9 rounded-lg"><Link href={tokenUrl(zone, { mode: "today", date: null }, 1, defaultTimeZone)} prefetch={false} aria-current={filter.mode === "today" ? "page" : undefined}>Hari ini</Link></Button></Field><Field><Button asChild variant={filter.mode === "all" ? "default" : "outline"} className="h-9 rounded-lg"><Link href={tokenUrl(zone, { mode: "all", date: null }, 1, defaultTimeZone)} prefetch={false} aria-current={filter.mode === "all" ? "page" : undefined}>Semua tanggal</Link></Button></Field><form onSubmit={chooseDate} className="flex flex-wrap items-end gap-3"><Field label="Pilih tanggal" className="w-40"><FormDate key={`${filter.mode}:${filter.date ?? ""}:${zone}`} id="token-date" name="tanggal" min="2000-01-01" max="2101-12-31" required defaultValue={filter.date ?? ""} className={selectClass} /></Field><Field><Button type="submit" variant="outline" className="h-9 rounded-lg">Tampilkan</Button></Field></form></div>
+      <div className="mt-4 flex flex-wrap items-end gap-3"><Field><Button asChild variant={filter.mode === "all" ? "default" : "outline"} className="h-9 rounded-lg"><Link href={tokenUrl(zone, { mode: "all", date: null }, 1, defaultTimeZone)} prefetch={false} scroll={false} aria-current={filter.mode === "all" ? "page" : undefined}>Semua tanggal</Link></Button></Field><Field className="w-44"><FormDate key={`${filter.mode}:${filter.date ?? ""}:${zone}`} id="token-date" name="tanggal" aria-label="Pilih tanggal" min="2000-01-01" max="2101-12-31" value={filter.mode === "all" ? "" : (filter.date ?? "")} onChange={chooseDate} className={selectClass} /></Field></div>
       <p className="mt-3 text-xs font-medium text-muted-foreground" aria-live="polite">{filter.mode === "all" ? "Semua tanggal" : `${filter.mode === "today" ? "Hari ini" : "Tanggal dipilih"} · ${dateLabel} ${zone}`} · Tes yang melintasi tanggal tetap disertakan.</p>
     </div>
       {!visibleTests.length ? <p className="px-6 py-10 text-center text-sm text-muted-foreground">{filter.mode === "all" ? "Tidak ada tes berlangsung atau mendatang." : "Tidak ada tes berlangsung atau mendatang pada tanggal ini. Pilih tanggal lain atau Semua tanggal."}</p> : <ul aria-label="Tes berlangsung dan mendatang" className="divide-y divide-border">{visibleTests.map((test) => {
@@ -262,8 +267,8 @@ function TokenManagerContent({ tests, current, autoRotate, filter, zone, default
       })}</ul>}
       {pages > 1 && <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border p-5 text-xs sm:px-6"><span>Halaman {page} dari {pages}</span><div className="flex gap-2">{page > 1 && <Button asChild variant="outline" size="sm"><Link href={tokenUrl(zone, filter, page - 1, defaultTimeZone)} prefetch={false}><ChevronLeft className="size-4" /> Sebelumnya</Link></Button>}{page < pages && <Button asChild variant="outline" size="sm"><Link href={tokenUrl(zone, filter, page + 1, defaultTimeZone)} prefetch={false}>Berikutnya <ChevronRight className="size-4" /></Link></Button>}</div></div>}
     </Card>
-    {issue && <IssueDialog target={issue} now={now} onClose={() => setIssue(null)} onSuccess={() => { setIssue(null); router.refresh(); }} onUncertain={(id) => { setIssue(null); setUnresolved(id); }} />}
-    {unresolved && <UncertainIssueDialog operationId={unresolved} onFinish={() => { setUnresolved(null); router.refresh(); }} />}
+    {issue && <IssueDialog target={issue} now={now} onClose={() => setIssue(null)} onSuccess={() => { setIssue(null); refreshKeepingScroll(router); }} onUncertain={(id) => { setIssue(null); setUnresolved(id); }} />}
+    {unresolved && <UncertainIssueDialog operationId={unresolved} onFinish={() => { setUnresolved(null); refreshKeepingScroll(router); }} />}
     {revoking && <RevokeDialog token={revoking} autoRotateEnabled={autoRotate.enabled} onClose={() => setRevoking(null)} />}
   </>;
 }
