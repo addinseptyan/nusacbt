@@ -15,6 +15,7 @@ import {
   Info,
   Layers,
   Printer,
+  RotateCcw,
   Search,
   ShieldAlert,
   Users,
@@ -45,8 +46,8 @@ type Selection = { filters: string; candidates: PasswordCandidate[] };
 type Preview = { selection: Selection; includePassword: boolean; result: PreparedCards };
 type ApiReply = { ok: true; result?: PreparedCards } | { ok: false; error?: string };
 
-const selectClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm";
-const inputClass = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm";
+const selectClass = "h-9 w-full min-w-0 rounded-lg border border-input bg-background px-2 text-sm";
+const inputClass = "h-9 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm";
 const genericError = "Kartu belum dapat disiapkan. Periksa koneksi dan sesi, lalu muat ulang daftar.";
 const PREVIEW_LIFETIME_MS = 5 * 60_000;
 
@@ -360,7 +361,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
       <AlertDescription className="text-xs leading-5">{selected ? (activePeriods.length > 1 ? <>Tersedia {activePeriods.length} periode aktif bersamaan. Kartu di bawah memakai akun periode <strong>{selected.name}</strong>; ganti periode melalui filter di bawah bila perlu.</> : <>Kartu memakai akun periode <strong>{selected.name}</strong>. Semua siswa berkelas aktif ditampilkan, termasuk yang belum dijadwalkan.</>) : <>Belum ada periode login aktif. <Link scroll={false} href="/data-peserta/periode" className="font-semibold underline">Aktifkan periode login</Link> sebelum menyiapkan kartu.</>}</AlertDescription></Alert>
     <Card className="gap-0 overflow-visible rounded-[20px] p-5 sm:p-6">
       <h2 className="font-bold">Filter peserta</h2><p className="mt-1 text-xs leading-5 text-muted-foreground">Pilih satu atau lebih kelas; filter langsung diterapkan. Pilihan peserta sebelumnya akan dihapus.</p>
-      <form ref={filterFormRef} action="/data-peserta/kartu" method="get" onSubmit={submitFilters} onChange={changed} className={`mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 ${activePeriods.length > 1 ? "lg:grid-cols-4" : "lg:grid-cols-3"}`}>
+      <form ref={filterFormRef} action="/data-peserta/kartu" method="get" onSubmit={submitFilters} onChange={changed} className={`mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-2 ${activePeriods.length > 1 ? "lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]" : "sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]"}`}>
         {formClassIds.map((id) => <input key={id} type="hidden" name="kelas" value={id} />)}
         {filters.sort !== "nama_az" && <input type="hidden" name="urut" value={filters.sort} />}
         {filters.groupBy !== "individu" && <input type="hidden" name="kelompok" value={filters.groupBy} />}
@@ -377,7 +378,7 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
                 disabled={!canUsePeriodFilters}
                 aria-expanded={classOpen}
                 aria-haspopup="dialog"
-                className="flex h-10 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
+                className="flex h-9 w-full min-w-0 items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 text-left text-sm disabled:cursor-not-allowed disabled:opacity-50"
               >
                 <span className="truncate">{classButtonText}</span>
                 <ChevronsUpDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
@@ -444,8 +445,9 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
           </Popover>
         </div>
         <div><label htmlFor="card-student" className="mb-1 block text-xs font-semibold">Nama siswa / NISN / username</label><input id="card-student" name="siswa" value={formStudent} onChange={(event) => setFormStudent(event.target.value)} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); filterFormRef.current?.requestSubmit(); } }} maxLength={100} disabled={!canUsePeriodFilters} className={inputClass} placeholder="Cari peserta" /></div>
-        <div className="flex flex-wrap gap-2"><Button asChild variant="outline" className="rounded-lg"><Link scroll={false} href="/data-peserta/kartu" prefetch={false}>Reset filter</Link></Button>{dirty && <span role="status" className="self-center text-xs text-amber-700 dark:text-amber-300">Filter berubah; terapkan sebelum memilih peserta.</span>}</div>
+        <div><Button asChild variant="outline" size="lg" className="rounded-lg"><Link scroll={false} href="/data-peserta/kartu" prefetch={false}><RotateCcw className="size-4" aria-hidden="true" />Reset</Link></Button></div>
       </form>
+      {dirty && <p role="status" className="mt-2 text-xs text-amber-700 dark:text-amber-300">Filter berubah; terapkan sebelum memilih peserta.</p>}
       {formClassIds.length > 0 && (
         <div className="mt-3 flex flex-wrap items-center gap-1.5">
           <span className="text-xs text-muted-foreground">Kelas dipilih:</span>
