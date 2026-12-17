@@ -99,7 +99,7 @@ export function FollowUpControls({ periods, periodId, kkmInput }: {
         <div>
           <label htmlFor="follow-up-period" className="mb-1 block text-xs font-semibold">Periode</label>
           <Select value={period} onValueChange={(val) => { setPeriod(val); navigate(val, applied); }}>
-            <SelectTrigger id="follow-up-period" className="h-9 w-full min-w-0">
+            <SelectTrigger id="follow-up-period" className="data-[size=default]:h-9 w-full min-w-0">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
