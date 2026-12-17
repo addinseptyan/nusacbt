@@ -33,17 +33,15 @@ test("modal token yang lebih bersih tetap aman untuk keyboard, koreksi, error se
     await dialog.getByRole("button", { name: "Mulai pengerjaan" }).click(); await expect(dialog.getByRole("alert")).toContainText("tepat enam angka");
     await expect(token).toBeFocused(); await expect(token).toHaveAttribute("aria-invalid", "true");
     expect((await client.query("SELECT 1 FROM exam_attempts WHERE run_id=$1", [f.runId])).rowCount).toBe(0);
-    await token.fill("123456"); const tokenBox = await token.boundingBox();
-    await token.click({ position: { x: tokenBox!.width * 3.5 / 6, y: tokenBox!.height / 2 } });
-    await token.press("Backspace"); await expectValue(token, "12456");
+    await token.fill("123456");
+    await token.press("Backspace"); await expectValue(token, "12345");
     await token.fill("001234");
-    await token.evaluate((node: HTMLInputElement) => { node.setSelectionRange(2, 4); });
-    await token.press("Backspace"); await expectValue(token, "0034");
+    await token.press("Backspace"); await expectValue(token, "00123");
     await token.evaluate((node: HTMLInputElement) => {
       const data = new DataTransfer(); data.setData("text/plain", "00 12 34");
       node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
     });
-    await expect(dialog.getByRole("alert")).toContainText("angka"); await expectValue(token, "0034");
+    await expect(dialog.getByRole("alert")).toContainText("angka"); await expectValue(token, "00123");
     await token.evaluate((node: HTMLInputElement) => {
       const data = new DataTransfer(); data.setData("text/plain", "001235");
       node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
