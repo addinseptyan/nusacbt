@@ -11,9 +11,8 @@ import { matchesMultiKeyword } from "@/lib/topic-validation.mjs";
 import type { MonitoringOption } from "./monitoring-data";
 
 /** Combobox standar shadcn UI (Popover + Command) dengan pencarian multi-keyword dan tag tes. */
-export function SearchableTest({ options, selectedId }: { options: MonitoringOption[]; selectedId: string | null }) {
+export function SearchableTest({ options, value, onChange }: { options: MonitoringOption[]; value: string; onChange: (id: string) => void }) {
   const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(selectedId ?? "");
 
   const selected = options.find((t) => t.id === value) ?? null;
   const label = (t: MonitoringOption) => `${t.name} · ${t.period}${t.year ? ` · ${t.year}` : ""}`;
@@ -38,7 +37,7 @@ export function SearchableTest({ options, selectedId }: { options: MonitoringOpt
             role="combobox"
             aria-expanded={open}
             aria-label="Nama tes"
-            className="h-10 w-full justify-between rounded-lg border-input bg-background px-3 text-sm font-normal hover:bg-background"
+            className="h-9 w-full justify-between rounded-lg border-input bg-background px-3 text-sm font-normal hover:bg-background"
           >
             <span className={`truncate ${!selected && !value ? "text-muted-foreground" : "text-foreground"}`}>
               {displayLabel}
@@ -58,7 +57,7 @@ export function SearchableTest({ options, selectedId }: { options: MonitoringOpt
                   value="__all__ Semua tes"
                   data-checked={value === ""}
                   onSelect={() => {
-                    setValue("");
+                    onChange("");
                     setOpen(false);
                   }}
                 >
@@ -70,7 +69,7 @@ export function SearchableTest({ options, selectedId }: { options: MonitoringOpt
                     value={`${t.name} ${(t.tags ?? []).join(" ")} ${t.period} ${t.year ?? ""} ${t.id}`}
                     data-checked={value === t.id}
                     onSelect={() => {
-                      setValue(t.id);
+                      onChange(t.id);
                       setOpen(false);
                     }}
                   >

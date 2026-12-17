@@ -201,7 +201,7 @@ test("9 revisi UI & fitur: sticky ringkasan, theme spin, pagination riwayat, tim
     await page.getByPlaceholder("Cari nama, tag, atau periode (multi kata)...").fill("Fisika");
     await page.getByRole("option", { name: new RegExp(`Fisika ${f.login.suffix}`) }).click();
     await expect(testCombobox).toContainText(`Fisika ${f.login.suffix}`);
-    await page.getByRole("button", { name: "Terapkan", exact: true }).click();
+    // Filter langsung diterapkan saat tes dipilih (tanpa tombol Terapkan).
     await expect(page).toHaveURL(new RegExp(`tes=${extraTestIds[0]}`));
     await expect(page.getByTestId("monitor-row").first()).toContainText("Tag-Fisika");
 

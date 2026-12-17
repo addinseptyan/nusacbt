@@ -96,7 +96,7 @@ test('monitoring menampilkan belum mulai, seluruh pengulangan, filter zona dan e
     await testCombobox.click();
     await page.getByPlaceholder('Cari nama, tag, atau periode (multi kata)...').fill('Matematika X');
     await page.getByRole('option', { name: /Matematika X/ }).first().click();
-    await choose(page.getByLabel('Kategori tes'), 'makeup');await page.getByRole('button',{name:'Terapkan',exact:true}).click();
+    await choose(page.getByLabel('Kategori tes'), 'makeup');
     await expect(page).toHaveURL(/kategori=makeup/);await expect(rows).toHaveCount(2);
     await page.setViewportSize({width:390,height:820});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);

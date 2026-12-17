@@ -1,18 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { SearchableCombobox, type ComboboxOption } from "@/components/searchable-combobox";
 
 export function MatrixTestFilter({
   tests,
-  initialTestId,
-  unknownTest,
+  value,
+  onChange,
+  unknownTestId,
 }: {
   tests: Array<{ id: string; name: string; period: string; tags: string[] }>;
-  initialTestId: string | null;
-  unknownTest: boolean;
+  value: string;
+  onChange: (id: string) => void;
+  unknownTestId: string | null;
 }) {
-  const [value, setValue] = useState(initialTestId ?? "");
 
   const options = useMemo<ComboboxOption[]>(() => {
     const items: ComboboxOption[] = tests.map((t) => ({
@@ -22,11 +23,11 @@ export function MatrixTestFilter({
       tags: t.tags,
       keywords: t.id,
     }));
-    if (unknownTest && initialTestId) {
-      items.unshift({ value: initialTestId, label: "Tes tidak ditemukan" });
+    if (unknownTestId) {
+      items.unshift({ value: unknownTestId, label: "Tes tidak ditemukan" });
     }
     return items;
-  }, [initialTestId, tests, unknownTest]);
+  }, [tests, unknownTestId]);
 
   return (
     <div>
@@ -38,7 +39,7 @@ export function MatrixTestFilter({
         name="tes"
         options={options}
         value={value}
-        onChange={setValue}
+        onChange={onChange}
         placeholder="Semua tes"
         searchPlaceholder="Cari nama tes, tag, atau periode (multi kata)..."
         emptyOptionLabel="Semua tes"
