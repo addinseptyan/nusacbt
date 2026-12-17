@@ -186,7 +186,7 @@ try {
     assert.match(page.url(), /\/peserta\/login\?sesi=berakhir$/);
     assert.equal(await page.getByRole("button", { name: "Masuk sebagai peserta" }).isDisabled(), true);
     const adminPage = await admin.newPage(); await adminPage.goto("/login");
-    await adminPage.getByLabel("Username admin").fill(adminUsername); await adminPage.getByLabel("Kata sandi").fill(adminPassword);
+    await adminPage.getByLabel("Username admin").fill(adminUsername); await adminPage.getByLabel("Kata sandi", { exact: true }).fill(adminPassword);
     await adminPage.getByRole("button", { name: "Masuk ke panel admin" }).click();
     await adminPage.waitForURL(/\/$/);
     await adminPage.goto("/data-peserta/tahun-ajaran");
@@ -199,7 +199,7 @@ try {
     await adminPage.goto("/data-peserta/periode");
     await adminPage.getByRole("button", { name: `Ubah periode ${periodName}` }).click();
     const periodDialog = adminPage.getByRole("dialog", { name: "Ubah periode" });
-    await periodDialog.getByLabel(/Tahun ajaran/).selectOption({ label: "2025/2026" });
+    await periodDialog.getByLabel(/Tahun ajaran/).click(); await adminPage.getByRole("option", { name: "2025/2026", exact: true }).click();
     await periodDialog.getByRole("button", { name: "Simpan periode" }).click();
     await periodDialog.waitFor({ state: "hidden" });
     await adminPage.getByRole("button", { name: `Aktifkan login ${periodName}` }).click();
