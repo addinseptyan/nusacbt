@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState, useTransition, type ReactNode } from 
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
+const KKM_STORAGE_KEY = "nusacbt.susulanRemidi.kkm";
+
 const field = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm";
 const KKM_DEBOUNCE_MS = 600;
 const KKM_PATTERN = /^\d{1,3}(\.\d{1,2})?$/;
@@ -36,10 +38,32 @@ export function FollowUpControls({ periods, periodId, kkmInput }: {
     const params = new URLSearchParams();
     if (nextPeriod) params.set("periode", nextPeriod);
     params.set("kkm", nextKkm);
+    if (kkmDraftValid(nextKkm) && nextKkm.trim() !== "") {
+      try {
+        window.localStorage.setItem(KKM_STORAGE_KEY, nextKkm.trim());
+      } catch {
+        // Penyimpanan lokal tidak tersedia; KKM tetap berlaku untuk tampilan ini.
+      }
+    }
     startTransition(() => {
       router.replace(`/laporan/rekap/susulan-remidi?${params.toString()}`, { scroll: false });
     });
   }, [router]);
+
+  // Pulihkan KKM terakhir saat halaman dibuka tanpa parameter kkm (mis. setelah pindah menu).
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has("kkm")) return;
+    let stored: string | null = null;
+    try {
+      stored = window.localStorage.getItem(KKM_STORAGE_KEY);
+    } catch {
+      stored = null;
+    }
+    if (!stored || !kkmDraftValid(stored) || stored.trim() === kkmInput.trim()) return;
+    navigate(period, stored);
+    // Hanya saat mount: pemulihan tidak boleh menimpa edit pengguna berikutnya.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     if (!kkmDraftValid(draft) || draft.trim() === applied.trim()) return;
@@ -61,7 +85,7 @@ export function FollowUpControls({ periods, periodId, kkmInput }: {
     if (draft.trim() !== applied.trim() || pending) return <span className="text-muted-foreground">Menerapkan…</span>;
     if (applied.trim() === "") return <span className="text-muted-foreground">Belum diisi</span>;
     return (
-      <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+      <span className="inline-flex items-center gap-1 text-accent-foreground">
         <Check className="size-3.5" aria-hidden="true" />KKM diterapkan
       </span>
     );

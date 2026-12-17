@@ -1,3 +1,4 @@
+import { setDate, expectDate } from "./native-controls";
 import { expect, test } from "@playwright/test";
 
 import { tokenCalendarDate, tokenDayBounds } from "../../src/lib/exam-token-date.mjs";
@@ -35,7 +36,7 @@ test("filter tanggal berdasarkan zona terpusat dan irisan jadwal, termasuk tes s
     await expect(testPanel(page, active)).toContainText("Berlangsung (jadwal)");
     await expect(testPanel(page, past)).toHaveCount(0); await expect(testPanel(page, tomorrow)).toHaveCount(0);
     await confirmIssue(await issueForm(page, "global")); const globalCode = await visibleCode(page);
-    await page.getByLabel("Pilih tanggal").fill(selectedDate); await page.getByRole("button", { name: "Tampilkan", exact: true }).click();
+    await setDate(page.getByLabel("Pilih tanggal"), selectedDate); await page.getByRole("button", { name: "Tampilkan", exact: true }).click();
     await expect(page).toHaveURL(new RegExp(`tanggal=${selectedDate}`));
     for (const id of [crossing, startAtStart, late]) await expect(testPanel(page, id)).toBeVisible();
     for (const id of [early, endAtStart, startAtEnd, past]) await expect(testPanel(page, id)).toHaveCount(0);
@@ -46,7 +47,7 @@ test("filter tanggal berdasarkan zona terpusat dan irisan jadwal, termasuk tes s
     await client.query("UPDATE app_settings SET default_time_zone = 'WITA', revision = revision + 1 WHERE id = 1");
     await page.reload();
     await expect(page.getByText("Zona WITA")).toBeVisible();
-    await expect(page.getByLabel("Pilih tanggal")).toHaveValue(selectedDate);
+    await expectDate(page.getByLabel("Pilih tanggal"), selectedDate);
     for (const id of [early, endAtStart, crossing, startAtStart]) await expect(testPanel(page, id)).toBeVisible();
     for (const id of [late, startAtEnd, past]) await expect(testPanel(page, id)).toHaveCount(0);
     expect(await visibleCode(page)).toBe(globalCode); expect(await visibleCode(page, `tes ${startAtStart}`)).toBe(specificCode);
@@ -61,7 +62,7 @@ test("filter tanggal berdasarkan zona terpusat dan irisan jadwal, termasuk tes s
     await expect(page.getByText("Zona WIT")).toBeVisible();
     await page.getByRole("link", { name: "Kembali ke Token" }).click();
     await expect(page.getByText("Zona WIT")).toBeVisible();
-    await expect(page.getByLabel("Pilih tanggal")).toHaveValue(selectedDate);
+    await expectDate(page.getByLabel("Pilih tanggal"), selectedDate);
     expect(await visibleCode(page, `tes ${startAtStart}`)).toBe(specificCode);
 
     await client.query("UPDATE app_settings SET default_time_zone = 'WIB', revision = revision + 1 WHERE id = 1");
@@ -101,7 +102,7 @@ test("daftar tes dipaginasi di server dan pilihan tanggal bertahan setelah riway
     expect(await visibleCode(page)).toBe(global); await expect(globalPanel(page)).toContainText("Aktif");
     await openTokenHistory(page);
     await page.getByRole("link", { name: "Kembali ke Token" }).click(); await expect(page.getByText("Halaman 2 dari 3")).toBeVisible();
-    await expect(page.getByLabel("Pilih tanggal")).toHaveValue(chosen);
+    await expectDate(page.getByLabel("Pilih tanggal"), chosen);
     await page.getByRole("link", { name: "Berikutnya" }).click(); await expect(page.getByText("Halaman 3 dari 3")).toBeVisible();
     await expect(page.getByRole("list", { name: "Tes berlangsung dan mendatang" }).locator(":scope > li")).toHaveCount(5);
     await expect(testPanel(page, rows[44].id)).toBeVisible();

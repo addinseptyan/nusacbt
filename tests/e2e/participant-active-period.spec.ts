@@ -1,3 +1,4 @@
+import { choose } from "./native-controls";
 import { createHash } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -380,14 +381,14 @@ test("multi-periode aktif bersamaan menampilkan pemilih periode di login dan fil
     // Halaman login peserta menampilkan dropdown Periode ujian dengan kedua periode
     await page.goto("/peserta/login");
     await expect(page.getByLabel("Periode ujian")).toBeVisible();
-    await page.getByLabel("Periode ujian").selectOption(f.periodA);
+    await choose(page.getByLabel("Periode ujian"), f.periodA);
     await page.getByLabel("Username peserta").fill(f.username);
     await page.getByLabel("Kata sandi", { exact: true }).fill(f.passwordA);
     await page.getByRole("button", { name: "Masuk sebagai peserta" }).click();
     await expect(page.getByRole("heading", { name: `Halo, ${f.studentAName}!` })).toBeVisible();
 
     await second.goto("/peserta/login");
-    await second.getByLabel("Periode ujian").selectOption(f.periodB);
+    await choose(second.getByLabel("Periode ujian"), f.periodB);
     await second.getByLabel("Username peserta").fill(f.username);
     await second.getByLabel("Kata sandi", { exact: true }).fill(f.passwordB);
     await second.getByRole("button", { name: "Masuk sebagai peserta" }).click();
@@ -396,8 +397,7 @@ test("multi-periode aktif bersamaan menampilkan pemilih periode di login dan fil
     // Halaman cetak kartu menampilkan switcher Periode aktif saat >= 2 periode aktif
     await admin.goto("/data-peserta/kartu");
     await expect(admin.getByLabel("Periode aktif")).toBeVisible();
-    await admin.getByLabel("Periode aktif").selectOption(f.periodB);
-    await admin.getByRole("button", { name: "Terapkan" }).click();
+    await choose(admin.getByLabel("Periode aktif"), f.periodB); // Filter periode diterapkan otomatis (tanpa tombol Terapkan).
     await expect(admin.getByRole("table", { name: "Daftar peserta untuk kartu" })).toContainText(f.studentBName);
 
     // Menonaktifkan hanya periodA mengakhiri sesi A tanpa memengaruhi sesi B

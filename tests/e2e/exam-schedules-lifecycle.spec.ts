@@ -1,3 +1,4 @@
+import { choose, expectValue, setDateTime } from "./native-controls";
 import { randomInt } from "node:crypto";
 import { expect, test } from "@playwright/test";
 
@@ -27,7 +28,7 @@ test("dua tab pembagian menolak versi usang tanpa menimpa hasil pemenang",async(
     expect((await client.query("SELECT 1 FROM exam_session_assignments WHERE period_id=$1 AND student_id=$2",[f.periodA,f.studentA])).rowCount).toBe(1);
     await page.getByRole("button",{name:"Acak pembagian"}).click();
     await page.getByRole("button",{name:`Tampilkan atau sembunyikan siswa kelas X ${f.majorName}`}).click();
-    await expect(page.getByLabel(`Sesi ${f.studentAName} ${nisn}`)).toHaveValue("1");
+    await expectValue(page.getByLabel(`Sesi ${f.studentAName} ${nisn}`), "1");
   } finally { await other.close(); await cleanupLoginFixture(client,f); await client.end(); }
 });
 
@@ -55,7 +56,7 @@ test("induk dan draf menjaga jumlah soal, durasi, periode; rilis dapat ditarik l
     await editor.getByRole("button",{name:"Simpan rancangan"}).click(); await expect(editor.getByRole("alert")).toContainText("tidak boleh lebih sedikit daripada soal remidi");
     await editor.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:`Ubah tes ${exam}`}).click(); editor=page.getByRole("dialog",{name:"Ubah rancangan tes"});
-    await editor.getByLabel("Periode ujian").selectOption(f.periodB); await editor.getByRole("button",{name:"Simpan rancangan"}).click();
+    await choose(editor.getByLabel("Periode ujian"), f.periodB); await editor.getByRole("button",{name:"Simpan rancangan"}).click();
     await expect(editor.getByRole("alert")).toContainText("Periode tidak dapat diubah"); await editor.getByRole("button",{name:"Batal", exact: true }).click();
     await page.getByRole("button",{name:`Ubah tes ${exam}`}).click(); editor=page.getByRole("dialog",{name:"Ubah rancangan tes"});
     await editor.getByLabel("Durasi (menit)").fill("90"); await editor.getByRole("button",{name:"Simpan rancangan"}).click(); await expect(editor).toBeHidden();
@@ -176,16 +177,16 @@ test("kelompok dan pelaksanaan dapat diatur pada layar kecil, termasuk kapasitas
     await page.getByRole("button",{name:`Tampilkan atau sembunyikan siswa kelas X ${f.majorName}`}).click();
     await page.getByLabel(`Pilih ${longName} ${firstNisn}`).check(); await page.getByLabel(`Pilih ${extraName} ${nisn}`).check();
     await page.getByRole("button",{name:"Acak pembagian"}).click();
-    await page.getByLabel(`Sesi ${longName} ${firstNisn}`).selectOption("1"); await page.getByLabel(`Sesi ${extraName} ${nisn}`).selectOption("1");
+    await choose(page.getByLabel(`Sesi ${longName} ${firstNisn}`), "1"); await choose(page.getByLabel(`Sesi ${extraName} ${nisn}`), "1");
     expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
     await page.getByRole("button",{name:"Simpan pembagian sesi"}).click(); let dialog=page.getByRole("dialog",{name:"Simpan pembagian sesi?"});
     await dialog.getByRole("button",{name:"Ya, simpan pembagian"}).click(); await expect(dialog).toBeHidden();
-    await expect(page.getByLabel("Kapasitas sesi 1")).toHaveValue("2");
+    await expectValue(page.getByLabel("Kapasitas sesi 1"), "2");
     await page.getByLabel("Kapasitas sesi 1").fill("1");
     await expect(page.getByRole("alert").filter({hasText:"melebihi kapasitas"})).toBeVisible();
     await expect(page.getByRole("button",{name:"Simpan pembagian sesi"})).toBeDisabled();
     await page.getByRole("button",{name:`Tampilkan atau sembunyikan siswa kelas X ${f.majorName}`}).click();
-    await page.getByLabel(`Sesi ${extraName} ${nisn}`).selectOption("2");
+    await choose(page.getByLabel(`Sesi ${extraName} ${nisn}`), "2");
     await page.getByRole("button",{name:"Simpan pembagian sesi"}).click(); dialog=page.getByRole("dialog",{name:"Simpan pembagian sesi?"});
     await dialog.getByRole("button",{name:"Ya, simpan pembagian"}).click(); await expect(dialog).toBeHidden();
     const assigned=(await client.query<{student:string;session:number}>("SELECT student_id::text AS student,session_number AS session FROM exam_session_assignments WHERE period_id=$1 ORDER BY student_id",[f.periodA])).rows;
@@ -194,7 +195,7 @@ test("kelompok dan pelaksanaan dapat diatur pada layar kecil, termasuk kapasitas
     await page.getByRole("button",{name:"Tambah pelaksanaan"}).click(); const editor=page.getByRole("dialog",{name:"Tambah pelaksanaan"});
     const box=await editor.boundingBox(); expect(box).not.toBeNull(); if(!box) throw new Error("Dialog tidak terlihat.");
     expect(box.y).toBeGreaterThanOrEqual(0); expect(box.y+box.height).toBeLessThanOrEqual(320);
-    await editor.getByLabel("Nama pelaksanaan").fill("Sesi mobile"); await editor.getByLabel("Tanggal dan waktu mulai").fill("2044-01-01T08:00");
+    await editor.getByLabel("Nama pelaksanaan").fill("Sesi mobile"); await setDateTime(editor, "2044-01-01T08:00");
     await editor.getByRole("button",{name:"Pilih semua yang tersedia"}).click();
     await editor.getByRole("button",{name:"Simpan draf"}).scrollIntoViewIfNeeded();
     await editor.getByRole("button",{name:"Simpan draf"}).click(); await expect(editor).toBeHidden();

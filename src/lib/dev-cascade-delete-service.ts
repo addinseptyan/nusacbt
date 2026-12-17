@@ -927,7 +927,7 @@ export async function resetOperationalDatabaseForDev(input: {
            app_description = 'Platform ujian sekolah',
            school_name = '',
            participant_info = '',
-           color_palette = 'emerald',
+           color_palette = 'netral',
            default_time_zone = 'WIB',
            app_mode = 'production',
            logo_image = NULL,

@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronDown, Code2 } from "lucide-react";
+import { ChevronDown } from "lucide-react";
+import { getAppVersionInfo } from "@/lib/app-version.mjs";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
@@ -12,10 +13,10 @@ import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/component
 import {
   Sidebar,
   SidebarContent,
-  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
+  SidebarFooter,
   SidebarHeader,
   SidebarMenu,
   SidebarMenuButton,
@@ -26,7 +27,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { adminHasAnyPermission } from "@/lib/admin-permissions.mjs";
-import { getAppVersionInfo } from "@/lib/app-version.mjs";
 import { navigation, navigationPageContains } from "@/lib/navigation";
 
 export function AppSidebar() {
@@ -143,9 +143,10 @@ export function AppSidebar() {
         </SidebarGroup>
       </SidebarContent>
 
-      <SidebarFooter className="px-4 pb-5 pt-4">
-        <div className="flex items-center gap-1.5 px-1 pt-2 text-[10px] font-medium text-muted-foreground/75"><Code2 className="size-3" /> {branding.appName} · {versionInfo.tag}</div>
+      <SidebarFooter className="px-6 pb-4 pt-2">
+        <p className="text-[10px] font-medium text-muted-foreground/75">{branding.appName} · {versionInfo.tag}</p>
       </SidebarFooter>
+
     </Sidebar>
   );
 }

@@ -48,14 +48,14 @@ export default async function ModulePage({ params }: PageProps) {
 
       {page.template ? (
         <Card className="max-w-2xl gap-0 rounded-[18px] p-6 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
-          <span className="flex size-11 items-center justify-center rounded-xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300"><ArrowDownToLine className="size-5" /></span>
+          <span className="flex size-11 items-center justify-center rounded-xl bg-accent text-primary"><ArrowDownToLine className="size-5" /></span>
           <h2 className="mt-4 text-[16px] font-bold">Template contoh</h2>
           <p className="mt-2 text-[12px] leading-6 text-muted-foreground">{page.template.detail} Template dibuat berdasarkan referensi PDF dan memakai data fiktif. Silakan tinjau sebelum digunakan sebagai format impor.</p>
           <Button asChild className="mt-5 h-10 w-fit rounded-xl px-4 font-semibold"><a href={page.template.href} download><ArrowDownToLine className="size-4" /> {page.template.label}</a></Button>
         </Card>
       ) : (
         <Card className="max-w-2xl items-center gap-0 rounded-[18px] px-6 py-12 text-center ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
-          <span className="flex size-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-300"><Construction className="size-6" /></span>
+          <span className="flex size-14 items-center justify-center rounded-2xl bg-accent text-primary"><Construction className="size-6" /></span>
           <h2 className="mt-4 text-[16px] font-bold">Halaman sedang disiapkan</h2>
           <p className="mt-2 max-w-sm text-[12px] leading-6 text-muted-foreground">Fungsi {page.title.toLowerCase()} akan dikembangkan dan diuji pada tahap berikutnya.</p>
           <Button asChild variant="outline" className="mt-5 h-9 rounded-xl"><Link href="/"><ArrowLeft className="size-4" /> Kembali ke dashboard</Link></Button>

@@ -1,3 +1,4 @@
+import { choose, expectValue, expectDate } from "./native-controls";
 import { expect, test } from '@playwright/test';
 import { strFromU8, unzipSync } from 'fflate';
 import type pg from 'pg';
@@ -95,7 +96,7 @@ test('monitoring menampilkan belum mulai, seluruh pengulangan, filter zona dan e
     await testCombobox.click();
     await page.getByPlaceholder('Cari nama, tag, atau periode (multi kata)...').fill('Matematika X');
     await page.getByRole('option', { name: /Matematika X/ }).first().click();
-    await page.getByLabel('Kategori tes').selectOption('makeup');await page.getByRole('button',{name:'Terapkan',exact:true}).click();
+    await choose(page.getByLabel('Kategori tes'), 'makeup');await page.getByRole('button',{name:'Terapkan',exact:true}).click();
     await expect(page).toHaveURL(/kategori=makeup/);await expect(rows).toHaveCount(2);
     await page.setViewportSize({width:390,height:820});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
@@ -138,7 +139,7 @@ test('matriks memisahkan kategori, menggabungkan Susulan, menandai bentrok dan m
     await page.goto(`/laporan/rekap?tes=${f.login.activeTest}&gabung=1&dari=2026-03-02&sampai=2026-03-02&zona=WIB`);await expect(rows).toHaveCount(2);
     await page.goto(`/laporan/rekap?tes=${f.login.activeTest}&gabung=1&dari=2026-03-02&sampai=2026-03-02&zona=WITA`);await expect(rows).toHaveCount(0);
     await page.goto(`/laporan/rekap?tahun=${f.login.yearId}&gabung=1`);
-    await page.getByLabel('Jenis ujian').selectOption('makeup');await expect(page.getByLabel('Gabungkan nilai Reguler + Susulan')).toBeDisabled();
+    await choose(page.getByLabel('Jenis ujian'), 'makeup');await expect(page.getByLabel('Gabungkan nilai Reguler + Susulan')).toBeDisabled();
     await expect(page.getByLabel('Gabungkan nilai Reguler + Susulan')).not.toBeChecked();
     await page.setViewportSize({width:390,height:820});expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
     const anon=await browser.newContext({baseURL:'http://127.0.0.1:3100'});try{expect((await anon.request.get(`/laporan/rekap/unduh?${query}`)).status()).toBe(401);}finally{await anon.close();}
@@ -156,44 +157,44 @@ test('monitoring dan rekap memakai default cerdas saat dibuka tanpa parameter da
     const todayWib = (await client.query<{ d: string }>("SELECT to_char(clock_timestamp() AT TIME ZONE 'Asia/Jakarta', 'YYYY-MM-DD') AS d")).rows[0].d;
     await page.goto('/data-tes/monitoring');
     await expect(page.getByText(/Filter otomatis:/)).toBeVisible();
-    await expect(page.locator('#monitor-year')).toHaveValue(f.login.yearId);
+    await expectValue(page.locator('#monitor-year'), f.login.yearId);
     await expect(page.getByRole('combobox', { name: 'Nama tes' })).toContainText('Semua tes');
-    await expect(page.locator('#monitor-from')).toHaveValue(todayWib);
-    await expect(page.locator('#monitor-to')).toHaveValue(todayWib);
+    await expectDate(page.locator('#monitor-from'), todayWib);
+    await expectDate(page.locator('#monitor-to'), todayWib);
 
     // Klik Tampilkan semua -> ?semua=1 menonaktifkan filter otomatis dan mereset tahun/tes/tanggal
     await page.getByRole('link',{name:'Tampilkan semua'}).click();
     await expect(page).toHaveURL(/\/data-tes\/monitoring\?semua=1$/);
     await expect(page.getByText(/Filter otomatis:/)).toHaveCount(0);
-    await expect(page.locator('#monitor-year')).toHaveValue('');
-    await expect(page.locator('#monitor-from')).toHaveValue('');
-    await expect(page.locator('#monitor-to')).toHaveValue('');
+    await expectValue(page.locator('#monitor-year'), '');
+    await expectDate(page.locator('#monitor-from'), '');
+    await expectDate(page.locator('#monitor-to'), '');
 
     // Klik Reset -> kembali ke default cerdas (tahun aktif, Semua tes, hari ini)
     await page.getByRole('link',{name:'Reset'}).click();
     await expect(page).toHaveURL(/\/data-tes\/monitoring$/);
     await expect(page.getByText(/Filter otomatis:/)).toBeVisible();
-    await expect(page.locator('#monitor-year')).toHaveValue(f.login.yearId);
+    await expectValue(page.locator('#monitor-year'), f.login.yearId);
     await expect(page.getByRole('combobox', { name: 'Nama tes' })).toContainText('Semua tes');
-    await expect(page.locator('#monitor-from')).toHaveValue(todayWib);
-    await expect(page.locator('#monitor-to')).toHaveValue(todayWib);
+    await expectDate(page.locator('#monitor-from'), todayWib);
+    await expectDate(page.locator('#monitor-to'), todayWib);
 
     // 2. Rekap tanpa query params memakai tahun aktif + periode aktif
     await page.goto('/laporan/rekap');
     await expect(page.getByText(/Filter otomatis:/)).toBeVisible();
-    await expect(page.locator('#matrix-year')).toHaveValue(f.login.yearId);
-    await expect(page.locator('#matrix-period')).toHaveValue(f.login.periodA);
+    await expectValue(page.locator('#matrix-year'), f.login.yearId);
+    await expectValue(page.locator('#matrix-period'), f.login.periodA);
 
     await page.getByRole('link',{name:'Tampilkan semua'}).click();
     await expect(page).toHaveURL(/\/laporan\/rekap\?semua=1$/);
     await expect(page.getByText(/Filter otomatis:/)).toHaveCount(0);
-    await expect(page.locator('#matrix-year')).toHaveValue('');
-    await expect(page.locator('#matrix-period')).toHaveValue('');
+    await expectValue(page.locator('#matrix-year'), '');
+    await expectValue(page.locator('#matrix-period'), '');
 
     await page.getByRole('link',{name:'Reset'}).click();
     await expect(page).toHaveURL(/\/laporan\/rekap$/);
     await expect(page.getByText(/Filter otomatis:/)).toBeVisible();
-    await expect(page.locator('#matrix-year')).toHaveValue(f.login.yearId);
-    await expect(page.locator('#matrix-period')).toHaveValue(f.login.periodA);
+    await expectValue(page.locator('#matrix-year'), f.login.yearId);
+    await expectValue(page.locator('#matrix-period'), f.login.periodA);
   } finally { await cleanupAttemptFixture(client,f); await client.end(); }
 });

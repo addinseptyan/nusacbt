@@ -1,3 +1,4 @@
+import { expectValue, setDate } from "./native-controls";
 import { expect, test, type Locator } from "@playwright/test";
 
 import { loginAsAdmin } from "./helpers";
@@ -6,9 +7,8 @@ import { cleanupLoginFixture, loginTestDatabase, resetLoginGlobal, seedLoginFixt
 test.use({ actionTimeout: 15_000 });
 
 async function applyRange(timeline: Locator, start: string, end: string) {
-  await timeline.getByLabel("Tanggal mulai").fill(start);
-  await timeline.getByLabel("Tanggal akhir").fill(end);
-  await timeline.getByRole("button", { name: "Terapkan rentang" }).click();
+  await setDate(timeline.getByLabel("Tanggal mulai"), start);
+  await setDate(timeline.getByLabel("Tanggal akhir"), end);
 }
 
 async function assertStickyFooter(dialog: Locator) {
@@ -154,7 +154,7 @@ test("timeline harian membedakan pelaksanaan, bentrok, zona, dan jadwal lintas t
     await dialog.getByRole("button", { name: "Batal", exact: true }).click();
     await daysWib.nth(1).getByTestId("timeline-event").filter({ hasText: "Remidi bentrok" }).getByRole("link", { name: /Remidi bentrok/ }).click();
     await expect(page).toHaveURL(new RegExp(`/data-tes/daftar/${f.activeTest}\\?atur=${remedial}#pelaksanaan-${remedial}$`));
-    dialog = page.getByRole("dialog", { name: "Ubah draf pelaksanaan" }); await expect(dialog.getByLabel("Nama pelaksanaan")).toHaveValue("Remidi bentrok");
+    dialog = page.getByRole("dialog", { name: "Ubah draf pelaksanaan" }); await expectValue(dialog.getByLabel("Nama pelaksanaan"), "Remidi bentrok");
     await dialog.getByRole("button", { name: "Batal", exact: true }).click(); await expect(page.locator(`#pelaksanaan-${remedial}`)).toBeAttached();
     await page.goto("/data-tes/daftar"); await applyRange(page.getByLabel("Timeline tes", { exact: true }), "2030-01-01", "2030-01-02");
     await page.getByTestId("timeline-day").first().getByTestId("timeline-event").filter({ hasText: "Jadwal fiktif" }).getByRole("link", { name: /Jadwal fiktif/ }).click();
@@ -184,12 +184,11 @@ test("rentang 1–7 hari inklusif, validasi, navigasi, batas tahun dan fallback 
     await fallbackTimeline.getByText("Lihat daftar lengkap jadwal").click(); await expect(fallbackTimeline.getByLabel("Daftar lengkap jadwal per hari")).toContainText(f.activeName);
     await applyRange(timeline, "2028-02-28", "2028-03-05"); await expect(days).toHaveCount(7);
     await expect(days.nth(1)).toHaveAttribute("data-date", "2028-02-29");
-    await timeline.getByLabel("Tanggal akhir").fill("2028-03-06");
+    await setDate(timeline.getByLabel("Tanggal akhir"), "2028-03-06");
     await expect(timeline.getByRole("alert")).toContainText("1–7 hari");
-    await expect(timeline.getByRole("button", { name: "Terapkan rentang" })).toBeDisabled();
     await expect(days.nth(6)).toHaveAttribute("data-date", "2028-03-05"); // Belum diterapkan.
-    await timeline.getByLabel("Tanggal akhir").fill("2028-02-27"); await expect(timeline.getByRole("button", { name: "Terapkan rentang" })).toBeDisabled();
-    await timeline.getByLabel("Tanggal akhir").fill(""); await expect(timeline.getByRole("button", { name: "Terapkan rentang" })).toBeDisabled();
+    await setDate(timeline.getByLabel("Tanggal akhir"), "2028-02-27"); await expect(timeline.getByRole("alert")).toContainText("Pilih tanggal awal dan akhir yang valid");
+    await setDate(timeline.getByLabel("Tanggal akhir"), ""); await expect(timeline.getByRole("alert")).toContainText("Pilih tanggal awal dan akhir yang valid");
     await applyRange(timeline, "2028-02-29", "2028-02-29"); await expect(days).toHaveCount(1);
     await expect(timeline.getByRole("status")).toContainText("Tidak ada jadwal pada rentang ini");
     await timeline.getByRole("button", { name: "Rentang berikutnya" }).click(); await expect(days.first()).toHaveAttribute("data-date", "2028-03-01");

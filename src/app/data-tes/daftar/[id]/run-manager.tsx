@@ -22,6 +22,10 @@ import type { ExamRun, ExamRunKind, SessionPlanPage, SessionStudent } from "@/li
 import type { ExamTest, ExamTimeZone } from "@/lib/exam-test-types";
 import { checkExamDateAgainstPeriod, EXAM_TEST_MAX_DURATION, validateExamStart } from "@/lib/exam-test-validation.mjs";
 import { matchesMultiKeyword } from "@/lib/topic-validation.mjs";
+import { FormSelect } from "@/components/form-select";
+import { FormDate } from "@/components/form-date";
+import { FormTime } from "@/components/form-time";
+import { FormRadio } from "@/components/form-radio";
 
 const selectClass="h-10 w-full min-w-0 rounded-xl border border-input bg-background px-3 text-sm outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-50";
 const PAGE_SIZE=20;
@@ -41,12 +45,12 @@ const kindColors: Record<ExamRunKind, {
   divider: string;
 }> = {
   regular: {
-    section: "border-emerald-300 bg-emerald-50/45 dark:border-emerald-800 dark:bg-emerald-950/25",
-    header: "border-emerald-200 bg-emerald-50 text-emerald-950 dark:border-emerald-800 dark:bg-emerald-950/75 dark:text-emerald-100",
-    dot: "bg-emerald-600 dark:bg-emerald-400",
-    badge: "border-emerald-300 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-900/70 dark:text-emerald-100",
-    thead: "border-emerald-200 bg-emerald-100/60 text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200",
-    divider: "divide-emerald-200/70 dark:divide-emerald-800/60",
+    section: "border-border bg-accent",
+    header: "border-border bg-accent text-accent-foreground",
+    dot: "bg-primary",
+    badge: "border-border bg-accent text-accent-foreground",
+    thead: "border-border bg-accent text-accent-foreground",
+    divider: "divide-border",
   },
   makeup: {
     section: "border-blue-300 bg-blue-50/45 dark:border-blue-800 dark:bg-blue-950/25",
@@ -155,18 +159,18 @@ function RunEditor({
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
           <label htmlFor="run-kind" className="text-xs font-semibold">Jenis pelaksanaan</label>
-          <select id="run-kind" value={kind} disabled={pending||isKindLocked} onChange={(e)=>changeKind(e.target.value as ExamRunKind)} className={selectClass}>
+          <FormSelect id="run-kind" value={kind} disabled={pending||isKindLocked} onChange={(e)=>changeKind(e.target.value as ExamRunKind)} className={selectClass}>
             <option value="regular">Reguler</option>
             <option value="makeup">Susulan</option>
             <option value="remedial">Remidi</option>
-          </select>
+          </FormSelect>
           {lockKind && !run && (
             <p className="text-[11px] text-muted-foreground">Jenis pelaksanaan terkunci mengikuti kategori {kindLabel[kind]} yang dipilih.</p>
           )}
         </div>
         <div className="space-y-1.5"><label htmlFor="run-label" className="text-xs font-semibold">Nama pelaksanaan</label><Input id="run-label" value={label} maxLength={200} required disabled={pending} onChange={(e)=>setLabel(e.target.value)} placeholder="Contoh: Sesi 1" className="h-10" /></div>
-        {kind==="regular" && <div className="space-y-1.5 sm:col-span-2"><label htmlFor="run-session" className="text-xs font-semibold">Kelompok sesi periode</label><select id="run-session" value={sessionNumber ?? ""} disabled={pending} onChange={(e)=>changeGroup(e.target.value)} className={selectClass}><option value="">Pilih kelompok sesi</option>{plan.groups.map((g)=><option key={g.sessionNumber} value={g.sessionNumber}>Sesi {g.sessionNumber} · kapasitas {g.capacity}</option>)}</select>{!plan.groups.length && <p className="text-xs text-destructive">Belum ada kelompok. Tutup dialog dan <Link href={`/data-tes/daftar/sesi?periode=${test.periodId}`} className="font-semibold underline">atur kelompok sesi</Link> terlebih dahulu.</p>}</div>}
-        <div className="space-y-1.5"><label htmlFor="run-start" className="text-xs font-semibold">Tanggal dan waktu mulai</label><Input id="run-start" type="datetime-local" min="2000-01-01T00:00" max="2100-12-31T23:59" step={60} value={startLocal} required disabled={pending} onChange={(e)=>setStartLocal(e.target.value)} className="h-10" /></div>
+        {kind==="regular" && <div className="space-y-1.5 sm:col-span-2"><label htmlFor="run-session" className="text-xs font-semibold">Kelompok sesi periode</label><FormSelect id="run-session" value={String(sessionNumber ?? "")} disabled={pending} onChange={(e)=>changeGroup(e.target.value)} className={selectClass}><option value="">Pilih kelompok sesi</option>{plan.groups.map((g)=><option key={g.sessionNumber} value={g.sessionNumber}>Sesi {g.sessionNumber} · kapasitas {g.capacity}</option>)}</FormSelect>{!plan.groups.length && <p className="text-xs text-destructive">Belum ada kelompok. Tutup dialog dan <Link href={`/data-tes/daftar/sesi?periode=${test.periodId}`} className="font-semibold underline">atur kelompok sesi</Link> terlebih dahulu.</p>}</div>}
+        <div className="space-y-1.5"><label htmlFor="run-start" className="text-xs font-semibold">Tanggal dan waktu mulai</label><div className="flex gap-2"><FormDate id="run-start" aria-label="Tanggal mulai" min="2000-01-01" max="2100-12-31" value={startLocal.slice(0, 10)} disabled={pending} onChange={(e)=>setStartLocal(`${e.target.value}T${startLocal.slice(11, 16) || "00:00"}`)} className="h-10 min-w-0 flex-1" /><FormTime id="run-start-time" aria-label="Waktu mulai" value={startLocal.slice(11, 16)} disabled={pending} onChange={(e)=>setStartLocal(`${startLocal.slice(0, 10)}T${e.target.value}`)} className="w-32" /></div></div>
         <div className="space-y-1.5"><span className="block text-xs font-semibold">Zona waktu</span><div className="flex h-10 items-center rounded-xl border border-input bg-muted/40 px-3 text-sm font-medium text-muted-foreground">{zone} · mengikuti Pengaturan Aplikasi</div></div>
         <div className="space-y-1.5"><label htmlFor="run-duration" className="text-xs font-semibold">Durasi (menit)</label><Input id="run-duration" type="number" min={1} max={10080} step={1} value={kind==="remedial" ? duration : String(test.durationMinutes)} disabled={pending||kind!=="remedial"} onChange={(e)=>setDuration(e.target.value)} className="h-10" /><p className="text-xs text-muted-foreground">{kind==="remedial" ? "Remidi boleh memakai durasi berbeda." : "Reguler dan susulan mengikuti durasi rancangan tes."}</p></div>
       </div>
@@ -197,7 +201,7 @@ function RunEditor({
         {!groups.length ? <p className="rounded-xl bg-muted/50 p-3 text-xs">Tidak ada siswa yang tersedia untuk pilihan ini.</p> : <ul aria-label="Pilih peserta pelaksanaan" className="space-y-2">{groups.map((group)=>{const eligibleRows=group.rows.filter(eligible);const selectedInClass=group.rows.filter((row)=>selected.has(row.studentId)).length;const allChecked=eligibleRows.length>0&&eligibleRows.every((row)=>selected.has(row.studentId));const someChecked=!allChecked&&eligibleRows.some((row)=>selected.has(row.studentId));const open=!collapsedClasses.has(group.id);return <li key={group.id} className="rounded-xl border"><div className="flex flex-wrap items-center justify-between gap-2 rounded-t-xl bg-muted/40 p-3"><div className="flex min-w-0 items-center gap-1.5"><Button type="button" variant="ghost" size="icon-sm" aria-expanded={open} aria-label={`${open?"Tutup":"Buka"} daftar siswa kelas ${group.label}`} onClick={()=>toggleCollapsed(group.id)}>{open?<ChevronDown className="size-4" />:<ChevronRight className="size-4" />}</Button><label className="flex min-w-0 items-center gap-2 text-sm font-bold"><input type="checkbox" aria-label={`Pilih semua siswa kelas ${group.label}`} checked={allChecked} disabled={!eligibleRows.length} ref={(el)=>{if(el)el.indeterminate=someChecked;}} onChange={(e)=>toggleClass(group.rows,e.target.checked)} className="size-4 shrink-0 accent-primary" /><span className="break-words">Kelas {group.label}</span></label></div><span className="text-xs text-muted-foreground">{selectedInClass} dari {group.rows.length} siswa dipilih</span></div>{open && <ul aria-label={`Siswa kelas ${group.label}`} className="divide-y">{group.rows.map((row)=><li key={row.studentId} className="p-3"><label className="flex items-start gap-2"><input type="checkbox" aria-label={`Peserta ${row.studentName} ${row.nisn}`} checked={selected.has(row.studentId)} disabled={!eligible(row)&&!selected.has(row.studentId)} onChange={(e)=>selectStudent(row.studentId,e.target.checked)} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0 break-words text-xs leading-5"><strong>{row.studentName}</strong> · {row.nisn} · {row.classLabel}{row.sessionNumber!==null && <> · Sesi {row.sessionNumber}</>}{!eligible(row) && <span className="text-destructive"> · tidak lagi sesuai</span>}</span></label></li>)}</ul>}</li>;})}</ul>}
       </fieldset>
       <fieldset disabled={pending} className="space-y-3 rounded-xl border p-4"><legend className="px-1 text-sm font-bold">Soal dan aturan</legend><p className="text-xs leading-5 text-muted-foreground">Reguler dan susulan memakai {test.questionIds.length} soal serta pengaturan acak dari rancangan tes. Rancangan mengikuti bank terkini; snapshot disimpan saat peserta mulai.</p>
-        {kind==="remedial" && <><label className="flex items-center gap-2 text-sm"><input type="radio" name="questionMode" checked={mode==="inherit"} onChange={()=>setMode("inherit")} /> Gunakan soal reguler</label><label className="flex items-center gap-2 text-sm"><input type="radio" name="questionMode" checked={mode==="custom"} onChange={()=>setMode("custom")} /> Pilih soal lain dari bank</label></>}
+        {kind==="remedial" && <><label className="flex items-center gap-2 text-sm"><FormRadio name="questionMode" checked={mode==="inherit"} onChange={()=>setMode("inherit")} /> Gunakan soal reguler</label><label className="flex items-center gap-2 text-sm"><FormRadio name="questionMode" checked={mode==="custom"} onChange={()=>setMode("custom")} /> Pilih soal lain dari bank</label></>}
         {kind==="remedial" && mode==="custom" && <div className="space-y-3"><p className="text-xs text-muted-foreground">Pilih maksimal {test.questionIds.length} soal. Draf boleh kosong, tetapi tidak dapat dirilis sebelum diisi.</p><label htmlFor="run-question-search" className="block text-xs font-semibold">Cari soal</label><Input id="run-question-search" value={questionQuery} onChange={(e)=>{setQuestionQuery(e.target.value);setQuestionPage(0);setPreviewQuestion(null);}} placeholder="Cari nama, tag, isi, pilihan, atau ID (multi kata)" className="h-10" /><p className="text-xs">{chosenQuestions.length} soal dipilih</p>
           {bank.status!=="ready" ? <QuestionBankNotice status={bank.status} error={bank.error} onRetry={bank.retry} /> : <><ul aria-label="Pilih soal remidi" className="divide-y rounded-xl border">{visibleQuestions.map((q, idx)=><li key={q.id} className="min-w-0 p-3"><div className="flex items-start gap-2"><label className="flex min-w-0 flex-1 items-start gap-2"><input type="checkbox" aria-label={`Pilih soal remidi ${q.id}`} checked={selectedQuestionSet.has(q.id)} onChange={()=>toggleQuestion(q.id)} className="mt-0.5 size-4 shrink-0 accent-primary" /><span className="min-w-0 break-words text-xs leading-5"><strong>{qPage * PAGE_SIZE + idx + 1}. {q.topicName}</strong>{(q.topicTags ?? []).length>0 && <span className="ml-1.5 inline-flex flex-wrap gap-1 align-middle">{(q.topicTags ?? []).map((tag)=><Badge key={tag} variant="outline" className="px-1.5 py-0 text-[10px] font-medium">{tag}</Badge>)}</span>}<span className="block text-muted-foreground">{q.prompt.slice(0,150) || (q.hasPromptImage ? "[Gambar soal]" : "[Isi soal]")}</span></span></label><Button type="button" size="sm" variant="ghost" aria-label={`Lihat soal remidi ${q.id}`} onClick={()=>setPreviewQuestion(previewQuestion===q.id?null:q.id)}><Eye className="size-4" /> Lihat</Button></div>{previewQuestion===q.id && <QuestionPreview question={q} />}</li>)}</ul>
           {questionPages>1 && <div className="flex items-center justify-between gap-2 text-xs"><span>Soal: halaman {qPage+1} dari {questionPages}</span><div className="flex gap-2"><Button type="button" size="sm" variant="outline" disabled={qPage===0} onClick={()=>setQuestionPage(qPage-1)}>Sebelumnya</Button><Button type="button" size="sm" variant="outline" disabled={qPage+1>=questionPages} onClick={()=>setQuestionPage(qPage+1)}>Berikutnya</Button></div></div>}</>}
@@ -227,11 +231,11 @@ function RunActionDialog({test,run,students,planRevision,operation,onClose}:{tes
 
 function RunStatusBadge({ published }: { published: boolean }) {
   return <Badge variant="outline" data-status={published ? "published" : "draft"} className={published
-    ? "border-emerald-400 bg-emerald-100 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950 dark:text-emerald-200"
+    ? "border-border bg-accent text-accent-foreground"
     : "border-amber-400 bg-amber-100 text-amber-950 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200"}>
     <span aria-hidden="true" className="relative inline-flex size-1.5 shrink-0">
       {!published && <span className="absolute inline-flex size-full rounded-full bg-amber-500 opacity-60 motion-safe:animate-ping motion-safe:[animation-iteration-count:3]" />}
-      <span className={`relative inline-flex size-1.5 rounded-full ${published ? "bg-emerald-600 dark:bg-emerald-400" : "bg-amber-600 dark:bg-amber-400"}`} />
+      <span className={`relative inline-flex size-1.5 rounded-full ${published ? "bg-primary" : "bg-amber-600 dark:bg-amber-400"}`} />
     </span>
     {published ? "Dirilis" : "Draf"}
   </Badge>;

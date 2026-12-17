@@ -1,3 +1,4 @@
+import { expectValue } from "./native-controls";
 import { expect, test } from "@playwright/test";
 
 import { cleanupAttemptFixture, seedAttemptFixture, type AttemptFixture } from "./exam-attempt-helpers";
@@ -27,14 +28,14 @@ test("ekspor Excel menampilkan pratinjau dan memakai nama file dari admin", asyn
 
     // Rekap hasil tes
     await page.goto(`/laporan/rekap?${rekapQuery}`);
-    await page.getByRole("link", { name: "Unduh Excel" }).click();
+    await page.getByRole("link", { name: "Unduh Excel" }).first().click();
     const dialog = page.getByRole("dialog", { name: "Pratinjau ekspor Excel" });
     await expect(dialog).toBeVisible();
     await expect(dialog.getByRole("tab", { name: /^Rekap/ })).toBeVisible();
     await expect(dialog.getByRole("tab", { name: /^Pengerjaan/ })).toBeVisible();
     await expect(dialog.getByRole("tab", { name: /^Informasi/ })).toBeVisible();
     await expect(dialog.locator("th", { hasText: "Nama" }).first()).toBeVisible();
-    await expect(dialog.getByLabel("Nama file")).toHaveValue("rekap-hasil-nusacbt");
+    await expectValue(dialog.getByLabel("Nama file"), "rekap-hasil-nusacbt");
     await dialog.getByRole("tab", { name: /^Pengerjaan/ }).click();
     await expect(dialog.locator("th", { hasText: "Kelas snapshot" })).toBeVisible();
 
@@ -44,7 +45,7 @@ test("ekspor Excel menampilkan pratinjau dan memakai nama file dari admin", asyn
     await expect(dialog).toBeHidden();
 
     // Batal menutup dialog tanpa mengunduh
-    await page.getByRole("link", { name: "Unduh Excel" }).click();
+    await page.getByRole("link", { name: "Unduh Excel" }).first().click();
     await expect(dialog).toBeVisible();
     await dialog.getByRole("button", { name: "Batal" }).click();
     await expect(dialog).toBeHidden();
@@ -54,7 +55,7 @@ test("ekspor Excel menampilkan pratinjau dan memakai nama file dari admin", asyn
     await page.getByRole("link", { name: "Ekspor .xlsx" }).click();
     const monitoring = page.getByRole("dialog", { name: "Pratinjau ekspor Excel" });
     await expect(monitoring).toBeVisible();
-    await expect(monitoring.getByLabel("Nama file")).toHaveValue("monitoring-tes-nusacbt");
+    await expectValue(monitoring.getByLabel("Nama file"), "monitoring-tes-nusacbt");
     await expect(monitoring.locator("th", { hasText: "Nama peserta" })).toBeVisible();
     const [monitoringDownload] = await Promise.all([page.waitForEvent("download"), monitoring.getByRole("button", { name: "Unduh", exact: true }).click()]);
     expect(monitoringDownload.suggestedFilename()).toBe("monitoring-tes-nusacbt.xlsx");

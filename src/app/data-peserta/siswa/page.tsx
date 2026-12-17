@@ -68,7 +68,7 @@ export default async function StudentsPage({ searchParams }: { searchParams: Pro
   } catch {
     return <div className="mx-auto max-w-5xl p-6"><h1 className="text-2xl font-bold">Data Siswa</h1><Alert variant="destructive" className="mt-5"><CircleAlert className="size-4" /><AlertTitle>Data siswa belum dapat dimuat</AlertTitle><AlertDescription>Periksa tahun ajaran, PostgreSQL dan migrasi terbaru.</AlertDescription></Alert></div>;
   }
-  return <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9"><div className="mb-6 flex items-start gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><UsersRound className="size-5" /></span><div><p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data peserta</p><h1 className="mt-1 text-[26px] font-bold tracking-tight sm:text-[30px]">Data Siswa</h1><p className="mt-2 text-[13px] text-muted-foreground">Kelola siswa dan kelas berdasarkan tahun ajaran.</p></div></div>
+  return <div className="mx-auto w-full max-w-[1500px] px-4 pb-12 pt-7 sm:px-7 lg:px-9 lg:pt-9"><div className="mb-6 flex items-start gap-3"><span className="flex size-11 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><UsersRound className="size-5" /></span><div><p className="text-[10px] font-bold tracking-[0.15em] text-primary uppercase">Data peserta</p><h1 className="mt-1 text-[26px] font-bold tracking-tight sm:text-[30px]">Data Siswa</h1><p className="mt-2 text-[13px] text-muted-foreground">Kelola siswa dan kelas berdasarkan tahun ajaran.</p></div></div>
     <YearStudentManager
       key={selectedYearId ?? "none"}
       years={years}

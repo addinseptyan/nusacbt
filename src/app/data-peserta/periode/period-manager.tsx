@@ -23,6 +23,8 @@ import {
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 import type { ExamPeriod } from "@/lib/period-types";
+import { FormSelect } from "@/components/form-select";
+import { FormDate } from "@/components/form-date";
 
 const dateFormatter = new Intl.DateTimeFormat("id-ID", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 
@@ -83,7 +85,7 @@ function PeriodEditor({
           {error && <Alert variant="destructive" role="alert"><Info className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
           <div className="space-y-2">
             <label htmlFor="period-year" className="text-sm font-semibold">Tahun ajaran <span className="text-destructive">*</span></label>
-            {period?.yearId ? <><input type="hidden" name="yearId" value={period.yearId} /><p id="period-year" className="rounded-xl border p-3 text-sm">{period.yearName}</p></> : <select id="period-year" name="yearId" required disabled={pending} defaultValue="" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="">Pilih tahun ajaran</option>{years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</select>}
+            {period?.yearId ? <><input type="hidden" name="yearId" value={period.yearId} /><p id="period-year" className="rounded-xl border p-3 text-sm">{period.yearName}</p></> : <FormSelect id="period-year" name="yearId" required disabled={pending} defaultValue="" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="">Pilih tahun ajaran</option>{years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</FormSelect>}
             {period && !period.yearId && <p className="text-xs text-amber-700 dark:text-amber-300">Periode lama belum dipetakan. Siswa aktif periode akan ditambahkan ke tahun ini; konflik kelas/status harus diperiksa dahulu.</p>}
           </div>
           <div className="space-y-2">
@@ -93,11 +95,11 @@ function PeriodEditor({
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-2">
               <label htmlFor="period-start" className="text-sm font-semibold">Tanggal mulai <span className="text-destructive">*</span></label>
-              <Input id="period-start" name="startDate" type="date" defaultValue={period?.startDate ?? ""} required disabled={pending} className="h-11 rounded-xl" />
+              <FormDate id="period-start" name="startDate" defaultValue={period?.startDate ?? ""} required disabled={pending} className="h-11 rounded-xl" />
             </div>
             <div className="space-y-2">
               <label htmlFor="period-end" className="text-sm font-semibold">Tanggal akhir</label>
-              <Input id="period-end" name="endDate" type="date" defaultValue={period?.endDate ?? ""} disabled={pending} className="h-11 rounded-xl" />
+              <FormDate id="period-end" name="endDate" defaultValue={period?.endDate ?? ""} disabled={pending} className="h-11 rounded-xl" />
             </div>
           </div>
           <DialogFooter className="mt-5 -mx-4 -mb-4 rounded-b-2xl">
@@ -318,7 +320,7 @@ export function PeriodManager({ periods, years, activeYearId, activeRevision }: 
 
         {periods.length === 0 ? (
           <div className="flex flex-col items-center px-6 py-14 text-center">
-            <span className="flex size-14 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><CalendarRange className="size-6" /></span>
+            <span className="flex size-14 items-center justify-center rounded-2xl bg-accent text-accent-foreground"><CalendarRange className="size-6" /></span>
             <h3 className="mt-4 text-sm font-bold">Belum ada periode</h3>
             <p className="mt-1.5 max-w-sm text-[12px] leading-6 text-muted-foreground">Buat periode pertama untuk menyiapkan pengelolaan peserta ujian.</p>
           </div>
@@ -327,7 +329,7 @@ export function PeriodManager({ periods, years, activeYearId, activeRevision }: 
             {periods.map((period) => (
               <li key={period.id} className="flex flex-col gap-4 p-5 sm:px-6 lg:flex-row lg:items-center lg:gap-6">
                 <div className="flex min-w-0 flex-1 items-center gap-3">
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"><CalendarDays className="size-[18px]" /></span>
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent text-accent-foreground"><CalendarDays className="size-[18px]" /></span>
                   <div className="min-w-0">
                     <h3 className="break-words text-[13px] font-bold">{period.name}</h3>
                     <div className="mt-1 flex flex-wrap items-center gap-1.5">

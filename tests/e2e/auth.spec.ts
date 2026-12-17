@@ -29,13 +29,13 @@ test("login salah ditolak, sesi disimpan sebagai hash, dan logout mencabut sesi"
   const password = process.env.TEST_ADMIN_PASSWORD!;
   await page.goto("/login");
   await page.getByLabel("Username admin").fill(username);
-  await page.getByLabel("Kata sandi").fill("Kata-sandi-yang-salah");
+  await page.getByLabel("Kata sandi", { exact: true }).fill("Kata-sandi-yang-salah");
   await page.getByRole("button", { name: "Masuk ke panel admin" }).click();
   await expect(page.getByRole("alert").filter({ hasText: "Username atau kata sandi salah" })).toBeVisible();
   await expect(page).toHaveURL(/\/login$/);
 
   await page.getByLabel("Username admin").fill(username);
-  await page.getByLabel("Kata sandi").fill(password);
+  await page.getByLabel("Kata sandi", { exact: true }).fill(password);
   await page.getByRole("button", { name: "Masuk ke panel admin" }).click();
   await expect(page).toHaveURL(/\/$/);
   await expect(page.getByRole("heading", { name: /Selamat datang di NusaCBT/ })).toBeVisible();
@@ -66,7 +66,7 @@ test("login salah ditolak, sesi disimpan sebagai hash, dan logout mencabut sesi"
 test("Server Action menolak request dari Origin lain", async ({ page }) => {
   await page.goto("/login");
   await page.getByLabel("Username admin").fill(process.env.TEST_ADMIN_USERNAME!);
-  await page.getByLabel("Kata sandi").fill(process.env.TEST_ADMIN_PASSWORD!);
+  await page.getByLabel("Kata sandi", { exact: true }).fill(process.env.TEST_ADMIN_PASSWORD!);
   const actionRequest = page.waitForRequest((request) => request.method() === "POST" && new URL(request.url()).pathname === "/login");
   await page.getByRole("button", { name: "Masuk ke panel admin" }).click();
   const request = await actionRequest;
@@ -122,7 +122,7 @@ test("lima kegagalan mengunci akun sementara dan akun pulih setelah waktunya", a
     for (let attempt = 0; attempt < 5; attempt++) {
       await page.goto("/login");
       await page.getByLabel("Username admin").fill(username);
-      await page.getByLabel("Kata sandi").fill("Salah-untuk-pengujian");
+      await page.getByLabel("Kata sandi", { exact: true }).fill("Salah-untuk-pengujian");
       await page.getByRole("button", { name: "Masuk ke panel admin" }).click();
       await expect(page.getByRole("alert").filter({ hasText: "Username atau kata sandi salah" })).toBeVisible();
     }
@@ -130,14 +130,14 @@ test("lima kegagalan mengunci akun sementara dan akun pulih setelah waktunya", a
     expect(locked.rows[0]).toMatchObject({ failed_attempts: 5, locked: true });
     await page.goto("/login");
     await page.getByLabel("Username admin").fill(username);
-    await page.getByLabel("Kata sandi").fill(password);
+    await page.getByLabel("Kata sandi", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Masuk ke panel admin" }).click();
     await expect(page.getByRole("alert").filter({ hasText: "Username atau kata sandi salah" })).toBeVisible();
     await expect(page).toHaveURL(/\/login$/);
 
     await client.query("UPDATE admin_users SET locked_until = now() - interval '1 second' WHERE username = $1", [username]);
     await page.getByLabel("Username admin").fill(username);
-    await page.getByLabel("Kata sandi").fill(password);
+    await page.getByLabel("Kata sandi", { exact: true }).fill(password);
     await page.getByRole("button", { name: "Masuk ke panel admin" }).click();
     await expect(page).toHaveURL(/\/$/);
     const unlocked = await client.query("SELECT failed_attempts, locked_until FROM admin_users WHERE username = $1", [username]);

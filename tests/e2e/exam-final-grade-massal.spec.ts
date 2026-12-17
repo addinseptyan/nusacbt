@@ -8,7 +8,7 @@ test.use({ actionTimeout: 15_000 });
 const baseURL = "http://127.0.0.1:3100";
 
 async function finish(page: Page) {
-  await page.locator('input[type="radio"][value="D"]').check();
+  await page.locator('button[role="radio"][value="D"]').check();
   await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Kumpulkan tes" }).click();
   await page.getByRole("button", { name: "Ya, kumpulkan" }).click();

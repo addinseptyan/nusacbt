@@ -1,4 +1,4 @@
-import { ArrowLeft, BookOpenCheck, CircleAlert, GraduationCap, Info, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowLeft, BookOpenCheck, CircleAlert, Info, ShieldCheck, Sparkles } from "lucide-react";
 import Link from "next/link";
 
 import { participantLogoutAction } from "@/app/peserta/login/actions";
@@ -28,7 +28,7 @@ export default async function ParticipantLoginPage({ searchParams }: Props) {
     available = false;
   }
   return (
-    <main className="relative min-h-svh overflow-hidden bg-background px-4 py-7 sm:py-10">
+    <main className="relative min-h-svh overflow-hidden bg-background px-4 py-4 sm:py-5">
       {previewAuth && <PreviewSessionSync participantAction={{ type: "clear" }} />}
       <div aria-hidden="true" className="pointer-events-none absolute -right-32 -top-44 size-96 rounded-full bg-primary/15 blur-3xl" />
       <div className="relative mx-auto flex max-w-6xl items-center justify-between gap-4">
@@ -39,7 +39,7 @@ export default async function ParticipantLoginPage({ searchParams }: Props) {
               <img src={`/api/branding/logo?v=${branding.revision}`} alt={`Logo ${branding.schoolName || branding.appName}`} className="size-full object-contain" />
             </span>
           ) : (
-            <span className="flex size-10 shrink-0 items-center justify-center rounded-[14px] bg-primary text-primary-foreground"><GraduationCap className="size-5" /></span>
+            <span aria-hidden="true" className="flex size-10 shrink-0 items-center justify-center rounded-[14px] bg-primary text-base font-bold text-primary-foreground">N</span>
           )}
           <span className="min-w-0">
             <span className="block truncate text-base leading-tight font-bold tracking-tight">{branding.appName}</span>
@@ -48,7 +48,7 @@ export default async function ParticipantLoginPage({ searchParams }: Props) {
         </Link>
         <ThemeToggle />
       </div>
-      <div className="relative mx-auto grid max-w-5xl items-center gap-8 py-10 md:min-h-[calc(100svh-115px)] md:grid-cols-[1fr_430px] md:gap-16 md:py-12">
+      <div className="relative mx-auto grid max-w-5xl items-center gap-6 py-5 md:grid-cols-[1fr_430px] md:gap-16 md:py-6">
         <section className="max-w-lg">
           <div className="inline-flex items-center gap-2 rounded-full border border-border bg-accent/80 px-3 py-1.5 text-[11px] font-semibold tracking-wide text-accent-foreground"><Sparkles className="size-3.5" /> {branding.schoolName ? branding.schoolName.toUpperCase() : "RUANG PESERTA"}</div>
           <h1 className="mt-5 max-w-md text-[34px] leading-[1.12] font-bold tracking-[-0.045em] sm:text-[48px]">Siap belajar,<br /><span className="text-primary">siap melangkah.</span></h1>

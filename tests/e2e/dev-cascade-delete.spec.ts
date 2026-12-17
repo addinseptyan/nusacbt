@@ -119,7 +119,7 @@ test.describe("Mode Dev dan penghapusan berdependensi", () => {
         const opPage = await opCtx.newPage();
         await opPage.goto("/login");
         await opPage.getByLabel("Username admin").fill(opUsername);
-        await opPage.getByLabel("Kata sandi").fill(opPassword);
+        await opPage.getByLabel("Kata sandi", { exact: true }).fill(opPassword);
         await opPage.getByRole("button", { name: "Masuk ke panel admin" }).click();
         await expect(opPage).toHaveURL(/\/$/);
         await opPage.goto("/data-modul/topik");

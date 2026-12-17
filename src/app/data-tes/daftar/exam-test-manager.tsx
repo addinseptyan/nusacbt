@@ -35,6 +35,10 @@ import type { ExamPeriodOption, ExamTest, ExamTimeZone } from "@/lib/exam-test-t
 import { checkExamDateAgainstPeriod, EXAM_TEST_FORM_VERSION, EXAM_TEST_MAX_DURATION, EXAM_TEST_MAX_QUESTIONS, validateExamStart, validateExamTestTags } from "@/lib/exam-test-validation.mjs";
 import type { Question, QuestionImageSlot, QuestionTopicOption } from "@/lib/question-types";
 import { matchesMultiKeyword } from "@/lib/topic-validation.mjs";
+import { FormSelect } from "@/components/form-select";
+import { FormDate } from "@/components/form-date";
+import { FormTime } from "@/components/form-time";
+import { FormCheckbox } from "@/components/form-checkbox";
 
 const SORT_CHANGE_EVENT = "nusacbt-exam-test-sort";
 function subscribeSort(callback: () => void) {
@@ -98,9 +102,9 @@ const RUN_SUMMARY_KINDS = [
   {
     key: "regular",
     label: "Reguler",
-    dot: "bg-emerald-600 dark:bg-emerald-400",
-    published: "border-emerald-300 bg-emerald-50 text-emerald-900 dark:border-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-100",
-    draft: "border-emerald-300 bg-emerald-50/40 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-950/35 dark:text-emerald-200",
+    dot: "bg-primary",
+    published: "border-border bg-accent text-accent-foreground",
+    draft: "border-border bg-accent text-accent-foreground",
   },
   {
     key: "makeup",
@@ -346,9 +350,9 @@ function ExamTestEditor({
         <input type="hidden" name="timeZone" value={defaultTimeZone} />
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="space-y-2 sm:col-span-2"><label htmlFor="test-name" className="text-sm font-semibold">Nama tes <span className="text-destructive">*</span></label><Input id="test-name" name="name" maxLength={200} defaultValue={test?.name ?? ""} required disabled={pending} placeholder="Contoh: Matematika Semester Ganjil" className="h-11 rounded-xl" /></div>
-          <div className="space-y-2"><label htmlFor="test-period" className="text-sm font-semibold">Periode ujian <span className="text-destructive">*</span></label><select id="test-period" name="periodId" value={periodId} onChange={(event) => setPeriodId(event.target.value)} required disabled={pending} className={selectClass}><option value="">Pilih periode</option>{periods.map((period) => <option key={period.id} value={period.id}>{period.name} ({period.startDate}{period.endDate ? ` – ${period.endDate}` : " dan seterusnya"})</option>)}</select></div>
+          <div className="space-y-2"><label htmlFor="test-period" className="text-sm font-semibold">Periode ujian <span className="text-destructive">*</span></label><FormSelect id="test-period" name="periodId" value={periodId} onChange={(event) => setPeriodId(event.target.value)} required disabled={pending} className={selectClass}><option value="">Pilih periode</option>{periods.map((period) => <option key={period.id} value={period.id}>{period.name} ({period.startDate}{period.endDate ? ` – ${period.endDate}` : " dan seterusnya"})</option>)}</FormSelect></div>
           <div className="space-y-2"><span className="block text-sm font-semibold">Zona waktu</span><div className="flex h-11 items-center rounded-xl border border-input bg-muted/40 px-3 text-sm font-medium text-muted-foreground">{defaultTimeZone} · mengikuti Pengaturan Aplikasi</div></div>
-          <div className="space-y-2"><label htmlFor="test-start" className="text-sm font-semibold">Tanggal dan waktu mulai <span className="text-destructive">*</span></label><Input id="test-start" name="startLocal" type="datetime-local" min="2000-01-01T00:00" max="2100-12-31T23:59" step={60} value={startLocal} onChange={(event) => setStartLocal(event.target.value)} required disabled={pending} className="h-11 rounded-xl" /></div>
+          <div className="space-y-2"><label htmlFor="test-start" className="text-sm font-semibold">Tanggal dan waktu mulai <span className="text-destructive">*</span></label><div className="flex gap-2"><FormDate id="test-start" aria-label="Tanggal mulai" min="2000-01-01" max="2100-12-31" value={startLocal.slice(0, 10)} disabled={pending} onChange={(event) => setStartLocal(`${event.target.value}T${startLocal.slice(11, 16) || "00:00"}`)} className="h-11 min-w-0 flex-1 rounded-xl" /><FormTime id="test-start-time" aria-label="Waktu mulai" value={startLocal.slice(11, 16)} onChange={(event) => setStartLocal(`${startLocal.slice(0, 10)}T${event.target.value}`)} disabled={pending} className="w-32" /><input type="hidden" name="startLocal" value={startLocal} /></div></div>
           <div className="space-y-2"><label htmlFor="test-duration" className="text-sm font-semibold">Durasi (menit) <span className="text-destructive">*</span></label><Input id="test-duration" name="durationMinutes" type="number" min={1} max={EXAM_TEST_MAX_DURATION} step={1} value={duration} onChange={(event) => setDuration(event.target.value)} required disabled={pending} className="h-11 rounded-xl" /></div>
         </div>
         {periodDateWarning && (
@@ -424,7 +428,7 @@ function ExamTestEditor({
           <p className="text-[11px] leading-5 text-muted-foreground">Tag diurutkan otomatis secara alfabet dan memudahkan pencarian tes di monitoring maupun rekap. Maksimal 10 tag (30 karakter/tag).</p>
         </div>
 
-        <fieldset disabled={pending} className="space-y-2 rounded-xl border border-border p-4"><legend className="px-1 text-sm font-bold">Pengaturan acak</legend><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="shuffleQuestions" value="1" defaultChecked={test?.shuffleQuestions ?? false} className="size-4 accent-primary" /> Acak urutan soal</label><label className="flex items-center gap-2 text-sm"><input type="checkbox" name="shuffleOptions" value="1" defaultChecked={test?.shuffleOptions ?? false} className="size-4 accent-primary" /> Acak urutan pilihan jawaban</label><p className="text-xs leading-5 text-muted-foreground">Urutan diacak saat mulai sesuai pengaturan ini dan tetap untuk pengerjaan yang sama.</p></fieldset>
+        <fieldset disabled={pending} className="space-y-2 rounded-xl border border-border p-4"><legend className="px-1 text-sm font-bold">Pengaturan acak</legend><label className="flex items-center gap-2 text-sm"><FormCheckbox name="shuffleQuestions" value="1" defaultChecked={test?.shuffleQuestions ?? false} className="size-4 accent-primary" /> Acak urutan soal</label><label className="flex items-center gap-2 text-sm"><FormCheckbox name="shuffleOptions" value="1" defaultChecked={test?.shuffleOptions ?? false} className="size-4 accent-primary" /> Acak urutan pilihan jawaban</label><p className="text-xs leading-5 text-muted-foreground">Urutan diacak saat mulai sesuai pengaturan ini dan tetap untuk pengerjaan yang sama.</p></fieldset>
         <fieldset disabled={pending} className="space-y-3 rounded-xl border border-border p-4"><legend className="px-1 text-sm font-bold">Pilih soal dari bank</legend>
           <p className="text-xs leading-5 text-muted-foreground">Boleh kosong saat menyusun rancangan. Pilih maksimal 1000 soal. Saat acak soal tidak aktif, urutan mengikuti daftar soal terpilih di bawah. Perubahan isi soal di bank akan terlihat pada rancangan ini.</p>
           <div className="flex flex-wrap items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm dark:border-indigo-800 dark:bg-indigo-950/50" aria-label="Mata pelajaran yang difilter"><BookOpen aria-hidden="true" className="size-4 shrink-0 text-indigo-700 dark:text-indigo-300" /><span className="font-semibold text-indigo-900 dark:text-indigo-100">Mata pelajaran yang difilter:</span>{activeTopic ? <SubjectChip subject={{ name: activeTopic.name, tags: activeTopic.tags ?? [] }} /> : <span className="rounded-full bg-indigo-600 px-3 py-0.5 text-xs font-bold text-white">Semua mata pelajaran</span>}</div>
@@ -602,13 +606,13 @@ export function ExamTestManager({
           <select aria-label="Filter periode tes" value={periodId} onChange={(event) => { setPeriodId(event.target.value); setPage(0); }} className={selectClass}><option value="">Semua periode</option>{periods.map((period) => <option key={period.id} value={period.id}>{period.name}</option>)}</select>
           <div className="relative flex items-center sm:col-span-2 lg:col-span-1">
             <ArrowUpDown className="pointer-events-none absolute left-3 size-4 text-muted-foreground" />
-            <select aria-label="Urutkan daftar tes" value={sortMode} onChange={(event) => changeSort(event.target.value)} className={`${selectClass} pl-9`}>
+            <FormSelect aria-label="Urutkan daftar tes" value={sortMode} onChange={(event) => changeSort(event.target.value)} className={`${selectClass} pl-9`}>
               {EXAM_TEST_SORT_OPTIONS.map((option) => (
                 <option key={option.value} value={option.value}>
                   Urutkan: {option.label}
                 </option>
               ))}
-            </select>
+            </FormSelect>
           </div>
         </div>
         {allTestTags.length > 0 && (

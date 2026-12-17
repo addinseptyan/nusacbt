@@ -1,4 +1,4 @@
-export type ColorPaletteId = "emerald" | "indigo" | "blue" | "violet" | "rose" | "amber";
+export type ColorPaletteId = "netral" | "emerald" | "indigo" | "blue" | "violet" | "rose" | "amber";
 export type AppModeId = "production" | "dev";
 export type AppTimeZone = "WIB" | "WITA" | "WIT";
 

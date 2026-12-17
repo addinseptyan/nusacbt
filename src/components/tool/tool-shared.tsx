@@ -67,7 +67,7 @@ export function KeyStatusRow({
           variant={info.ok ? "secondary" : "destructive"}
           className={
             info.ok
-              ? "rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-950/60 dark:text-emerald-300"
+              ? "rounded-full bg-accent text-accent-foreground"
               : "rounded-full"
           }
         >

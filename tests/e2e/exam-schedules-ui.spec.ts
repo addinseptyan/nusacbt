@@ -1,3 +1,4 @@
+import { choose, expectValue } from "./native-controls";
 import { randomInt } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 
@@ -119,20 +120,20 @@ test("badge draf dan dirilis berbeda, menghormati reduced motion, dan mengikuti 
     // Tombol Tambah per kategori mengunci Jenis pelaksanaan ke kategorinya; Tambah pelaksanaan umum tetap bebas
     await regSection.getByRole("button", { name: "Tambah Reguler" }).click();
     let editor = page.getByRole("dialog", { name: "Tambah pelaksanaan" });
-    await expect(editor.getByLabel("Jenis pelaksanaan")).toHaveValue("regular");
+    await expectValue(editor.getByLabel("Jenis pelaksanaan"), "regular");
     await expect(editor.getByLabel("Jenis pelaksanaan")).toBeDisabled();
     await editor.getByRole("button", { name: "Batal", exact: true }).click();
 
     await remSection.getByRole("button", { name: "Tambah Remidi" }).click();
     editor = page.getByRole("dialog", { name: "Tambah pelaksanaan" });
-    await expect(editor.getByLabel("Jenis pelaksanaan")).toHaveValue("remedial");
+    await expectValue(editor.getByLabel("Jenis pelaksanaan"), "remedial");
     await expect(editor.getByLabel("Jenis pelaksanaan")).toBeDisabled();
     await editor.getByRole("button", { name: "Batal", exact: true }).click();
 
     const susulanLockedLabel = `Susulan Terkunci ${f.suffix}`;
     await susSection.getByRole("button", { name: "Tambah Susulan" }).click();
     editor = page.getByRole("dialog", { name: "Tambah pelaksanaan" });
-    await expect(editor.getByLabel("Jenis pelaksanaan")).toHaveValue("makeup");
+    await expectValue(editor.getByLabel("Jenis pelaksanaan"), "makeup");
     await expect(editor.getByLabel("Jenis pelaksanaan")).toBeDisabled();
     await editor.getByLabel("Nama pelaksanaan").fill(susulanLockedLabel);
     await editor.getByRole("button", { name: "Pilih semua yang tersedia" }).click();
@@ -210,27 +211,27 @@ test("kelompok sesi menggabungkan langkah 2, pengelompokan kelas, multiselect ke
     await expect(ipaGroupList.getByLabel(`Pilih ${ipa2.name} ${ipa2.nisn}`)).toBeChecked();
 
     // Ubah sesi satu kelas penuh (XI IPA -> Sesi 2)
-    await page.getByLabel(`Sesi kelas ${labelIpa}`).selectOption("2");
-    await expect(ipaGroupList.getByLabel(`Sesi ${ipa1.name} ${ipa1.nisn}`)).toHaveValue("2");
-    await expect(ipaGroupList.getByLabel(`Sesi ${ipa2.name} ${ipa2.nisn}`)).toHaveValue("2");
+    await choose(page.getByLabel(`Sesi kelas ${labelIpa}`), "2");
+    await expectValue(ipaGroupList.getByLabel(`Sesi ${ipa1.name} ${ipa1.nisn}`), "2");
+    await expectValue(ipaGroupList.getByLabel(`Sesi ${ipa2.name} ${ipa2.nisn}`), "2");
 
     // Ubah satu siswa saja di XI IPA ke Sesi 1 -> status sesi kelas menjadi Campuran (mixed)
-    await ipaGroupList.getByLabel(`Sesi ${ipa1.name} ${ipa1.nisn}`).selectOption("1");
-    await expect(page.getByLabel(`Sesi kelas ${labelIpa}`)).toHaveValue("mixed");
+    await choose(ipaGroupList.getByLabel(`Sesi ${ipa1.name} ${ipa1.nisn}`), "1");
+    await expectValue(page.getByLabel(`Sesi kelas ${labelIpa}`), "mixed");
 
     // Pilih sesi langsung di dropdown kelas XI IPS tanpa centang manual dulu -> auto-centang seluruh siswa XI IPS ke Sesi 2
     await ipsToggle.click();
     const ipsGroupList = page.getByRole("list", { name: `Daftar siswa kelas ${labelIps}` });
-    await page.getByLabel(`Sesi kelas ${labelIps}`).selectOption("2");
+    await choose(page.getByLabel(`Sesi kelas ${labelIps}`), "2");
     await expect(page.getByLabel(`Pilih kelas ${labelIps}`)).toBeChecked();
     await expect(ipsGroupList.getByLabel(`Pilih ${ips1.name} ${ips1.nisn}`)).toBeChecked();
     await expect(ipsGroupList.getByLabel(`Pilih ${ips2.name} ${ips2.nisn}`)).toBeChecked();
-    await expect(ipsGroupList.getByLabel(`Sesi ${ips1.name} ${ips1.nisn}`)).toHaveValue("2");
-    await expect(ipsGroupList.getByLabel(`Sesi ${ips2.name} ${ips2.nisn}`)).toHaveValue("2");
+    await expectValue(ipsGroupList.getByLabel(`Sesi ${ips1.name} ${ips1.nisn}`), "2");
+    await expectValue(ipsGroupList.getByLabel(`Sesi ${ips2.name} ${ips2.nisn}`), "2");
 
     // Hapus centang satu siswa di XI IPS -> checkbox kelas menjadi indeterminate
     await ipsGroupList.getByLabel(`Pilih ${ips2.name} ${ips2.nisn}`).uncheck();
-    expect(await page.getByLabel(`Pilih kelas ${labelIps}`).evaluate((el) => (el as HTMLInputElement).indeterminate)).toBe(true);
+    await expect(page.getByLabel(`Pilih kelas ${labelIps}`)).toHaveAttribute("data-state", "indeterminate");
 
     // Simpan langsung tanpa harus menekan Acak pembagian -> tersimpan persisten di database
     await page.getByRole("button", { name: "Simpan pembagian sesi" }).click();

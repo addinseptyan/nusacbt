@@ -1,5 +1,6 @@
 export const APP_COLOR_PALETTES = [
-  { id: "emerald", label: "Zamrud", detail: "Hijau zamrud (bawaan)", swatch: "#148a68", darkSwatch: "#49bc93" },
+  { id: "netral", label: "Netral", detail: "Abu-abu netral (bawaan)", swatch: "#171717", darkSwatch: "#e5e5e5" },
+  { id: "emerald", label: "Zamrud", detail: "Hijau zamrud", swatch: "#148a68", darkSwatch: "#49bc93" },
   { id: "indigo", label: "Indigo", detail: "Biru nila bersih", swatch: "#4f46e5", darkSwatch: "#818cf8" },
   { id: "blue", label: "Biru Langit", detail: "Biru cerah profesional", swatch: "#0284c7", darkSwatch: "#38bdf8" },
   { id: "violet", label: "Ungu", detail: "Ungu modern lembut", swatch: "#7c3aed", darkSwatch: "#a78bfa" },
@@ -26,7 +27,7 @@ export const DEFAULT_APP_SETTINGS = {
   appDescription: "Platform ujian sekolah",
   schoolName: "",
   participantInfo: "",
-  colorPalette: "emerald",
+  colorPalette: "netral",
   defaultTimeZone: "WIB",
   hasLogo: false,
   revision: "1",

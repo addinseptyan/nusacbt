@@ -1,3 +1,4 @@
+import { expectValue } from "./native-controls";
 import { createHash, randomInt } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { expect, test, type Browser } from "@playwright/test";
@@ -95,7 +96,7 @@ test("matriks dan Excel menjaga snapshot, formula literal, filter, no-JS, keraha
     const bothQ = new URLSearchParams({ tes: f.login.activeTest, kategori: "makeup", dari: "2026-02-01", sampai: "2026-03-01", zona: "WIB" });
     await admin.page.goto(`/laporan/rekap?${bothQ}`);
     await expect(row).toContainText("8,33");
-    await admin.page.getByRole("link", { name: "Unduh Excel" }).click();
+    await admin.page.getByRole("link", { name: "Unduh Excel" }).first().click();
     const preview = admin.page.getByRole("dialog", { name: "Pratinjau ekspor Excel" });
     await expect(preview).toBeVisible();
     const [download] = await Promise.all([admin.page.waitForEvent("download"), preview.getByRole("button", { name: "Unduh", exact: true }).click()]);
@@ -123,12 +124,12 @@ test("matriks dan Excel menjaga snapshot, formula literal, filter, no-JS, keraha
     try {
       const plainPage = await plain.newPage(); await plainPage.goto(`/laporan/rekap?${bothQ}`);
       await expect(plainPage.getByTestId("matrix-row")).toContainText("8,33");
-      await expect(plainPage.getByRole("link", { name: "Unduh Excel" })).toBeVisible();
+      await expect(plainPage.getByRole("link", { name: "Unduh Excel" }).first()).toBeVisible();
     } finally { await plain.close(); }
 
     const oldOnly = new URLSearchParams({ tes: f.login.activeTest, kelas: oldClass, kategori: "makeup" });
     await admin.page.goto(`/laporan/rekap?${oldOnly}`); await expect(admin.page.getByTestId("matrix-row")).toHaveCount(1);
-    await expect(admin.page.getByLabel("Kelas / rombel")).toHaveValue(oldClass);
+    await expectValue(admin.page.getByLabel("Kelas / rombel"), oldClass);
     const impossible = new URLSearchParams(q); impossible.set("kelas", oldClass);
     await admin.page.goto(`/laporan/rekap?${impossible}`); await expect(admin.page.getByTestId("matrix-row")).toHaveCount(0);
     const wildcard = new URLSearchParams({ tes: f.login.activeTest, siswa: "%", kategori: "makeup" });
@@ -200,7 +201,7 @@ test("paginasi 30 siswa dan Excel mengunduh seluruh halaman", async ({ browser }
     await expect(admin.page.getByRole("navigation", { name: "Halaman rekap" })).toContainText("Halaman 1 dari 2");
     await admin.page.getByRole("link", { name: "Berikutnya" }).click(); await expect(admin.page.getByTestId("matrix-row")).toHaveCount(1);
     await expect(admin.page.getByRole("navigation", { name: "Halaman rekap" })).toContainText("Halaman 2 dari 2");
-    const href = await admin.page.getByRole("link", { name: "Unduh Excel" }).getAttribute("href");
+    const href = await admin.page.getByRole("link", { name: "Unduh Excel" }).first().getAttribute("href");
     const res = await admin.page.request.get(href!); expect(res.status()).toBe(200);
     const excel = archive(await res.body());
     expect((excel.summary.match(/<row r=/g) ?? []).length).toBe(41); // 8 preamble + banner + header + 31 siswa
@@ -228,7 +229,7 @@ test("batas kolom tes (59) memblokir tanpa menghasilkan file parsial", async ({ 
     await expect(admin.page.getByRole("alert").filter({ hasText: "Terlalu banyak kolom tes" })).toBeVisible();
     await expect(admin.page.getByLabel("Tes", { exact: true })).toBeVisible();
     await expect(admin.page.getByTestId("matrix-row")).toHaveCount(0);
-    await expect(admin.page.getByRole("button", { name: "Unduh Excel" })).toBeDisabled();
+    await expect(admin.page.getByRole("button", { name: "Unduh Excel" }).first()).toBeDisabled();
     const res = await admin.page.request.get(`/laporan/rekap/unduh?${q}`); expect(res.status()).toBe(413);
     expect(await res.text()).toContain("maksimal 59"); expect(res.headers()["content-type"]).not.toContain("spreadsheetml");
   } finally { await admin.context.close().catch(() => {}); await cleanupAttemptFixture(client, f); await client.end(); }
@@ -250,7 +251,7 @@ test("batas rincian pengerjaan (10.000) mempertahankan formulir filter dan tidak
     await expect(admin.page.getByRole("alert").filter({ hasText: "Terlalu banyak pengerjaan cocok" })).toBeVisible();
     await expect(admin.page.getByLabel("Tes", { exact: true })).toBeVisible();
     await expect(admin.page.getByTestId("matrix-row")).toHaveCount(0);
-    await expect(admin.page.getByRole("button", { name: "Unduh Excel" })).toBeDisabled();
+    await expect(admin.page.getByRole("button", { name: "Unduh Excel" }).first()).toBeDisabled();
     const res = await admin.page.request.get(`/laporan/rekap/unduh?${query}`); expect(res.status()).toBe(413);
     expect(await res.text()).toContain("maksimal 10000");
   } finally { await admin.context.close().catch(() => {}); await cleanupAttemptFixture(client, f); await client.end(); }

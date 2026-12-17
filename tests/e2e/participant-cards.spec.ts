@@ -284,9 +284,7 @@ test("kartu periode login aktif dan filter kelas tetap dapat digunakan pada laya
     await page.getByLabel("Kelas / rombel").click();
     await page.getByRole("checkbox", { name: new RegExp(`^X ${f.login.majorName}`) }).check();
     await page.keyboard.press("Escape");
-    await expect(page.getByText("Filter berubah; terapkan")).toBeVisible();
-    await expect(choose(page, f.login.studentAName)).toBeDisabled();
-    await page.getByRole("button", { name: "Terapkan" }).click();
+    // Filter kelas diterapkan otomatis saat popover ditutup (tanpa tombol Terapkan).
     await expect(page.getByRole("table", { name: "Daftar peserta untuk kartu" }).locator("tbody tr[data-student-row]")).toHaveCount(3);
     await page.getByRole("checkbox", { name: "Pilih semua yang beridentitas pada halaman ini" }).check();
     await prepareWithoutPassword(page);
@@ -331,10 +329,11 @@ test("filter multi kelas, pengurutan abjad tabel, dan pengelompokan serta piliha
 
     // 1. Filter multi kelas: pilih kelas X dan XI (kelas XII dikecualikan)
     await page.getByLabel("Kelas / rombel").click();
+    // Setiap centangan kelas langsung diterapkan dan menutup popover, jadi popover dibuka lagi untuk kelas kedua.
     await page.getByRole("checkbox", { name: new RegExp(`^X ${f.login.majorName}`) }).check();
+    await page.getByLabel("Kelas / rombel").click();
     await page.getByRole("checkbox", { name: new RegExp(`^XI ${f.login.majorName}`) }).check();
     await page.keyboard.press("Escape");
-    await page.getByRole("button", { name: "Terapkan" }).click();
 
     const table = page.getByRole("table", { name: "Daftar peserta untuk kartu" });
     const studentRows = table.locator("tbody tr[data-student-row]");

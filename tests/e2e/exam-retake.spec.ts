@@ -70,7 +70,7 @@ test("izin sekali pakai, riwayat, token, pencabutan, tab ganda dan formulir tanp
     await page.getByRole("button", { name: "Mulai pengerjaan" }).click(); const initialRequest = await firstStartRequest;
     await expect(page).toHaveURL(/\/peserta\/pengerjaan\/[1-9]\d*/);
     const firstId = page.url().match(/\/pengerjaan\/([1-9]\d*)/)![1];
-    await page.locator('input[type="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
+    await page.locator('button[role="radio"][value="D"]').check(); await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible();
     await loginAsAdmin(admin); await admin.goto(`/data-tes/monitoring?tes=${f.login.activeTest}`);
     await expect(rowFor(admin, f, 1)).toContainText("Mengerjakan");
     await expect(rowFor(admin, f, 1).getByRole("button", { name: /Berikan izin ulang/ })).toHaveCount(0);
@@ -142,7 +142,7 @@ test("izin sekali pakai, riwayat, token, pencabutan, tab ganda dan formulir tanp
     expect((await client.query("SELECT 1 FROM exam_retake_permissions WHERE previous_attempt_id=$1", [secondId])).rowCount).toBe(0);
     const failedOperation = (await client.query<{ id: string; result: string }>("SELECT operation_id::text AS id,result FROM exam_retake_operations WHERE attempt_id=$1", [secondId])).rows[0];
     expect(failedOperation.result).toBe("cancelled");
-    await page.bringToFront(); await page.locator('input[type="radio"][value="A"]').check();
+    await page.bringToFront(); await page.locator('button[role="radio"][value="A"]').check();
     await expect(page.getByText("Tersimpan di server", { exact: true })).toBeVisible(); await finish(page);
     const originalBody = firstGrantRequest.postDataBuffer()!.toString();
     const firstOperationId = originalBody.match(/name="[^"\r\n]*operationId"\r\n\r\n([0-9a-f-]{36})\r\n/i)![1];

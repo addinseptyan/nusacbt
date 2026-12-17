@@ -3,6 +3,7 @@ import { expect, test } from "@playwright/test";
 
 import { loginAsAdmin } from "./helpers";
 import { cleanupLoginFixture, loginTestDatabase, resetLoginGlobal, seedLoginFixture } from "./participant-login-helpers";
+import { setDateTime } from "./native-controls";
 
 test.use({ actionTimeout: 60_000 });
 
@@ -31,7 +32,7 @@ test("batas 5.000 siswa dapat dibagi, disimpan, dan dirilis tanpa daftar parsial
     expect((await client.query<{n:number}>("SELECT count(*)::int AS n FROM exam_session_assignments WHERE period_id=$1",[period])).rows[0].n).toBe(5000);
     await page.goto(`/data-tes/daftar/${exam}`); await page.getByRole("button",{name:"Tambah pelaksanaan"}).click();
     const editor=page.getByRole("dialog",{name:"Tambah pelaksanaan"}); await editor.getByLabel("Nama pelaksanaan").fill("Sesi kapasitas");
-    await editor.getByLabel("Tanggal dan waktu mulai").fill("2048-01-01T08:00"); await editor.getByRole("button",{name:"Pilih semua yang tersedia"}).click();
+    await setDateTime(editor, "2048-01-01T08:00"); await editor.getByRole("button",{name:"Pilih semua yang tersedia"}).click();
     await expect(editor.getByText("5000 dipilih / 5000 tempat")).toBeVisible(); await editor.getByRole("button",{name:"Simpan draf"}).click(); await expect(editor).toBeHidden({timeout:60_000});
     expect((await client.query<{n:number}>("SELECT count(*)::int AS n FROM exam_schedule_participants WHERE exam_test_id=$1",[exam])).rows[0].n).toBe(5000);
     await page.getByRole("button",{name:"Rilis Sesi kapasitas"}).click(); dialog=page.getByRole("dialog",{name:"Rilis jadwal pelaksanaan?"});
