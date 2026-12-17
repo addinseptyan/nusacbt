@@ -16,7 +16,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { FormSelect } from "@/components/form-select";
 import { FINAL_GRADE_STATUS_LABEL, type FinalGradeTestStatus } from "@/lib/final-grade-overview.mjs";
 
-// Kelas status mengikuti pratinjau yang disetujui (emerald, sky, amber, muted, primary).
+// Kelas status: emerald, sky, amber, muted, primary.
 const STATUS_CLASS: Record<FinalGradeTestStatus, string> = {
   siap: "border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300",
   sebagian: "border-sky-300 bg-sky-50 text-sky-800 dark:border-sky-800 dark:bg-sky-950/50 dark:text-sky-300",
@@ -112,7 +112,7 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
       }
       const results: BulkTestResult[] = response.tests;
       const applied = results.filter((r) => r.outcome === "ditetapkan" && r.applied > 0);
-      // Tes yang perlu ditinjau selalu dilewati dan disebut lagi setelah penetapan, seperti pada pratinjau.
+      // Tes yang perlu ditinjau selalu dilewati dan disebut lagi setelah penetapan.
       const skippedIds = new Set([...review.map((t) => t.id), ...results.filter((r) => r.outcome === "dilewati").map((r) => r.testId)]);
       const skipped = tests.filter((t) => skippedIds.has(t.id) && !applied.some((a) => a.testId === t.id));
       const appliedCount = applied.reduce((sum, r) => sum + r.applied, 0);
