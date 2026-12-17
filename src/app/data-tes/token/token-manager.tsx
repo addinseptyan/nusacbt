@@ -47,7 +47,7 @@ function Field({ label, className, children }: { label?: string; className?: str
 }
 
 function DurationSelect({ id, value, onChange }: { id: string; value: string; onChange: (value: string) => void }) {
-  return <Select value={value} onValueChange={onChange}><SelectTrigger aria-label={`Durasi token ${id}`} className="data-[size=default]:h-9 w-full min-w-0"><SelectValue /></SelectTrigger><SelectContent>{durations.map((duration) => <SelectItem key={duration.value} value={duration.value}>{duration.label}</SelectItem>)}</SelectContent></Select>;
+  return <Select value={value} onValueChange={onChange}><SelectTrigger aria-label={`Durasi token ${id}`} data-value={value} className="data-[size=default]:h-9 w-full min-w-0"><SelectValue /></SelectTrigger><SelectContent>{durations.map((duration) => <SelectItem key={duration.value} value={duration.value} data-value={duration.value}>{duration.label}</SelectItem>)}</SelectContent></Select>;
 }
 
 function IssueDialog({ target, now, onClose, onSuccess, onUncertain }: { target: IssueTarget; now: number; onClose: () => void; onSuccess: () => void; onUncertain: (id: string) => void }) {
