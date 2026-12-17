@@ -403,3 +403,14 @@ body {
 body {
   background-attachment: fixed;
 }
+
+/* Scrollbar disembunyikan di seluruh aplikasi. Area yang bisa digulir tetap bisa digulir
+   dengan roda mouse, sentuhan, dan keyboard. */
+* {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+
+*::-webkit-scrollbar {
+  display: none;
+}

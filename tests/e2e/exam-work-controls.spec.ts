@@ -15,11 +15,11 @@ test("token OTP, identitas dan timer sticky, ragu, progres serta tepi navigasi 2
     await seedAttemptToken(client, f, "global", "001234"); await loginParticipant(page, f.login.username, f.login.passwordA);
     await page.goto(`/peserta/jadwal/${f.runId}`);
     const tokenDialog = page.getByRole("dialog", { name: "Masukkan token ujian" });
-    await expect(tokenDialog).toBeVisible(); await expect(tokenDialog.getByTestId("token-slots").locator("span")).toHaveCount(6);
+    await expect(tokenDialog).toBeVisible(); await expect(tokenDialog.locator('[data-slot="input-otp-slot"]')).toHaveCount(6);
     const token = tokenDialog.getByLabel("Token tes"); await token.fill("009"); await token.press("Backspace"); await expectValue(token, "00");
     await token.press("a"); await expect(tokenDialog.getByRole("alert")).toContainText("angka");
-    await expectValue(token, "00"); await expect(tokenDialog.getByTestId("token-caret")).toBeVisible();
-    expect(await tokenDialog.getByTestId("token-caret").evaluate((node) => getComputedStyle(node).animationName)).toBe("token-caret-blink");
+    await expectValue(token, "00"); await expect(tokenDialog.locator(".token-caret")).toBeVisible();
+    expect(await tokenDialog.locator(".token-caret").evaluate((node) => getComputedStyle(node).animationName)).toBe("token-caret-blink");
     await tokenDialog.getByRole("button", { name: "Mulai pengerjaan" }).click();
     await expect(tokenDialog.getByRole("alert")).toContainText("tepat enam angka");
     expect((await client.query("SELECT 1 FROM exam_attempts WHERE run_id=$1", [f.runId])).rowCount).toBe(0);
@@ -33,9 +33,9 @@ test("token OTP, identitas dan timer sticky, ragu, progres serta tepi navigasi 2
       node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
     });
     await expectValue(token, "001234");
-    await expect(tokenDialog.getByTestId("token-slots").locator("span")).toHaveText(["0", "0", "1", "2", "3", "4"]);
+    await expect(tokenDialog.locator('[data-slot="input-otp-slot"]')).toHaveText(["0", "0", "1", "2", "3", "4"]);
     await token.focus(); await token.press("x"); await expect(tokenDialog.getByRole("alert")).toContainText("angka"); await expectValue(token, "001234");
-    await token.press("ArrowLeft"); await expect(tokenDialog.getByTestId("token-caret")).toBeVisible();
+    await token.press("ArrowLeft"); await expect(tokenDialog.locator(".token-caret")).toBeVisible();
     await tokenDialog.getByRole("button", { name: "Mulai pengerjaan" }).click();
     await expect(page).toHaveURL(/\/peserta\/pengerjaan\/[1-9]\d*/);
     const attempt = page.url().match(/\/pengerjaan\/([1-9]\d*)/)![1];

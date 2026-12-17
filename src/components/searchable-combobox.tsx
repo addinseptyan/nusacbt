@@ -247,7 +247,8 @@ export function SearchableCombobox({
                     onClick={() => pick(entry.value)}
                     className={cn(
                       "flex cursor-pointer items-start gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors",
-                      isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
+                      // Opsi yang dipilih cukup diberi centang; latar hanya untuk kursor/hover.
+                      !isSelected && (isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent/60"),
                       isSelected && "font-semibold",
                     )}
                   >

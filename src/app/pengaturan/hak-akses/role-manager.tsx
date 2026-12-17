@@ -421,8 +421,8 @@ export function RoleManager({
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateRole} className="space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="new-role-name" className="text-[12px] font-semibold">Nama peran</label>
+            <div className="grid gap-2">
+              <label htmlFor="new-role-name" className="text-sm font-medium">Nama peran</label>
               <Input
                 id="new-role-name"
                 required
@@ -432,8 +432,8 @@ export function RoleManager({
                 placeholder="mis. Wali Kelas"
               />
             </div>
-            <div className="space-y-1.5">
-              <label htmlFor="new-role-desc" className="text-[12px] font-semibold">Keterangan</label>
+            <div className="grid gap-2">
+              <label htmlFor="new-role-desc" className="text-sm font-medium">Keterangan</label>
               <Input
                 id="new-role-desc"
                 maxLength={200}
@@ -442,8 +442,8 @@ export function RoleManager({
                 placeholder="mis. Mencetak kartu tanpa sandi dan memantau rekap nilai"
               />
             </div>
-            <div className="space-y-1.5">
-              <label className="text-[12px] font-semibold">Salin izin awal dari (opsional)</label>
+            <div className="grid gap-2">
+              <label className="text-sm font-medium">Salin izin awal dari (opsional)</label>
               <Select value={copyFromRoleId} onValueChange={setCopyFromRoleId}>
                 <SelectTrigger aria-label="Salin izin dari peran" className="w-full rounded-xl">
                   <SelectValue />

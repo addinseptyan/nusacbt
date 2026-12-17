@@ -83,22 +83,22 @@ function PeriodEditor({
         </DialogHeader>
         <form key={period?.id ?? "baru"} onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && <Alert variant="destructive" role="alert"><Info className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
-          <div className="space-y-2">
-            <label htmlFor="period-year" className="text-sm font-semibold">Tahun ajaran <span className="text-destructive">*</span></label>
+          <div className="grid gap-2">
+            <label htmlFor="period-year" className="text-sm font-medium">Tahun ajaran <span className="text-destructive">*</span></label>
             {period?.yearId ? <><input type="hidden" name="yearId" value={period.yearId} /><p id="period-year" className="rounded-xl border p-3 text-sm">{period.yearName}</p></> : <FormSelect id="period-year" name="yearId" required disabled={pending} defaultValue="" className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"><option value="">Pilih tahun ajaran</option>{years.map((year) => <option key={year.id} value={year.id}>{year.name}</option>)}</FormSelect>}
             {period && !period.yearId && <p className="text-xs text-amber-700 dark:text-amber-300">Periode lama belum dipetakan. Siswa aktif periode akan ditambahkan ke tahun ini; konflik kelas/status harus diperiksa dahulu.</p>}
           </div>
-          <div className="space-y-2">
-            <label htmlFor="period-name" className="text-sm font-semibold">Nama periode <span className="text-destructive">*</span></label>
+          <div className="grid gap-2">
+            <label htmlFor="period-name" className="text-sm font-medium">Nama periode <span className="text-destructive">*</span></label>
             <Input id="period-name" name="name" maxLength={100} defaultValue={period?.name ?? ""} placeholder="Contoh: Ujian Semester Ganjil" required disabled={pending} className="h-11 rounded-xl" />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <div className="space-y-2">
-              <label htmlFor="period-start" className="text-sm font-semibold">Tanggal mulai <span className="text-destructive">*</span></label>
+            <div className="grid gap-2">
+              <label htmlFor="period-start" className="text-sm font-medium">Tanggal mulai <span className="text-destructive">*</span></label>
               <FormDate id="period-start" name="startDate" defaultValue={period?.startDate ?? ""} required disabled={pending} className="h-11 rounded-xl" />
             </div>
-            <div className="space-y-2">
-              <label htmlFor="period-end" className="text-sm font-semibold">Tanggal akhir</label>
+            <div className="grid gap-2">
+              <label htmlFor="period-end" className="text-sm font-medium">Tanggal akhir</label>
               <FormDate id="period-end" name="endDate" defaultValue={period?.endDate ?? ""} disabled={pending} className="h-11 rounded-xl" />
             </div>
           </div>

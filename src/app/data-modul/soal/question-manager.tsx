@@ -130,8 +130,8 @@ function QuestionEditor({
         </DialogHeader>
         <form key={`${question?.id ?? "baru"}-${lockedTopicId || defaultTopicId}-${open}`} onSubmit={submit} className="space-y-5 pt-1">
           <p className="text-[11px] leading-5 text-muted-foreground">Untuk rumus Word, aktifkan “Copy MathML to the clipboard as plain text”, lalu salin satu Equation dan tempel pada posisi kursor. Salin teks/tabel terpisah dari rumus. Word 2013 belum diuji langsung.</p>
-          <div className="space-y-2">
-            <label htmlFor="question-topic" className="text-sm font-semibold">Topik / mata pelajaran <span className="text-destructive">*</span></label>
+          <div className="grid gap-2">
+            <label htmlFor="question-topic" className="text-sm font-medium">Topik / mata pelajaran <span className="text-destructive">*</span></label>
             <SearchableCombobox
               id="question-topic"
               name="topicId"
@@ -149,8 +149,8 @@ function QuestionEditor({
               <p className="text-[11px] text-muted-foreground">Topik otomatis mengikuti mata pelajaran yang sedang dibuka dan tidak dapat diganti.</p>
             )}
           </div>
-          <div className="space-y-2">
-            <label htmlFor="question-prompt" className="text-sm font-semibold">Isi soal</label>
+          <div className="grid gap-2">
+            <label htmlFor="question-prompt" className="text-sm font-medium">Isi soal</label>
             <QuestionRichEditor id="question-prompt" field="prompt" label="Isi soal" initialText={question?.prompt ?? ""} initialDocument={question?.promptRich ?? null} disabled={pending} />
             <p className="text-[11px] text-muted-foreground">Maksimal 5.000 karakter. Gunakan RTL untuk paragraf Arab. Periksa format dan rumus yang ditempel sebelum menyimpan.</p>
             <ImageField question={question} slot="prompt" hasImage={Boolean(question?.hasPromptImage)} disabled={pending} />
@@ -162,7 +162,7 @@ function QuestionEditor({
               const option = question?.options.find((item) => item.letter === letter);
               return (
                 <div key={letter} className="space-y-3 rounded-2xl border border-border p-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor={`option-${letter}`} className="text-sm font-bold">Pilihan {letter}</label><label className="flex items-center gap-2 text-[12px] font-semibold"><FormRadio name="correctOption" value={letter} defaultChecked={question?.correctOption === letter} required className="accent-primary" /> Jawaban {letter} benar</label></div>
+                  <div className="flex flex-wrap items-center justify-between gap-2"><label htmlFor={`option-${letter}`} className="text-sm font-medium">Pilihan {letter}</label><label className="flex items-center gap-2 text-[12px] font-semibold"><FormRadio name="correctOption" value={letter} defaultChecked={question?.correctOption === letter} required className="accent-primary" /> Jawaban {letter} benar</label></div>
                   <QuestionRichEditor id={`option-${letter}`} field={`option_${letter}`} label={`Pilihan ${letter}`} initialText={option?.text ?? ""} initialDocument={option?.rich ?? null} disabled={pending} />
                   <ImageField question={question} slot={letter} hasImage={Boolean(option?.hasImage)} disabled={pending} />
                 </div>
@@ -337,8 +337,8 @@ function TopicDeleteDialog({ topic, total, onClose, onDeleted }: { topic: { id: 
     <Dialog open={topic !== null} onOpenChange={(next) => { if (!next) close(); }}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-2xl sm:max-w-md" showCloseButton={!pending} onEscapeKeyDown={(event) => { if (pending) event.preventDefault(); }} onInteractOutside={(event) => { if (pending) event.preventDefault(); }}>
         <DialogHeader><DialogTitle className="text-lg font-bold">Hapus semua soal mata pelajaran?</DialogTitle><DialogDescription>{release ? `Hingga ${total} soal di ${topic?.name} akan dihapus permanen, termasuk yang masih dipakai. Relasi di tes dan jadwal dilepas; riwayat pengerjaan siswa tetap tersimpan. Tindakan ini tidak dapat dibatalkan.` : `Hingga ${total} soal di ${topic?.name} akan dihapus permanen beserta gambarnya. Soal yang masih dipakai di tes atau jadwal ujian akan dilewati.`}</DialogDescription></DialogHeader>
-        <div className="space-y-2">
-          <label htmlFor="confirm-topic-name" className="text-sm font-semibold">Ketik “{topic?.name}” untuk konfirmasi</label>
+        <div className="grid gap-2">
+          <label htmlFor="confirm-topic-name" className="text-sm font-medium">Ketik “{topic?.name}” untuk konfirmasi</label>
           <Input id="confirm-topic-name" value={typed} onChange={(event) => setTyped(event.target.value)} disabled={pending} autoComplete="off" />
         </div>
         {canRelease && (

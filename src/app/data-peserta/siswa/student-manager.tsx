@@ -66,13 +66,13 @@ function StudentEditor({ student, open, onOpenChange }: { student: Student | nul
         </DialogHeader>
         <form key={`${student?.id ?? "baru"}-${open}`} onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && <Alert variant="destructive" role="alert"><Info className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
-          <div className="space-y-2">
-            <label htmlFor="student-name" className="text-sm font-semibold">Nama siswa <span className="text-destructive">*</span></label>
+          <div className="grid gap-2">
+            <label htmlFor="student-name" className="text-sm font-medium">Nama siswa <span className="text-destructive">*</span></label>
             <Input id="student-name" name="name" maxLength={200} defaultValue={student?.name ?? ""} placeholder="Nama lengkap siswa" required disabled={pending} aria-describedby="student-name-help" className="h-11 rounded-xl" />
             <p id="student-name-help" className="text-[11px] leading-5 text-muted-foreground">Nama disimpan dengan HURUF KAPITAL. Nama lama hanya berubah jika disimpan ulang.</p>
           </div>
-          <div className="space-y-2">
-            <label htmlFor="student-nisn" className="text-sm font-semibold">NISN <span className="text-destructive">*</span></label>
+          <div className="grid gap-2">
+            <label htmlFor="student-nisn" className="text-sm font-medium">NISN <span className="text-destructive">*</span></label>
             <Input id="student-nisn" name="nisn" type="text" inputMode="numeric" autoComplete="off" spellCheck={false} maxLength={64} defaultValue={student?.nisn ?? ""} placeholder="10 digit NISN" required disabled={pending} className="h-11 rounded-xl" />
             <p className="text-[11px] leading-5 text-muted-foreground">Wajib tepat 10 digit dan unik. Nol di depan tetap disimpan.</p>
           </div>
@@ -257,7 +257,7 @@ function PlacementDialog({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="grid min-w-0 gap-4 sm:grid-cols-2">
             <div className="min-w-0 space-y-2">
-              <label htmlFor="placement-period" className="text-sm font-semibold">Periode <span className="text-destructive">*</span></label>
+              <label htmlFor="placement-period" className="text-sm font-medium">Periode <span className="text-destructive">*</span></label>
               <Select value={periodId} onValueChange={(value) => { setPeriodId(value); setClassId(""); setError(""); }} disabled={pending || periods.length === 0}>
                 <SelectTrigger id="placement-period" aria-required="true" className="h-11! w-full min-w-0 rounded-xl"><SelectValue placeholder="Pilih periode" /></SelectTrigger>
                 <SelectContent position="popper">
@@ -266,7 +266,7 @@ function PlacementDialog({
               </Select>
             </div>
             <div className="min-w-0 space-y-2">
-              <label htmlFor="placement-class" className="text-sm font-semibold">Kelas <span className="text-destructive">*</span></label>
+              <label htmlFor="placement-class" className="text-sm font-medium">Kelas <span className="text-destructive">*</span></label>
               <Select value={classId} onValueChange={(value) => { setClassId(value); setError(""); }} disabled={pending || classes.length === 0}>
                 <SelectTrigger id="placement-class" aria-required="true" className="h-11! w-full min-w-0 rounded-xl"><SelectValue placeholder="Pilih kelas" /></SelectTrigger>
                 <SelectContent position="popper">

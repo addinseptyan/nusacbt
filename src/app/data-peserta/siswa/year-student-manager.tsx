@@ -377,7 +377,7 @@ export function YearStudentManager({
             {(dialog === "new" || editing !== null) && (
               <>
                 <div>
-                  <label htmlFor="manage-student-name" className="mb-1 block text-sm font-semibold">Nama siswa</label>
+                  <label htmlFor="manage-student-name" className="text-sm font-medium block">Nama siswa</label>
                   <input
                     id="manage-student-name"
                     name="name"
@@ -389,7 +389,7 @@ export function YearStudentManager({
                   />
                 </div>
                 <div>
-                  <label htmlFor="manage-student-nisn" className="mb-1 block text-sm font-semibold">NISN</label>
+                  <label htmlFor="manage-student-nisn" className="text-sm font-medium block">NISN</label>
                   <input
                     id="manage-student-nisn"
                     name="nisn"
@@ -412,7 +412,7 @@ export function YearStudentManager({
             {dialog === "existing" && (
               <div className="space-y-2">
                 <div>
-                  <label htmlFor="existing-student-search" className="mb-1 block text-sm font-semibold">Cari nama atau NISN</label>
+                  <label htmlFor="existing-student-search" className="text-sm font-medium block">Cari nama atau NISN</label>
                   <input
                     id="existing-student-search"
                     type="search"
@@ -428,7 +428,7 @@ export function YearStudentManager({
                     className={field}
                   />
                 </div>
-                <label htmlFor="existing-student" className="mb-1 block text-sm font-semibold">Siswa</label>
+                <label htmlFor="existing-student" className="text-sm font-medium block">Siswa</label>
                 <select
                   id="existing-student"
                   name="studentId"
@@ -455,7 +455,7 @@ export function YearStudentManager({
               </div>
             )}
             <div>
-              <label htmlFor="year-student-class" className="mb-1 block text-sm font-semibold">Kelas / rombel</label>
+              <label htmlFor="year-student-class" className="text-sm font-medium block">Kelas / rombel</label>
               <FormSelect
                 id="year-student-class"
                 name="classId"
@@ -475,7 +475,7 @@ export function YearStudentManager({
             {editing && (
               <>
                 <div>
-                  <label htmlFor="year-student-status" className="mb-1 block text-sm font-semibold">Status siswa</label>
+                  <label htmlFor="year-student-status" className="text-sm font-medium block">Status siswa</label>
                   <FormSelect
                     id="year-student-status"
                     name="status"

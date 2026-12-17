@@ -3,6 +3,7 @@
 import { useActionState, useId, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { ArrowRight, ClipboardList, KeyRound, X } from "lucide-react";
+import { REGEXP_ONLY_DIGITS } from "input-otp";
 
 import { beginExamAction } from "@/app/peserta/jadwal/[runId]/actions";
 import { checkParticipantTokenLock } from "@/app/peserta/token-lock-actions";
@@ -10,6 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { InputOTP, InputOTPGroup, InputOTPSlot } from "@/components/ui/input-otp";
 import { LockNotice, TOKEN_LOCK_STORAGE_KEY, useLockCountdown } from "@/components/participant-lock-notice";
 import { formatCountdown, TOKEN_LOCK_REASON } from "@/lib/participant-lock-format.mjs";
 
@@ -25,7 +27,7 @@ export function StartForm({ runId, testName, testTags, runLabel, initialOpen = t
   const lock = useLockCountdown(state.error ? state.lockSeconds : tokenLockSeconds, reason, TOKEN_LOCK_STORAGE_KEY, state, { context: { reason }, verify: checkParticipantTokenLock });
   const locked = lock.remaining > 0;
   const [open, setOpen] = useState(initialOpen);
-  const [token, setToken] = useState(""); const [caret, setCaret] = useState(0); const [focused, setFocused] = useState(false);
+  const [token, setToken] = useState("");
   const [warning, setWarning] = useState(""); const [edited, setEdited] = useState(false);
   const hydrated = useSyncExternalStore(subscribe, clientReady, serverReady);
   const input = useRef<HTMLInputElement>(null); const id = useId(); const helpId = `${id}-help`; const errorId = `${id}-error`;
@@ -36,12 +38,9 @@ export function StartForm({ runId, testName, testTags, runLabel, initialOpen = t
   function changeOpen(next: boolean) {
     if (pending) return;
     setOpen(next); setWarning(""); setEdited(true);
-    if (!next) { setToken(""); setCaret(0); setFocused(false); }
+    if (!next) { setToken(""); }
   }
-  function focusAt(position: number) {
-    input.current?.focus(); const next = Math.max(0, Math.min(position, token.length));
-    input.current?.setSelectionRange(next, next); setCaret(next);
-  }
+  function focusInput() { input.current?.focus(); }
   return <div className={initialOpen ? "mt-6" : "mt-4"}>
     {initialOpen && locked && !open && <div className="mb-4"><LockNotice remaining={lock.remaining} reason={lock.reason} title="Token sementara terkunci" hint="Tombol mulai tes aktif kembali setelah waktu habis." /></div>}
     <Dialog open={open} onOpenChange={changeOpen}>
@@ -64,39 +63,19 @@ export function StartForm({ runId, testName, testTags, runLabel, initialOpen = t
         </div>}
         <LockNotice remaining={lock.remaining} reason={lock.reason} title="Token sementara terkunci" hint="Tombol mulai tes aktif kembali setelah waktu habis." />
         <form action={action} noValidate className="space-y-2.5" onSubmit={(event) => {
-          if (!/^[0-9]{6}$/.test(token)) { event.preventDefault(); setWarning("Token salah. Masukkan tepat enam angka."); focusAt(token.length); }
+          if (!/^[0-9]{6}$/.test(token)) { event.preventDefault(); setWarning("Token salah. Masukkan tepat enam angka."); focusInput(); }
           else { setWarning(""); setEdited(false); }
         }}>
           <input type="hidden" name="runId" value={runId} /><input type="hidden" name="expectedFinalRevision" value={finalRevision} />
           {retakePermissionId && <input type="hidden" name="retakeId" value={retakePermissionId} />}
-          <div className="flex items-center justify-between gap-3"><label htmlFor={id} className="text-sm font-semibold">Token tes</label><span aria-hidden="true" className="text-xs font-medium text-muted-foreground">{token.length} / 6 angka</span></div>
-          <div className="relative w-full rounded-xl focus-within:outline-2 focus-within:outline-offset-4 focus-within:outline-ring">
-            <div aria-hidden="true" data-testid="token-slots" className="grid grid-cols-6 gap-1.5 sm:gap-2">
-              {Array.from({ length: 6 }, (_, index) => <span key={index} className={`relative flex h-12 min-w-0 items-center justify-center rounded-xl border text-xl font-bold tabular-nums sm:h-14 ${token[index] ? "border-border bg-accent text-accent-foreground" : "border-input bg-background text-muted-foreground/60"} ${focused && Math.min(caret, 5) === index ? "ring-2 ring-ring/40" : ""}`}>
-                {token[index] || "·"}{focused && Math.min(caret, 5) === index && <i data-testid="token-caret" className={`token-caret pointer-events-none absolute h-6 w-0.5 rounded-full bg-primary ${caret === 6 ? "right-2" : token[index] ? "left-2" : "left-1/2"}`} />}
-              </span>)}
-            </div>
-            <input ref={input} id={id} name="token" type="text" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={token} disabled={pending}
-              aria-describedby={shownError ? `${helpId} ${errorId}` : helpId} aria-invalid={Boolean(shownError)} className="absolute inset-0 z-10 h-full w-full cursor-text opacity-0"
-              onFocus={() => setFocused(true)} onBlur={() => setFocused(false)}
-              onPointerDown={(event) => {
-                event.preventDefault(); const rect = event.currentTarget.getBoundingClientRect();
-                const position = Math.floor((event.clientX - rect.left) / (rect.width / 6)); focusAt(position);
-              }}
-              onBeforeInput={(event) => { const value = (event.nativeEvent as InputEvent).data; if (value && /[^0-9]/.test(value)) { event.preventDefault(); setWarning("Token hanya boleh berisi angka."); setEdited(true); } }}
-              onChange={(event) => {
-                const raw = event.currentTarget.value; const next = raw.replace(/[^0-9]/g, "").slice(0, 6);
-                setToken(next); setCaret(Math.min(event.currentTarget.selectionStart ?? next.length, next.length)); setEdited(true);
-                setWarning(/[^0-9]/.test(raw) ? "Token hanya boleh berisi angka." : "");
-              }}
-              onSelect={(event) => setCaret(event.currentTarget.selectionStart ?? 0)}
-              onPaste={(event) => {
-                event.preventDefault(); const raw = event.clipboardData.getData("text");
-                if (!/^[0-9]{1,6}$/.test(raw)) { setWarning("Token salah. Tempel maksimal enam angka tanpa huruf."); setEdited(true); return; }
-                setToken(raw); setCaret(raw.length); setWarning(""); setEdited(true);
-                requestAnimationFrame(() => input.current?.setSelectionRange(raw.length, raw.length));
-              }} />
-          </div>
+          <div className="flex items-center justify-between gap-3"><label htmlFor={id} className="text-sm font-medium">Token tes</label><span aria-hidden="true" className="text-xs font-medium text-muted-foreground">{token.length} / 6 angka</span></div>
+          <InputOTP ref={input} id={id} name="token" maxLength={6} pattern={REGEXP_ONLY_DIGITS} inputMode="numeric" autoComplete="one-time-code" containerClassName="w-full min-w-0"
+            value={token} disabled={pending} aria-describedby={shownError ? `${helpId} ${errorId}` : helpId} aria-invalid={Boolean(shownError)}
+            onBeforeInput={(event) => { const value = (event.nativeEvent as InputEvent).data; if (value && /[^0-9]/.test(value)) { event.preventDefault(); setWarning("Token hanya boleh berisi angka."); setEdited(true); } }}
+            onPaste={(event) => { const raw = event.clipboardData.getData("text"); if (!/^[0-9]{1,6}$/.test(raw)) { setWarning("Token salah. Tempel maksimal enam angka tanpa huruf."); setEdited(true); } }}
+            onChange={(next) => { setToken(next); setWarning(""); setEdited(true); }}>
+            <InputOTPGroup className="min-w-0 flex-1"><InputOTPSlot index={0} /><InputOTPSlot index={1} /><InputOTPSlot index={2} /><InputOTPSlot index={3} /><InputOTPSlot index={4} /><InputOTPSlot index={5} /></InputOTPGroup>
+          </InputOTP>
           <p id={helpId} className="text-xs leading-4 text-muted-foreground">Ketik atau tempel kode. Nol di depan tetap diperlukan.</p>
           {shownError && <div id={errorId} role="alert" className="rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{shownError} {state.login && !warning && <Link className="underline" href="/peserta/login?sesi=berakhir">Masuk kembali</Link>}</div>}
           <DialogFooter className="-mx-4 -mb-4 flex-col sm:bottom-[-1.5rem] sm:-mx-6 sm:-mb-6 sm:flex-col">

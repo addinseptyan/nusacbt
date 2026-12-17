@@ -364,7 +364,7 @@ export function RestoreManager({ data }: { data: ToolDashboardData }) {
               </ul>
             </div>
             <div>
-              <label htmlFor="confirm-restore-phrase" className="block text-xs font-semibold">
+              <label htmlFor="confirm-restore-phrase" className="text-sm font-medium block">
                 Ketik <code>PULIHKAN</code> untuk mengonfirmasi:
               </label>
               <Input

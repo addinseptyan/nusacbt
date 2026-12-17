@@ -18,13 +18,13 @@ test("modal token yang lebih bersih tetap aman untuk keyboard, koreksi, error se
     await trigger.click(); const dialog = page.getByRole("dialog", { name: "Masukkan token ujian" }); const token = dialog.getByLabel("Token tes");
     await expect(dialog).toBeVisible(); await expect(dialog).toContainText(f.login.activeName); await expect(token).toBeFocused();
     await expect(token).toHaveAttribute("inputmode", "numeric"); await expect(token).toHaveAttribute("autocomplete", "one-time-code");
-    await expect(dialog).toContainText("0 / 6 angka"); await expect(dialog.getByTestId("token-slots").locator(":scope > span")).toHaveCount(6);
+    await expect(dialog).toContainText("0 / 6 angka"); await expect(dialog.locator('[data-slot="input-otp-slot"]')).toHaveCount(6);
     const box = await dialog.boundingBox(); expect(box).toBeTruthy();
     expect(box!.x).toBeGreaterThanOrEqual(0); expect(box!.x + box!.width).toBeLessThanOrEqual(320);
     expect(box!.y).toBeGreaterThanOrEqual(0); expect(box!.y + box!.height).toBeLessThanOrEqual(568);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
     await expect.poll(() => dialog.evaluate((el) => el.getAnimations().some((animation) => animation.playState === "running"))).toBe(false);
-    const slotsBox = await dialog.getByTestId("token-slots").boundingBox(), footerBox = await dialog.locator('[data-slot="dialog-footer"]').boundingBox();
+    const slotsBox = await dialog.locator('[data-slot="input-otp-group"]').boundingBox(), footerBox = await dialog.locator('[data-slot="dialog-footer"]').boundingBox();
     expect(slotsBox!.y + slotsBox!.height).toBeLessThanOrEqual(footerBox!.y + 1); // Input tidak tertutup footer di 320×568.
     expect((await dialog.getByRole("button", { name: "Mulai pengerjaan" }).boundingBox())!.height).toBeGreaterThanOrEqual(44);
 
@@ -86,8 +86,9 @@ test("modal token mendukung tema gelap dan reduced motion di halaman jadwal lang
     await page.getByRole("button", { name: "Ganti tema" }).click(); await expect(page.locator("html")).toHaveClass(/\bdark\b/);
     await page.goto(`/peserta/jadwal/${f.runId}`); const dialog = page.getByRole("dialog", { name: "Masukkan token ujian" });
     const token = dialog.getByLabel("Token tes"); await expect(token).toBeFocused(); await expect(dialog).toContainText(f.login.activeName); await token.fill("000456");
-    await expect(dialog.getByTestId("token-slots").locator(":scope > span")).toHaveText(["0", "0", "0", "4", "5", "6"]);
-    expect(await dialog.getByTestId("token-caret").evaluate((el) => getComputedStyle(el).animationName)).toBe("none");
+    await expect(dialog.locator('[data-slot="input-otp-slot"]')).toHaveText(["0", "0", "0", "4", "5", "6"]);
+    // Setelah enam digit terisi, input-otp tidak merender caret.
+    await expect(dialog.locator(".token-caret")).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("mobile-token-dark.png"), animations: "disabled" });
     await dialog.getByRole("button", { name: "Mulai pengerjaan" }).click(); await expect(page).toHaveURL(/\/peserta\/pengerjaan\/[1-9]\d*/);
   } finally { await cleanupAttemptFixture(client, f); await client.end(); }

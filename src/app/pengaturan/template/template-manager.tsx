@@ -225,12 +225,12 @@ function UploadDialog({ kind, accept }: { kind: TemplateKind; accept: string }) 
           </DialogDescription>
         </DialogHeader>
         <form action={submit} className="grid gap-4">
-          <div className="grid gap-1.5">
-            <label htmlFor={fileId} className="text-sm font-semibold">File {meta.extension}</label>
+          <div className="grid gap-2">
+            <label htmlFor={fileId} className="text-sm font-medium">File {meta.extension}</label>
             <Input id={fileId} name="file" type="file" accept={accept} required disabled={pending} />
           </div>
-          <div className="grid gap-1.5">
-            <label htmlFor={noteId} className="text-sm font-semibold">Catatan (opsional)</label>
+          <div className="grid gap-2">
+            <label htmlFor={noteId} className="text-sm font-medium">Catatan (opsional)</label>
             <Input id={noteId} name="note" maxLength={300} placeholder="Contoh: menambah kolom kelas" disabled={pending} />
           </div>
           <label htmlFor={activateId} className="flex items-center gap-2 text-sm">

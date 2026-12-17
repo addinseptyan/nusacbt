@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { FormSelect } from "@/components/form-select";
 import { FINAL_GRADE_STATUS_LABEL, type FinalGradeTestStatus } from "@/lib/final-grade-overview.mjs";
 
 // Kelas status mengikuti pratinjau yang disetujui (emerald, sky, amber, muted, primary).
@@ -177,12 +178,10 @@ export function NilaiAkhirManager({ tests }: { tests: OverviewTest[] }) {
 
         <div className="flex flex-wrap items-center gap-3 border-b p-4">
           <input type="search" aria-label="Cari tes" placeholder="Cari nama tes" value={query} onChange={(e) => setQuery(e.target.value)}
-            className="h-10 w-full max-w-xs min-w-0 rounded-lg border border-input bg-background px-3 text-sm" />
-          <select aria-label="Filter status" value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as "" | FinalGradeTestStatus)}
-            className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm">
-            <option value="">Semua status</option>
-            {(Object.keys(FINAL_GRADE_STATUS_LABEL) as FinalGradeTestStatus[]).map((s) => <option key={s} value={s}>{FINAL_GRADE_STATUS_LABEL[s]}</option>)}
-          </select>
+            className="h-9 w-full max-w-xs min-w-0 rounded-lg border border-input bg-background px-3 text-sm" />
+          <FormSelect aria-label="Filter status" value={statusFilter} onValueChange={(next) => setStatusFilter(next as "" | FinalGradeTestStatus)}
+            className="h-9 w-44"
+            options={[{ value: "", label: "Semua status" }, ...(Object.keys(FINAL_GRADE_STATUS_LABEL) as FinalGradeTestStatus[]).map((s) => ({ value: s, label: FINAL_GRADE_STATUS_LABEL[s] }))]} />
         </div>
 
         {tests.length === 0 ? (

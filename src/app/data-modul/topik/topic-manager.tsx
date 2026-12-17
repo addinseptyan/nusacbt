@@ -137,8 +137,8 @@ function TopicEditor({
         </DialogHeader>
         <form key={`${topic?.id ?? "baru"}-${open}`} onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && <ErrorNotice error={error} onReload={reload} />}
-          <div className="space-y-2">
-            <label htmlFor="topic-name" className="text-sm font-semibold">Nama mata pelajaran <span className="text-destructive">*</span></label>
+          <div className="grid gap-2">
+            <label htmlFor="topic-name" className="text-sm font-medium">Nama mata pelajaran <span className="text-destructive">*</span></label>
             <Input id="topic-name" name="name" maxLength={256} defaultValue={topic?.name ?? ""} placeholder="Contoh: Matematika" required disabled={pending} className="h-11 rounded-xl" />
             <p className="text-[11px] leading-5 text-muted-foreground">Maksimal 100 karakter. Nama yang sama boleh digunakan lagi selama memiliki kombinasi tag berbeda.</p>
           </div>
