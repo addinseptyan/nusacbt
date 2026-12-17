@@ -8,6 +8,7 @@ import { ExcelExportDialog } from "@/components/excel-export-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import {
   FILTER_LABEL,
   applyFilters,
@@ -158,14 +159,14 @@ function Pager({ label, total, page, pages, size, onPage, onSize }: {
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1.5">
           Per halaman
-          <select
-            aria-label={`Baris per halaman ${label}`}
-            value={size}
-            onChange={(e) => onSize(Number(e.target.value))}
-            className="h-8 rounded-md border border-input bg-background px-2"
-          >
-            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+          <Select value={String(size)} onValueChange={(val) => onSize(Number(val))}>
+            <SelectTrigger aria-label={`Baris per halaman ${label}`} className="h-8 w-20">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PAGE_SIZES.map((n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </label>
         <Button type="button" size="sm" variant="outline" disabled={page <= 1} onClick={() => onPage(page - 1)} className="rounded-lg">
           <ChevronLeft className="size-4" /> Sebelumnya
@@ -355,7 +356,7 @@ export function FollowUpView(props: FollowUpViewProps) {
         onShow={(key) => setViewPick(key)}
       />
 
-      <Card className="gap-0 overflow-hidden rounded-[20px] py-0">
+      <Card className="gap-0 overflow-hidden py-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
           <div role="group" aria-label="Pilih tabel rekap" className="inline-flex rounded-lg border border-input bg-muted/30 p-0.5">
             {(["susulan", "remidi"] as const).map((key) => {
