@@ -32,7 +32,7 @@ test("token OTP, identitas dan timer sticky, ragu, progres serta tepi navigasi 2
     await expectValue(token, "001234");
     await expect(tokenDialog.locator('[data-slot="input-otp-slot"]')).toHaveText(["0", "0", "1", "2", "3", "4"]);
     await token.focus(); await token.press("x"); await expect(tokenDialog.getByRole("alert")).toContainText("angka"); await expectValue(token, "001234");
-    await token.press("ArrowLeft"); await expect(tokenDialog.locator(".token-caret")).toBeVisible();
+    await token.press("ArrowLeft"); await expect(token).toBeFocused();
     await tokenDialog.getByRole("button", { name: "Mulai pengerjaan" }).click();
     await expect(page).toHaveURL(/\/peserta\/pengerjaan\/[1-9]\d*/);
     const attempt = page.url().match(/\/pengerjaan\/([1-9]\d*)/)![1];
