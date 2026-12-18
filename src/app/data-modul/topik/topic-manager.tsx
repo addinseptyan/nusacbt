@@ -356,7 +356,7 @@ export function TopicManager({
         </AlertDescription>
       </Alert>
 
-      <Card className="max-w-5xl gap-0 overflow-hidden rounded-[18px] bg-card py-0 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
+      <Card className="gap-0 overflow-hidden rounded-[18px] bg-card py-0 ring-1 ring-border shadow-[0_8px_30px_rgba(29,58,46,0.035)]">
         <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border p-5 sm:px-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2.5">
@@ -379,10 +379,10 @@ export function TopicManager({
           </div>
         </div>
         <div className="space-y-3 border-b border-border px-5 py-4 sm:px-6">
-          <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_16rem] sm:items-end">
+          <div className="grid gap-3 sm:grid-cols-[minmax(0,3fr)_minmax(0,1fr)] sm:items-end">
             <div>
               <label htmlFor="topic-search" className="mb-2 block text-[12px] font-semibold">Cari mata pelajaran atau tag</label>
-              <div className="relative max-w-md"><Search className="pointer-events-none absolute top-3.5 left-3 size-4 text-muted-foreground" /><Input id="topic-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari nama atau tag (multi kata, mis. matematika kelas x)" className="h-11 rounded-xl pl-9" /></div>
+              <div className="relative"><Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" /><Input id="topic-search" value={query} onChange={(event) => { setQuery(event.target.value); setPage(0); }} placeholder="Cari nama atau tag (multi kata, mis. matematika kelas x)" className="h-9 rounded-lg pl-9" /></div>
             </div>
             <div>
               <label htmlFor="topic-sort" className="mb-2 block text-[12px] font-semibold">Urutkan daftar mata pelajaran</label>
@@ -390,7 +390,7 @@ export function TopicManager({
                 id="topic-sort"
                 value={sortMode}
                 onChange={(event) => { setSortMode(event.target.value as TopicSort); setPage(0); }}
-                className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm"
+                className="h-9 w-full rounded-lg border border-input bg-background px-3 text-sm"
               >
                 <option value="name">Nama (A–Z)</option>
                 <option value="questions_desc">Jumlah soal (paling banyak)</option>
