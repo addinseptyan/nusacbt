@@ -453,7 +453,7 @@ export function FollowUpView(props: FollowUpViewProps) {
                   aria-pressed={pressed}
                   disabled={disabled}
                   onClick={() => setViewPick(key)}
-                  className={`h-8 rounded-md px-2.5 text-xs ${pressed ? "bg-foreground text-background hover:bg-foreground/90 hover:text-background" : ""}`}
+                  className={`h-8 rounded-md px-2.5 text-xs inline-flex items-center justify-center leading-none ${pressed ? "bg-foreground text-background hover:bg-foreground/90 hover:text-background" : ""}`}
                 >
                   {key === "susulan" ? "Susulan" : "Remidi"}{" "}
                   <span className="font-normal opacity-80">· {disabled ? "isi KKM" : count}</span>

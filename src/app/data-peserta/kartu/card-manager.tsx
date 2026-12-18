@@ -482,22 +482,22 @@ export function CardManager({ data, canIncludePassword }: { data: CardPageData; 
               <Button
                 type="button"
                 size="sm"
-                variant={filters.groupBy === "individu" ? "default" : "ghost"}
+                variant="ghost"
                 aria-pressed={filters.groupBy === "individu"}
                 disabled={dirty || pending}
                 onClick={() => navigateView(filters.sort, "individu")}
-                className="h-8 rounded-md px-2.5 text-xs"
+                className={`h-8 rounded-md px-2.5 text-xs inline-flex items-center justify-center leading-none ${filters.groupBy === "individu" ? "bg-foreground text-background hover:bg-foreground/90 hover:text-background" : ""}`}
               >
                 <Users className="size-3.5" /> Per individu
               </Button>
               <Button
                 type="button"
                 size="sm"
-                variant={filters.groupBy === "kelas" ? "default" : "ghost"}
+                variant="ghost"
                 aria-pressed={filters.groupBy === "kelas"}
                 disabled={dirty || pending}
                 onClick={() => navigateView(filters.sort, "kelas")}
-                className="h-8 rounded-md px-2.5 text-xs"
+                className={`h-8 rounded-md px-2.5 text-xs inline-flex items-center justify-center leading-none ${filters.groupBy === "kelas" ? "bg-foreground text-background hover:bg-foreground/90 hover:text-background" : ""}`}
               >
                 <Layers className="size-3.5" /> Kelompokkan per kelas
               </Button>
