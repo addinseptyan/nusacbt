@@ -15,7 +15,7 @@ test("tampilan ponsel 320px menjaga timer sticky, dialog dan navigasi tetap terb
     await page.goto(`/peserta/jadwal/${f.runId}`);
     await expect(page.locator("main")).toContainText("Biologi");
     const token = page.getByRole("dialog", { name: "Masukkan token ujian" });
-    await token.getByLabel("Token tes").fill("000456"); await expect(token.getByTestId("token-slots").locator("span")).toHaveCount(6);
+    await token.getByLabel("Token tes").fill("000456"); await expect(token.locator('[data-slot="input-otp-slot"]')).toHaveCount(6);
     await page.screenshot({ path: testInfo.outputPath("mobile-token.png") });
     await token.getByRole("button", { name: "Mulai pengerjaan" }).click(); await expect(page.getByRole("heading", { name: /^Soal 1/ })).toBeVisible();
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);

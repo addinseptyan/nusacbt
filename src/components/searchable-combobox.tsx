@@ -124,7 +124,7 @@ export function SearchableCombobox({
             }
           }}
           className={cn(
-            "flex min-h-10 w-full items-center justify-between gap-2 rounded-xl border border-input bg-background px-3 py-1.5 text-left text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
+            "flex h-9 w-full items-center justify-between gap-2 rounded-lg border border-input bg-background px-3 py-1.5 text-left text-sm transition-colors outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50",
             allowClear && value ? "pr-14" : "pr-9",
           )}
         >
@@ -247,7 +247,8 @@ export function SearchableCombobox({
                     onClick={() => pick(entry.value)}
                     className={cn(
                       "flex cursor-pointer items-start gap-2 rounded-lg px-2.5 py-2 text-xs transition-colors",
-                      isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent/60",
+                      // Opsi yang dipilih cukup diberi centang; latar hanya untuk kursor/hover.
+                      !isSelected && (isActive ? "bg-accent text-accent-foreground" : "hover:bg-accent/60"),
                       isSelected && "font-semibold",
                     )}
                   >

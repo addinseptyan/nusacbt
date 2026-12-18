@@ -272,14 +272,14 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
               <Button
                 type="button"
                 variant="outline"
-                size="sm"
+                size="lg"
                 disabled={capacities.length >= SESSION_MAX_GROUPS || pending}
                 onClick={() => {
                   setCapacities((old) => [...old, "30"]);
                   setError(null);
                 }}
               >
-                <Plus className="size-4" /> Tambah sesi
+                <Plus className="size-4" />Tambah sesi
               </Button>
             </div>
             <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
@@ -363,7 +363,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
 
             <div className="mt-4 flex flex-wrap items-end justify-between gap-3">
               <div className="flex min-w-0 flex-1 flex-wrap items-end gap-2">
-                <div className="w-full min-w-44 max-w-xs space-y-1.5">
+                <div className="w-full space-y-1.5 sm:w-56">
                   <label htmlFor="session-student-search" className="block text-xs font-semibold">
                     Cari siswa atau kelas
                   </label>
@@ -376,10 +376,10 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                       setClassPages({});
                     }}
                     placeholder="Nama, NISN, atau kelas"
-                    className="h-10"
+                    className="h-9! rounded-lg! text-sm"
                   />
                 </div>
-                <div className="w-full max-w-44 space-y-1.5">
+                <div className="w-full space-y-1.5 sm:w-56">
                   <label htmlFor="session-view-filter" className="block text-xs font-semibold">
                     Filter tampilan
                   </label>
@@ -392,7 +392,7 @@ export function SessionPlanManager({ data }: { data: SessionPlanPage }) {
                       setClassPages({});
                     }}
                     disabled={pending}
-                    className={selectClass}
+                    className={`${selectClass} h-9! rounded-lg!`}
                   >
                     <option value="all">Semua siswa</option>
                     <option value="selected">Sudah dipilih</option>

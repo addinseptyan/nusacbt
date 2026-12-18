@@ -65,8 +65,8 @@ function MajorEditor({ major, open, onOpenChange }: { major: SchoolMajor | null;
         </DialogHeader>
         <form key={`${major?.id ?? "baru"}-${open}`} onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && <Alert variant="destructive" role="alert"><Info className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
-          <div className="space-y-2">
-            <label htmlFor="major-name" className="text-sm font-semibold">Nama / kode jurusan <span className="text-destructive">*</span></label>
+          <div className="grid gap-2">
+            <label htmlFor="major-name" className="text-sm font-medium">Nama / kode jurusan <span className="text-destructive">*</span></label>
             <Input id="major-name" name="name" maxLength={60} defaultValue={major?.name ?? ""} placeholder="Contoh: AK" required disabled={pending} className="h-11 rounded-xl" />
             <p className="text-[11px] leading-5 text-muted-foreground">Nama yang sama tidak dapat ditambahkan meskipun berbeda huruf besar atau kecil.</p>
           </div>
@@ -119,13 +119,13 @@ function ClassEditor({ schoolClass, majors, open, onOpenChange }: { schoolClass:
         </DialogHeader>
         <form key={`${schoolClass?.id ?? "baru"}-${open}`} onSubmit={handleSubmit} className="space-y-4 pt-2">
           {error && <Alert variant="destructive" role="alert"><Info className="size-4" /><AlertDescription>{error}</AlertDescription></Alert>}
-          <div className="space-y-2">
-            <label htmlFor="class-level" className="text-sm font-semibold">Tingkat <span className="text-destructive">*</span></label>
+          <div className="grid gap-2">
+            <label htmlFor="class-level" className="text-sm font-medium">Tingkat <span className="text-destructive">*</span></label>
             <Input id="class-level" name="level" maxLength={12} defaultValue={schoolClass?.level ?? ""} placeholder="Contoh: X, XI, XII" required disabled={pending} className="h-11 rounded-xl" />
             <p className="text-[11px] leading-5 text-muted-foreground">Gunakan huruf atau angka tanpa spasi. Huruf disimpan sebagai huruf besar.</p>
           </div>
-          <div className="space-y-2">
-            <label htmlFor="class-major" className="text-sm font-semibold">Jurusan <span className="text-destructive">*</span></label>
+          <div className="grid gap-2">
+            <label htmlFor="class-major" className="text-sm font-medium">Jurusan <span className="text-destructive">*</span></label>
             <Select name="majorId" defaultValue={schoolClass?.majorId} disabled={pending}>
               <SelectTrigger id="class-major" aria-required="true" className="h-11! w-full rounded-xl"><SelectValue placeholder="Pilih jurusan" /></SelectTrigger>
               <SelectContent position="popper">

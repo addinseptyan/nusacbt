@@ -7,7 +7,10 @@ import { ArrowDown, ArrowUp, ArrowUpDown, CalendarClock, ChevronLeft, ChevronRig
 import { ExcelExportDialog } from "@/components/excel-export-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card } from "@/components/ui/card";
+import { Dialog, DialogClose, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Card, CardFooter } from "@/components/ui/card";
 import {
   FILTER_LABEL,
   applyFilters,
@@ -78,13 +81,13 @@ function SearchBox({ label, value, onChange }: { label: string; value: string; o
   return (
     <div className="relative w-full sm:max-w-md">
       <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-      <input
+      <Input
         type="search"
         aria-label={`Cari di tabel ${label}`}
         placeholder="Cari nama, NISN, kelas, atau nama tes"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        className="h-10 w-full min-w-0 rounded-lg border border-input bg-background pr-3 pl-9 text-sm"
+        className="h-8 w-full min-w-0 pl-9 text-sm"
       />
     </div>
   );
@@ -158,14 +161,14 @@ function Pager({ label, total, page, pages, size, onPage, onSize }: {
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-1.5">
           Per halaman
-          <select
-            aria-label={`Baris per halaman ${label}`}
-            value={size}
-            onChange={(e) => onSize(Number(e.target.value))}
-            className="h-8 rounded-md border border-input bg-background px-2"
-          >
-            {PAGE_SIZES.map((n) => <option key={n} value={n}>{n}</option>)}
-          </select>
+          <Select value={String(size)} onValueChange={(val) => onSize(Number(val))}>
+            <SelectTrigger aria-label={`Baris per halaman ${label}`} className="h-8 w-20">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {PAGE_SIZES.map((n) => <SelectItem key={n} value={String(n)}>{n}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </label>
         <Button type="button" size="sm" variant="outline" disabled={page <= 1} onClick={() => onPage(page - 1)} className="rounded-lg">
           <ChevronLeft className="size-4" /> Sebelumnya
@@ -287,53 +290,132 @@ function TablePanel({ kind, title, description, rows, periodName, periodId, kkm,
   );
 }
 
-// Ringkasan: warna mengikuti tabel pelaksanaan tes (Susulan biru, Remidi kuning). Belum ditetapkan netral agar tidak tertukar.
+// Daftar siswa unik (satu baris per siswa) untuk kartu ringkasan dan modal detail.
+type StudentSummary = { name: string; nisn: string; className: string; tests: string[]; scores: Array<number | undefined> };
+function uniqueStudents(rows: FollowUpItem[]): StudentSummary[] {
+  const map = new Map<string, StudentSummary>();
+  for (const r of rows) {
+    const cur = map.get(r.nisn) ?? { name: r.name, nisn: r.nisn, className: r.className, tests: [], scores: [] };
+    cur.tests.push(r.testName);
+    cur.scores.push(r.score);
+    map.set(r.nisn, cur);
+  }
+  return [...map.values()].sort((a, b) => a.name.localeCompare(b.name, "id", { sensitivity: "base" }));
+}
+
+function StudentDialog({ kind, open, onOpenChange, rows, kkm }: {
+  kind: TableKind; open: boolean; onOpenChange: (v: boolean) => void; rows: FollowUpItem[]; kkm: number | null;
+}) {
+  const list = uniqueStudents(rows);
+  const isRemidi = kind === "remidi";
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle>{isRemidi ? "Siswa remidi" : "Siswa susulan"} ({list.length})</DialogTitle>
+          <DialogDescription>
+            {isRemidi
+              ? `Nilai akhir di bawah KKM ${kkm ?? "-"}. Angka setelah nama tes adalah nilai akhir.`
+              : "Satu baris per siswa. Tes yang perlu diulang ditulis dalam baris yang sama."}
+          </DialogDescription>
+        </DialogHeader>
+        <div className="max-h-[60vh] overflow-auto rounded-xl border">
+          <table aria-label={isRemidi ? "Daftar siswa remidi" : "Daftar siswa susulan"} className="w-full min-w-[560px] text-left text-sm">
+            <thead className="sticky top-0 bg-muted text-xs text-muted-foreground">
+              <tr>
+                <th scope="col" className="h-9 px-3 text-left font-medium">No</th>
+                <th scope="col" className="h-9 px-3 text-left font-medium">Nama</th>
+                <th scope="col" className="h-9 px-3 text-left font-medium">NISN</th>
+                <th scope="col" className="h-9 px-3 text-left font-medium">Kelas</th>
+                <th scope="col" className="h-9 px-3 text-left font-medium">{isRemidi ? "Tes dan nilai akhir" : "Tes yang diulang"}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {list.map((s, i) => (
+                <tr key={s.nisn} className="border-t">
+                  <td className="px-3 py-2 tabular-nums">{i + 1}</td>
+                  <td className="px-3 py-2 font-medium">{s.name}</td>
+                  <td className="px-3 py-2 whitespace-nowrap tabular-nums">{s.nisn}</td>
+                  <td className="px-3 py-2 whitespace-nowrap">{s.className}</td>
+                  <td className="px-3 py-2">
+                    {s.tests.map((t, j) => (
+                      <span key={j} className="mr-3 inline-block whitespace-nowrap">
+                        {t}{isRemidi && s.scores[j] !== undefined ? <span className="font-semibold tabular-nums"> · {formatScore(s.scores[j] as number)}</span> : null}
+                      </span>
+                    ))}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <DialogFooter>
+          <DialogClose asChild><Button type="button" variant="outline">Tutup</Button></DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+// Ringkasan: Susulan memakai --info, Remidi memakai --warning, Belum ditetapkan netral.
+// Kartu memakai Card shadcn (ring, tanpa radius override). Warna hanya di ikon, sesuai design system.
 function Summary({ susulan, remidi, belum, kkm, onShow }: {
   susulan: FollowUpItem[]; remidi: FollowUpItem[]; belum: number | null; kkm: number | null; onShow: (key: TableKind) => void;
 }) {
-  const susulanStudents = new Set(susulan.map((r) => r.nisn)).size;
-  const remidiStudents = new Set(remidi.map((r) => r.nisn)).size;
+  const [detail, setDetail] = useState<TableKind | null>(null);
+  const susulanStudents = uniqueStudents(susulan).length;
+  const remidiStudents = uniqueStudents(remidi).length;
   const ready = kkm !== null;
   return (
-    <section aria-label="Ringkasan" className="grid gap-3 sm:grid-cols-3">
-      <button
-        type="button"
-        onClick={() => onShow("susulan")}
-        className="flex items-start gap-3 rounded-2xl border border-blue-300 bg-blue-50/60 p-4 text-left text-blue-950 transition-shadow hover:shadow-sm dark:border-blue-800 dark:bg-blue-950/30 dark:text-blue-100"
-      >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-900/70 dark:text-blue-300"><CalendarClock className="size-4" aria-hidden="true" /></span>
-        <span>
-          <span className="block text-xs font-semibold opacity-80">Akan susulan</span>
-          <span className="mt-0.5 block text-xl font-bold tabular-nums">{susulanStudents} siswa</span>
-          <span className="mt-0.5 block text-xs opacity-80">{susulan.length} baris, satu per tes</span>
-        </span>
-      </button>
+    <section aria-label="Ringkasan" className="grid items-stretch gap-3 sm:grid-cols-3">
+      <Card className="h-full gap-0 py-0">
+        <button type="button" onClick={() => onShow("susulan")} className="flex flex-1 items-start gap-3 p-4 text-left">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-(--info)/10 text-(--info)"><CalendarClock className="size-4" aria-hidden="true" /></span>
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-muted-foreground">Akan susulan</span>
+            <span className="mt-0.5 block text-xl font-semibold tabular-nums">{susulanStudents} siswa</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">{susulan.length} baris, satu per tes</span>
+          </span>
+        </button>
+        <CardFooter className="border-t py-3">
+          <Button type="button" variant="link" size="sm" onClick={() => setDetail("susulan")} className="h-auto p-0 text-xs">Lihat detail siswa dan tesnya</Button>
+        </CardFooter>
+      </Card>
 
-      <button
-        type="button"
-        disabled={!ready}
-        onClick={() => onShow("remidi")}
-        className={`flex items-start gap-3 rounded-2xl border p-4 text-left transition-shadow hover:shadow-sm disabled:cursor-not-allowed disabled:opacity-70 disabled:hover:shadow-none ${"border-amber-300 bg-amber-50/60 text-amber-950 dark:border-amber-800 dark:bg-amber-950/30 dark:text-amber-100"}`}
-      >
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700 dark:bg-amber-900/70 dark:text-amber-300"><RotateCcw className="size-4" aria-hidden="true" /></span>
-        <span>
-          <span className="block text-xs font-semibold opacity-80">Akan remidi</span>
-          <span className="mt-0.5 block text-xl font-bold tabular-nums">{ready ? `${remidiStudents} siswa` : "Belum dihitung"}</span>
-          <span className="mt-0.5 block text-xs opacity-80">{ready ? `nilai akhir ditetapkan, di bawah KKM ${kkm}` : "isi KKM untuk menghitung"}</span>
-        </span>
-      </button>
+      <Card className="h-full gap-0 py-0">
+        <button type="button" disabled={!ready} onClick={() => onShow("remidi")} className="flex flex-1 items-start gap-3 p-4 text-left disabled:cursor-not-allowed disabled:opacity-60">
+          <span className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${ready ? "bg-(--warning)/10 text-(--warning)" : "bg-muted text-muted-foreground"}`}><RotateCcw className="size-4" aria-hidden="true" /></span>
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-muted-foreground">Akan remidi</span>
+            <span className="mt-0.5 block text-xl font-semibold tabular-nums">{ready ? `${remidiStudents} siswa` : "Belum dihitung"}</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">{ready ? `nilai akhir ditetapkan, di bawah KKM ${kkm}` : "isi KKM untuk menghitung"}</span>
+          </span>
+        </button>
+        <CardFooter className="border-t py-3">
+          <Button type="button" variant="link" size="sm" disabled={!ready} onClick={() => setDetail("remidi")} className="h-auto p-0 text-xs">Lihat detail siswa dan tesnya</Button>
+        </CardFooter>
+      </Card>
 
-      <div className="flex items-start gap-3 rounded-2xl border border-slate-300 bg-slate-50 p-4 text-slate-900 dark:border-slate-700 dark:bg-slate-900/40 dark:text-slate-100">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-300"><Hourglass className="size-4" aria-hidden="true" /></span>
-        <span>
-          <span className="block text-xs font-semibold opacity-80">Belum ditetapkan di bawah KKM</span>
-          <span className="mt-0.5 block text-xl font-bold tabular-nums">{belum === null ? "Belum dihitung" : `${belum} siswa`}</span>
-          <span className="mt-0.5 block text-xs opacity-80">belum masuk remidi sampai nilai akhir ditetapkan</span>
-        </span>
-      </div>
+      <Card className="h-full gap-0 py-0">
+        <div className="flex flex-1 items-start gap-3 p-4">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground"><Hourglass className="size-4" aria-hidden="true" /></span>
+          <span className="min-w-0">
+            <span className="block text-xs font-semibold text-muted-foreground">Belum ditetapkan di bawah KKM</span>
+            <span className="mt-0.5 block text-xl font-semibold tabular-nums">{belum === null ? "Belum dihitung" : `${belum} siswa`}</span>
+            <span className="mt-0.5 block text-xs text-muted-foreground">belum masuk remidi sampai nilai akhir ditetapkan</span>
+          </span>
+        </div>
+        <CardFooter className="border-t py-3">
+          <Button asChild variant="link" size="sm" className="h-auto p-0 text-xs"><Link href="/data-tes/nilai-akhir">Tetapkan di Nilai Akhir</Link></Button>
+        </CardFooter>
+      </Card>
+
+      <StudentDialog kind="susulan" open={detail === "susulan"} onOpenChange={(v) => setDetail(v ? "susulan" : null)} rows={susulan} kkm={kkm} />
+      {ready && <StudentDialog kind="remidi" open={detail === "remidi"} onOpenChange={(v) => setDetail(v ? "remidi" : null)} rows={remidi} kkm={kkm} />}
     </section>
   );
 }
+
 
 export function FollowUpView(props: FollowUpViewProps) {
   const { periodName, periodId, kkm, belum, susulan, remidi } = props;
@@ -355,7 +437,7 @@ export function FollowUpView(props: FollowUpViewProps) {
         onShow={(key) => setViewPick(key)}
       />
 
-      <Card className="gap-0 overflow-hidden rounded-[20px] py-0">
+      <Card className="gap-0 overflow-hidden py-0">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b p-4">
           <div role="group" aria-label="Pilih tabel rekap" className="inline-flex rounded-lg border border-input bg-muted/30 p-0.5">
             {(["susulan", "remidi"] as const).map((key) => {
@@ -367,11 +449,11 @@ export function FollowUpView(props: FollowUpViewProps) {
                   key={key}
                   type="button"
                   size="sm"
-                  variant={pressed ? "default" : "ghost"}
+                  variant="ghost"
                   aria-pressed={pressed}
                   disabled={disabled}
                   onClick={() => setViewPick(key)}
-                  className="h-8 rounded-md px-2.5 text-xs"
+                  className={`h-8 rounded-md px-2.5 text-xs ${pressed ? "bg-foreground text-background hover:bg-foreground/90 hover:text-background" : ""}`}
                 >
                   {key === "susulan" ? "Susulan" : "Remidi"}{" "}
                   <span className="font-normal opacity-80">· {disabled ? "isi KKM" : count}</span>

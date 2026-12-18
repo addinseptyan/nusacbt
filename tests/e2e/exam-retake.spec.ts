@@ -285,7 +285,12 @@ test("token dicabut setelah pemeriksaan awal: pengulangan dibatalkan tanpa memak
     expect((await client.query("SELECT 1 FROM exam_attempts WHERE run_id=$1", [f.runId])).rowCount).toBe(1);
     expect((await client.query<{ used: boolean }>("SELECT consumed_at IS NOT NULL AS used FROM exam_retake_permissions WHERE id=$1", [permissionId])).rows[0].used).toBe(false);
     await seedAttemptToken(client, f, "global", "667788");
-    await page.getByLabel("Token tes").fill("667788"); await page.getByRole("button", { name: "Mulai pengulangan" }).click();
+    await page.goto("/peserta");
+    await page.getByRole("listitem").filter({ hasText: f.login.activeName }).getByRole("button", { name: "Mulai ulang tes" }).click();
+    const token = page.getByLabel("Token tes");
+    await token.fill("667788");
+    await expect(token).toHaveValue("667788");
+    await page.getByRole("button", { name: "Mulai pengulangan" }).click();
     await expect(page).toHaveURL(/\/pengerjaan\/[1-9]\d*/);
     expect((await client.query("SELECT 1 FROM exam_attempts WHERE run_id=$1", [f.runId])).rowCount).toBe(2);
     expect((await client.query<{ used: boolean }>("SELECT consumed_at IS NOT NULL AS used FROM exam_retake_permissions WHERE id=$1", [permissionId])).rows[0].used).toBe(true);

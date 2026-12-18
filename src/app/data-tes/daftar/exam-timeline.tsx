@@ -6,6 +6,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Label } from "@/components/ui/label";
 import { PendingLink } from "@/components/pending-link";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import type { ExamRunKind } from "@/lib/exam-session-types";
@@ -216,18 +217,30 @@ export function ExamTimeline({ items, clock, defaultTimeZone = "WIB", onEditBase
     <div className="flex flex-wrap items-start justify-between gap-5 border-b p-5 sm:px-6">
       <div className="min-w-0"><div className="flex items-center gap-2"><span className="flex size-9 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950 dark:text-indigo-300"><CalendarDays className="size-4" /></span><div><p className="text-[10px] font-bold tracking-[0.12em] text-indigo-600 uppercase dark:text-indigo-300">Jadwal pelaksanaan</p><h2 className="text-base font-bold">Timeline tes</h2></div></div>
         <p className="mt-2 max-w-xl text-xs leading-5 text-muted-foreground">Lihat jadwal per hari. Draf, jadwal dirilis, dan rancangan yang belum memiliki pelaksanaan tetap ditampilkan.</p></div>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="flex h-9 items-center rounded-lg border bg-muted/40 px-2.5 text-xs font-semibold text-muted-foreground">Zona {zone}</div>
-        <div><label htmlFor="timeline-max-days" className="mb-1 block text-xs font-semibold">Maksimal hari</label><FormSelect id="timeline-max-days" aria-label="Maksimal hari timeline" disabled={!ready} value={String(maxDays)} onChange={(event) => handleMaxDaysChange(Number(event.target.value))} className="h-9 rounded-lg border bg-background px-2 text-sm">{[1, 2, 3, 4, 5, 6, 7].map((daysOption) => <option key={daysOption} value={daysOption}>{daysOption} hari</option>)}</FormSelect></div>
-        <fieldset className="min-w-0"><legend className="mb-1 text-xs font-semibold">Rentang tanggal · maksimal {maxDays} hari</legend><div className="flex flex-wrap items-center gap-2">
-          <label className="sr-only" htmlFor="timeline-from">Tanggal mulai</label><FormDate id="timeline-from" disabled={!ready} min="2000-01-01" max="2100-12-31" value={draft.start} shortLabel onChange={(event) => applyDraft({ ...draft, start: event.target.value })} aria-invalid={draftCount === null} aria-describedby={draftCount === null ? "timeline-range-error" : undefined} className="h-9 w-[11.5rem] min-w-0 rounded-lg border bg-background px-2 text-xs sm:text-sm" />
-          <span aria-hidden="true" className="text-xs text-muted-foreground">–</span>
-          <label className="sr-only" htmlFor="timeline-to">Tanggal akhir</label><FormDate id="timeline-to" disabled={!ready} min="2000-01-01" max="2100-12-31" value={draft.end} shortLabel onChange={(event) => applyDraft({ ...draft, end: event.target.value })} aria-invalid={draftCount === null} aria-describedby={draftCount === null ? "timeline-range-error" : undefined} className="h-9 w-[11.5rem] min-w-0 rounded-lg border bg-background px-2 text-xs sm:text-sm" />
-        </div></fieldset>
-        <div className="flex h-9 items-stretch divide-x overflow-hidden rounded-lg border bg-background" role="group" aria-label="Pindah rentang">
-          <button type="button" aria-label="Rentang sebelumnya" disabled={!ready || !previous || !previousEnd} onClick={() => previous && previousEnd && chooseRange({ start: previous, end: previousEnd })} className="inline-flex items-center justify-center px-2.5 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"><ChevronLeft className="size-4" /></button>
-          <button type="button" disabled={!ready} onClick={chooseToday} className="inline-flex items-center px-3 text-xs font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50">Hari ini</button>
-          <button type="button" aria-label="Rentang berikutnya" disabled={!ready || !next || !nextEnd} onClick={() => next && nextEnd && chooseRange({ start: next, end: nextEnd })} className="inline-flex items-center justify-center px-2.5 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"><ChevronRight className="size-4" /></button>
+      <div className="flex flex-wrap items-end gap-4">
+        <div className="grid gap-2">
+          <span className="text-sm font-medium">Zona waktu</span>
+          <div className="flex h-9 items-center rounded-lg border bg-muted/40 px-3 text-sm font-medium text-muted-foreground">{zone}</div>
+        </div>
+        <div className="grid gap-2">
+          <Label htmlFor="timeline-max-days" className="text-sm font-medium">Maksimal hari</Label>
+          <FormSelect id="timeline-max-days" aria-label="Maksimal hari timeline" disabled={!ready} value={String(maxDays)} onChange={(event) => handleMaxDaysChange(Number(event.target.value))} className="h-9 w-28 rounded-lg border bg-background px-3 text-sm">{[1, 2, 3, 4, 5, 6, 7].map((daysOption) => <option key={daysOption} value={daysOption}>{daysOption} hari</option>)}</FormSelect>
+        </div>
+        <div role="group" aria-labelledby="timeline-range-label" className="grid gap-2">
+          <span id="timeline-range-label" className="text-sm font-medium">Rentang tanggal <span className="font-normal text-muted-foreground">· maksimal {maxDays} hari</span></span>
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="sr-only" htmlFor="timeline-from">Tanggal mulai</label><FormDate id="timeline-from" disabled={!ready} min="2000-01-01" max="2100-12-31" value={draft.start} shortLabel onChange={(event) => applyDraft({ ...draft, start: event.target.value })} aria-invalid={draftCount === null} aria-describedby={draftCount === null ? "timeline-range-error" : undefined} className="h-9 w-[11.5rem] min-w-0 rounded-lg border bg-background px-3 text-sm" />
+            <span aria-hidden="true" className="text-sm text-muted-foreground">–</span>
+            <label className="sr-only" htmlFor="timeline-to">Tanggal akhir</label><FormDate id="timeline-to" disabled={!ready} min="2000-01-01" max="2100-12-31" value={draft.end} shortLabel onChange={(event) => applyDraft({ ...draft, end: event.target.value })} aria-invalid={draftCount === null} aria-describedby={draftCount === null ? "timeline-range-error" : undefined} className="h-9 w-[11.5rem] min-w-0 rounded-lg border bg-background px-3 text-sm" />
+          </div>
+        </div>
+        <div className="grid gap-2">
+          <span id="timeline-nav-label" className="text-sm font-medium">Pindah rentang</span>
+          <div className="flex h-9 items-stretch divide-x overflow-hidden rounded-lg border bg-background" role="group" aria-labelledby="timeline-nav-label">
+            <button type="button" aria-label="Rentang sebelumnya" disabled={!ready || !previous || !previousEnd} onClick={() => previous && previousEnd && chooseRange({ start: previous, end: previousEnd })} className="inline-flex items-center justify-center px-3 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"><ChevronLeft className="size-4" /></button>
+            <button type="button" disabled={!ready} onClick={chooseToday} className="inline-flex items-center px-3 text-sm font-medium transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50">Hari ini</button>
+            <button type="button" aria-label="Rentang berikutnya" disabled={!ready || !next || !nextEnd} onClick={() => next && nextEnd && chooseRange({ start: next, end: nextEnd })} className="inline-flex items-center justify-center px-3 transition-colors hover:bg-accent disabled:pointer-events-none disabled:opacity-50"><ChevronRight className="size-4" /></button>
+          </div>
         </div>
         {draftCount === null && <p id="timeline-range-error" role="alert" className="w-full text-xs text-destructive">Pilih tanggal awal dan akhir yang valid, dengan rentang 1–{maxDays} hari.</p>}
       </div>

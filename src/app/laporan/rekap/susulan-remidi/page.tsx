@@ -64,11 +64,11 @@ export default async function FollowUpPage({ searchParams }: { searchParams: Pro
 
       <Alert className="mb-5"><Info className="size-4" /><AlertTitle>Cara membaca rekap</AlertTitle>
         <AlertDescription className="text-xs leading-5">
-          Rekap ini dihitung per periode. Tes yang belum dirilis tidak masuk. KKM diisi manual untuk rekap ini dan tidak disimpan di sistem.
+          Rekap ini dihitung per periode. Tes yang belum dirilis tidak masuk. KKM diisi manual untuk rekap ini dan disimpan di browser ini saja, tidak di server.
         </AlertDescription>
       </Alert>
 
-      <Card className="mb-5 gap-0 rounded-[20px] p-5">
+      <Card className="mb-5 gap-0 p-5">
         <FollowUpControls periods={periods} periodId={period?.id ?? null} kkmInput={kkmInput} />
         {!kkm.ok && <Alert variant="destructive" className="mt-4"><CircleAlert className="size-4" /><AlertDescription>{kkm.error}</AlertDescription></Alert>}
         {kkm.ok && kkm.value === null && <p className="mt-3 text-xs text-amber-700 dark:text-amber-400">KKM belum diisi, sehingga daftar remidi belum ditampilkan.</p>}

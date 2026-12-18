@@ -106,6 +106,16 @@ jobs:
       - run: npm run build
       - run: npx playwright install --with-deps chromium
       - run: npm run test:e2e -- --workers=1
+      - name: Unggah hasil E2E saat gagal
+        if: ${{ failure() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-results-${{ github.run_number }}
+          path: |
+            test-results/
+            playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
       # Database kedua kosong dan khusus fixture upgrade; tidak menyentuh DB E2E.
       - name: Siapkan database upgrade fiktif
         run: |

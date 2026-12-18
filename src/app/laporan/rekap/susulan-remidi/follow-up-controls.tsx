@@ -4,9 +4,11 @@ import { useCallback, useEffect, useState, useTransition, type ReactNode } from 
 import { useRouter } from "next/navigation";
 import { Check } from "lucide-react";
 
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
 const KKM_STORAGE_KEY = "nusacbt.susulanRemidi.kkm";
 
-const field = "h-10 w-full min-w-0 rounded-lg border border-input bg-background px-3 text-sm";
 const KKM_DEBOUNCE_MS = 600;
 const KKM_PATTERN = /^\d{1,3}(\.\d{1,2})?$/;
 
@@ -33,6 +35,16 @@ export function FollowUpControls({ periods, periodId, kkmInput }: {
   const [draft, setDraft] = useState(kkmInput);
   const [applied, setApplied] = useState(kkmInput);
   const [pending, startTransition] = useTransition();
+  // Nilai KKM dari props yang sudah diproses. Dipakai untuk menyinkronkan kolom saat URL berubah dari luar.
+  const [syncedKkm, setSyncedKkm] = useState(kkmInput);
+  if (kkmInput !== syncedKkm) {
+    setSyncedKkm(kkmInput);
+    // Hanya menimpa kolom bila tidak ada edit yang belum terkirim, agar ketikan pengguna tidak hilang.
+    if (draft === applied) {
+      setDraft(kkmInput);
+      setApplied(kkmInput);
+    }
+  }
 
   const navigate = useCallback((nextPeriod: string, nextKkm: string) => {
     const params = new URLSearchParams();
@@ -96,19 +108,19 @@ export function FollowUpControls({ periods, periodId, kkmInput }: {
       <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-[2fr_1fr]">
         <div>
           <label htmlFor="follow-up-period" className="mb-1 block text-xs font-semibold">Periode</label>
-          <select
-            id="follow-up-period"
-            value={period}
-            onChange={(e) => { setPeriod(e.target.value); navigate(e.target.value, applied); }}
-            className={field}
-          >
-            {periods.map((p) => <option key={p.id} value={p.id}>{p.name}{p.isActive ? " (aktif)" : ""}</option>)}
-          </select>
+          <Select value={period} onValueChange={(val) => { setPeriod(val); navigate(val, applied); }}>
+            <SelectTrigger id="follow-up-period" className="data-[size=default]:h-9 w-full min-w-0">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {periods.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}{p.isActive ? " (aktif)" : ""}</SelectItem>)}
+            </SelectContent>
+          </Select>
         </div>
         <div>
           <label htmlFor="follow-up-kkm" className="mb-1 block text-xs font-semibold">KKM</label>
           <div className="relative">
-            <input
+            <Input
               id="follow-up-kkm"
               inputMode="decimal"
               placeholder="mis. 75"
@@ -117,7 +129,7 @@ export function FollowUpControls({ periods, periodId, kkmInput }: {
               onBlur={commitKkm}
               onKeyDown={(e) => { if (e.key === "Enter") commitKkm(); }}
               aria-describedby="follow-up-kkm-status"
-              className={`${field} pr-40 tabular-nums`}
+              className="h-9 w-full min-w-0 pr-40 tabular-nums"
             />
             <span id="follow-up-kkm-status" aria-live="polite" className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs font-semibold">
               {status()}
@@ -126,7 +138,7 @@ export function FollowUpControls({ periods, periodId, kkmInput }: {
         </div>
       </div>
       <p className="mt-3 text-xs text-muted-foreground">
-        KKM hanya dipakai untuk rekap ini dan tidak disimpan. KKM diterapkan otomatis setelah berhenti mengetik, saat Enter, atau saat keluar dari kolom.
+        KKM hanya dipakai untuk rekap ini dan disimpan di browser ini saja, tidak di server. KKM diterapkan otomatis setelah berhenti mengetik, saat Enter, atau saat keluar dari kolom.
       </p>
     </div>
   );

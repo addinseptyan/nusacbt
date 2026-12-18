@@ -96,7 +96,7 @@ test('monitoring menampilkan belum mulai, seluruh pengulangan, filter zona dan e
     await testCombobox.click();
     await page.getByPlaceholder('Cari nama, tag, atau periode (multi kata)...').fill('Matematika X');
     await page.getByRole('option', { name: /Matematika X/ }).first().click();
-    await choose(page.getByLabel('Kategori tes'), 'makeup');await page.getByRole('button',{name:'Terapkan',exact:true}).click();
+    await choose(page.getByLabel('Kategori tes'), 'makeup');
     await expect(page).toHaveURL(/kategori=makeup/);await expect(rows).toHaveCount(2);
     await page.setViewportSize({width:390,height:820});
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth)).toBe(true);
@@ -167,8 +167,8 @@ test('monitoring dan rekap memakai default cerdas saat dibuka tanpa parameter da
     await expect(page).toHaveURL(/\/data-tes\/monitoring\?semua=1$/);
     await expect(page.getByText(/Filter otomatis:/)).toHaveCount(0);
     await expectValue(page.locator('#monitor-year'), '');
-    await expectDate(page.locator('#monitor-from'), '');
-    await expectDate(page.locator('#monitor-to'), '');
+    await expect(page.locator('#monitor-from')).toContainText('Pilih tanggal');
+    await expect(page.locator('#monitor-to')).toContainText('Pilih tanggal');
 
     // Klik Reset -> kembali ke default cerdas (tahun aktif, Semua tes, hari ini)
     await page.getByRole('link',{name:'Reset'}).click();

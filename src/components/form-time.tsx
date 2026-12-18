@@ -5,11 +5,13 @@ import { Clock } from "lucide-react";
 import { cn } from "cn";
 
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-// Pemilih jam shadcn (Popover + dua kolom jam dan menit) dengan nilai HH:MM seperti input native.
-// Input tersembunyi menyimpan nilai untuk form, sehingga name tetap terkirim.
+// Input jam shadcn: bisa diketik langsung (HH:MM) atau dipilih lewat pemilih jam (Popover, kolom Jam dan Menit).
+// Nilai tetap HH:MM seperti input native. Input tersembunyi menyimpan nilai untuk form, sehingga name tetap terkirim.
 const TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const LOOSE = /^(\d{1,2}):(\d{2})$/;
 const HOURS = Array.from({ length: 24 }, (_, i) => String(i).padStart(2, "0"));
 const MINUTES = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, "0"));
 
@@ -34,9 +36,12 @@ export function FormTime({
 }) {
   const [inner, setInner] = useState(defaultValue ?? "");
   const [open, setOpen] = useState(false);
+  // Teks yang sedang diketik. Null berarti tidak sedang diedit, jadi yang tampil adalah nilai terkini.
+  const [draft, setDraft] = useState<string | null>(null);
   const current = value ?? inner;
   const valid = TIME.test(current);
   const [hour, minute] = valid ? current.split(":") : ["", ""];
+  const shown = draft ?? current;
 
   function commit(next: string) {
     if (value === undefined) setInner(next);
@@ -44,23 +49,57 @@ export function FormTime({
   }
 
   function pick(nextHour: string, nextMinute: string) {
+    setDraft(null);
     commit(`${nextHour}:${nextMinute}`);
+  }
+
+  function handleChange(event: ChangeEvent<HTMLInputElement>) {
+    const next = event.target.value.slice(0, 5);
+    setDraft(next);
+    if (TIME.test(next)) {
+      setDraft(null);
+      commit(next);
+    }
+  }
+
+  // Saat keluar dari kolom: "8:00" dilengkapi menjadi "08:00". Teks yang tidak valid dikembalikan ke nilai terakhir.
+  function handleBlur() {
+    if (draft !== null) {
+      const loose = LOOSE.exec(draft);
+      const padded = loose ? `${loose[1].padStart(2, "0")}:${loose[2]}` : "";
+      if (TIME.test(padded)) commit(padded);
+    }
+    setDraft(null);
   }
 
   return (
     <div className={cn("relative", className)}>
+      <Input
+        id={id}
+        type="text"
+        inputMode="numeric"
+        autoComplete="off"
+        placeholder="HH:MM"
+        maxLength={5}
+        value={shown}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        aria-invalid={shown !== "" && !TIME.test(shown) && draft !== null ? true : undefined}
+        onChange={handleChange}
+        onBlur={handleBlur}
+        className="h-9 w-full rounded-lg px-3 pr-9 text-sm tabular-nums"
+      />
       <Popover open={open} onOpenChange={setOpen}>
         <PopoverTrigger asChild>
           <Button
-            id={id}
             type="button"
-            variant="outline"
+            variant="ghost"
+            size="icon-sm"
             disabled={disabled}
-            aria-label={ariaLabel}
-            className="h-10 w-full justify-start gap-2 rounded-xl px-3 font-normal"
+            aria-label="Buka pemilih jam"
+            className="absolute top-1/2 right-1 -translate-y-1/2 rounded-md text-muted-foreground"
           >
-            <Clock className="size-4 text-muted-foreground" aria-hidden="true" />
-            <span className={cn(!valid && "text-muted-foreground")}>{valid ? current : "Pilih jam"}</span>
+            <Clock className="size-4" aria-hidden="true" />
           </Button>
         </PopoverTrigger>
         <PopoverContent align="start" className="w-auto p-2">
@@ -88,8 +127,8 @@ function TimeColumn({
 }) {
   return (
     <div className="flex flex-col">
-      <span className="px-2 pb-1 text-xs font-semibold text-muted-foreground">{label}</span>
-      <div className="h-56 w-16 space-y-0.5 overflow-y-auto pr-1" role="listbox" aria-label={label}>
+      <span className="px-1 pb-1 text-xs font-medium text-muted-foreground">{label}</span>
+      <div className="h-40 w-14 space-y-0.5 overflow-y-auto pr-1" role="listbox" aria-label={label}>
         {items.map((item) => {
           const isSelected = item === selected;
           return (
@@ -103,7 +142,7 @@ function TimeColumn({
               }}
               onClick={() => onSelect(item)}
               className={cn(
-                "block w-full rounded-lg px-2 py-1 text-center text-sm tabular-nums transition-colors hover:bg-accent hover:text-accent-foreground",
+                "block w-full rounded-md px-1.5 py-0.5 text-center text-sm tabular-nums transition-colors hover:bg-accent hover:text-accent-foreground",
                 isSelected && "bg-accent font-semibold text-accent-foreground"
               )}
             >

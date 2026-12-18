@@ -1,9 +1,9 @@
 "use client";
 
-import { CheckSquare, CircleAlert, Download, FileText, Image as ImageIcon, Info, Search, Square } from "lucide-react";
+import { CheckSquare, CircleAlert, Download, FileText, Image as ImageIcon, Info, RotateCcw, Search, Square } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition, type FormEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { toast } from "sonner";
 
 import { loadExportQuestionIds } from "@/app/data-modul/export-soal/actions";
@@ -30,7 +30,7 @@ export type ExportQuestionSummary = {
 
 const MAX_EXPORT_PER_FILE = 100;
 const LIST_PAGE_SIZE = 25;
-const inputClass = "h-10 w-full rounded-xl border border-input bg-background px-3 text-sm";
+const inputClass = "h-9 w-full rounded-lg border border-input bg-background px-3 text-sm";
 
 export function ExportWordManager({
   topics,
@@ -51,6 +51,7 @@ export function ExportWordManager({
 }) {
   const router = useRouter();
   const [filterTopicId, setFilterTopicId] = useState(initialTopicId);
+  const [searchDraft, setSearchDraft] = useState(initialSearch);
   // Pilihan lintas halaman disimpan di sini; halaman berganti tanpa mengubah pilihan.
   const [selectedIds, setSelectedIds] = useState<string[]>(() => initialSelectedIds);
   const [selecting, startSelecting] = useTransition();
@@ -83,15 +84,31 @@ export function ExportWordManager({
   const listStart = currentListPage * LIST_PAGE_SIZE;
   const batchCount = Math.max(1, Math.ceil(total / MAX_EXPORT_PER_FILE));
 
-  // Terapkan filter lewat router agar posisi scroll tetap (form GET native memuat ulang dari atas).
-  function submitFilters(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  // Filter langsung diterapkan lewat router agar posisi scroll tetap.
+  const applyFilters = useCallback((topicId: string, search: string) => {
     const params = new URLSearchParams();
-    new FormData(event.currentTarget).forEach((value, key) => {
-      if (typeof value === "string" && value) params.append(key, value);
-    });
+    if (topicId) params.set("topik", topicId);
+    const cari = search.trim();
+    if (cari) params.set("cari", cari);
     const query = params.toString();
     startNavigation(() => router.replace(`/data-modul/export-soal${query ? `?${query}` : ""}`, { scroll: false }));
+  }, [router]);
+
+  // Kata cari diterapkan setelah berhenti mengetik sebentar. Topik terbaru dibaca lewat ref
+  // agar pemilihan topik tidak memicu navigasi kedua dengan URL yang sama.
+  const latest = useRef({ filterTopicId, applyFilters });
+  useEffect(() => { latest.current = { filterTopicId, applyFilters }; });
+  useEffect(() => {
+    const cari = searchDraft.trim();
+    if (cari === initialSearch.trim()) return undefined;
+    const timer = window.setTimeout(() => latest.current.applyFilters(latest.current.filterTopicId, cari), 400);
+    return () => window.clearTimeout(timer);
+  }, [searchDraft, initialSearch]);
+
+  function resetFilters() {
+    setFilterTopicId("");
+    setSearchDraft("");
+    startNavigation(() => router.replace("/data-modul/export-soal", { scroll: false }));
   }
 
   // Pindah halaman mempertahankan filter dan pilihan; hanya parameter halaman di URL yang berubah.
@@ -187,9 +204,9 @@ export function ExportWordManager({
       <Card className="gap-0 overflow-visible rounded-[20px] p-5 sm:p-6">
         <h2 className="font-bold">Filter bank soal</h2>
         <p className="mt-1 text-xs leading-5 text-muted-foreground">
-          Saring soal menurut topik atau kata kunci, lalu pilih hingga {MAX_EXPORT_PER_FILE} soal per berkas <code>.docx</code>.
+          Saring soal menurut topik atau kata kunci; filter langsung diterapkan. Lalu pilih hingga {MAX_EXPORT_PER_FILE} soal per berkas <code>.docx</code>.
         </p>
-        <form action="/data-modul/export-soal" method="get" onSubmit={submitFilters} className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-3">
+        <form onSubmit={(event) => { event.preventDefault(); applyFilters(filterTopicId, searchDraft); }} className="mt-4 grid grid-cols-1 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
           <div>
             <label htmlFor="export-topic" className="mb-1 block text-xs font-semibold">
               Topik / Mata Pelajaran
@@ -199,7 +216,7 @@ export function ExportWordManager({
               name="topik"
               options={topicOptions}
               value={filterTopicId}
-              onChange={setFilterTopicId}
+              onChange={(id) => { setFilterTopicId(id); applyFilters(id, searchDraft); }}
               placeholder={`Semua topik (${totalTopicQuestions} soal)`}
               searchPlaceholder="Cari nama mata pelajaran atau tag..."
               emptyOptionLabel={`Semua topik (${totalTopicQuestions} soal)`}
@@ -215,19 +232,15 @@ export function ExportWordManager({
               <input
                 id="export-search"
                 name="cari"
-                defaultValue={initialSearch}
+                value={searchDraft}
+                onChange={(event) => setSearchDraft(event.target.value)}
                 maxLength={100}
                 placeholder="Kata dalam soal..."
                 className={`${inputClass} pl-9`}
               />
             </div>
           </div>
-          <div className="flex flex-wrap gap-2">
-            <Button type="submit" className="rounded-xl">Terapkan filter</Button>
-            <Button asChild variant="outline" className="rounded-xl">
-              <Link href="/data-modul/export-soal" prefetch={false}>Reset</Link>
-            </Button>
-          </div>
+          <div><Button type="button" variant="outline" size="lg" className="rounded-lg" onClick={resetFilters}><RotateCcw className="size-4" aria-hidden="true" />Reset</Button></div>
         </form>
       </Card>
 
@@ -393,7 +406,7 @@ export function ExportWordManager({
               type="button"
               onClick={handleExport}
               disabled={pending || selectedIds.length === 0}
-              className="h-11 w-full rounded-xl font-semibold"
+              className="h-9 w-full rounded-lg font-semibold"
             >
               {pending ? <Spinner aria-hidden="true" /> : <Download className="size-4" />}{" "}
               {pending ? "Menyiapkan Word..." : `Ekspor ${selectedIds.length} soal ke Word (.docx)`}

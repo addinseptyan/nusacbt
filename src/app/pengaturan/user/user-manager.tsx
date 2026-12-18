@@ -495,8 +495,8 @@ export function UserManager({
             </DialogDescription>
           </DialogHeader>
           <form onSubmit={handleCreateSubmit} className="space-y-4">
-            <div className="space-y-1.5">
-              <label htmlFor="create-username" className="text-[12px] font-semibold">Username</label>
+            <div className="grid gap-2">
+              <label htmlFor="create-username" className="text-sm font-medium">Username</label>
               <Input
                 id="create-username"
                 name="username"
@@ -507,8 +507,8 @@ export function UserManager({
                 autoComplete="off"
               />
             </div>
-            <div className="space-y-1.5">
-              <label htmlFor="create-fullname" className="text-[12px] font-semibold">Nama lengkap</label>
+            <div className="grid gap-2">
+              <label htmlFor="create-fullname" className="text-sm font-medium">Nama lengkap</label>
               <Input
                 id="create-fullname"
                 name="fullName"
@@ -532,8 +532,8 @@ export function UserManager({
               </label>
             )}
             {!createIsSuperuser && (
-              <div className="space-y-1.5">
-                <label className="text-[12px] font-semibold">Peran hak akses</label>
+              <div className="grid gap-2">
+                <label className="text-sm font-medium">Peran hak akses</label>
                 <Select value={createRoleId} onValueChange={setCreateRoleId}>
                   <SelectTrigger aria-label="Pilih peran pengguna baru" className="w-full rounded-xl">
                     <SelectValue placeholder="Pilih peran..." />
@@ -549,8 +549,8 @@ export function UserManager({
               </div>
             )}
             <div className="grid gap-3 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <label htmlFor="create-password" className="text-[12px] font-semibold">Kata sandi awal</label>
+              <div className="grid gap-2">
+                <label htmlFor="create-password" className="text-sm font-medium">Kata sandi awal</label>
                 <Input
                   id="create-password"
                   type="password"
@@ -562,8 +562,8 @@ export function UserManager({
                   autoComplete="new-password"
                 />
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="create-password-confirm" className="text-[12px] font-semibold">Konfirmasi sandi</label>
+              <div className="grid gap-2">
+                <label htmlFor="create-password-confirm" className="text-sm font-medium">Konfirmasi sandi</label>
                 <Input
                   id="create-password-confirm"
                   type="password"
@@ -602,8 +602,8 @@ export function UserManager({
           </DialogHeader>
           {editUser && (
             <form onSubmit={handleEditSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label htmlFor="edit-fullname" className="text-[12px] font-semibold">Nama lengkap</label>
+              <div className="grid gap-2">
+                <label htmlFor="edit-fullname" className="text-sm font-medium">Nama lengkap</label>
                 <Input
                   id="edit-fullname"
                   required
@@ -626,8 +626,8 @@ export function UserManager({
                 </label>
               )}
               {!editIsSuperuser && (
-                <div className="space-y-1.5">
-                  <label className="text-[12px] font-semibold">Peran hak akses</label>
+                <div className="grid gap-2">
+                  <label className="text-sm font-medium">Peran hak akses</label>
                   <Select
                     value={editRoleId}
                     onValueChange={setEditRoleId}
@@ -674,8 +674,8 @@ export function UserManager({
           </DialogHeader>
           {resetUser && (
             <form onSubmit={handleResetSubmit} className="space-y-4">
-              <div className="space-y-1.5">
-                <label htmlFor="reset-password" className="text-[12px] font-semibold">Kata sandi baru</label>
+              <div className="grid gap-2">
+                <label htmlFor="reset-password" className="text-sm font-medium">Kata sandi baru</label>
                 <Input
                   id="reset-password"
                   type="password"
@@ -687,8 +687,8 @@ export function UserManager({
                   autoComplete="new-password"
                 />
               </div>
-              <div className="space-y-1.5">
-                <label htmlFor="reset-password-confirm" className="text-[12px] font-semibold">Konfirmasi sandi baru</label>
+              <div className="grid gap-2">
+                <label htmlFor="reset-password-confirm" className="text-sm font-medium">Konfirmasi sandi baru</label>
                 <Input
                   id="reset-password-confirm"
                   type="password"

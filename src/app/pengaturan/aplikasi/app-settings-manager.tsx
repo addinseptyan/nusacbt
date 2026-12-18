@@ -717,8 +717,8 @@ export function AppSettingsManager({ initialSettings }: { initialSettings: Admin
               </span>
             </label>
 
-            <div>
-              <label htmlFor="reset-db-phrase" className="mb-1.5 block text-xs font-semibold">
+            <div className="grid gap-2">
+              <label htmlFor="reset-db-phrase" className="text-sm font-medium">
                 Ketik <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-destructive">RESET DATABASE</code> untuk mengonfirmasi:
               </label>
               <Input

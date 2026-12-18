@@ -14,6 +14,22 @@ import { loadLiveTokenView, type LiveTokenSlot, type LiveTokenView } from "@/app
 
 export type Zone = "WIB" | "WITA" | "WIT";
 
+// Posisi scroll dicatat sebelum refresh data dan dipulihkan setelah data baru tampil.
+// Dibatasi waktu agar posisi lama dari halaman lain tidak terpakai.
+let keptScroll: { y: number; at: number } | null = null;
+
+export function refreshKeepingScroll(router: { refresh: () => void }) {
+  keptScroll = { y: window.scrollY, at: Date.now() };
+  router.refresh();
+}
+
+export function consumeKeptScroll() {
+  const kept = keptScroll;
+  keptScroll = null;
+  if (!kept || Date.now() - kept.at > 5000) return null;
+  return kept.y;
+}
+
 export function useServerNow(serverNow: string) {
   const router = useRouter(); const [clock, setClock] = useState({ serverNow, elapsed: 0 });
   useEffect(() => {
@@ -27,7 +43,7 @@ export function useServerNow(serverNow: string) {
     let lastRefresh = -Infinity;
     const refresh = () => {
       if (document.visibilityState !== "visible" || performance.now() - lastRefresh < 1000) return;
-      lastRefresh = performance.now(); router.refresh();
+      lastRefresh = performance.now(); refreshKeepingScroll(router);
     };
     const pageShow = (event: PageTransitionEvent) => { if (event.persisted) refresh(); };
     document.addEventListener("visibilitychange", refresh);
@@ -72,7 +88,7 @@ export function TokenCode({ token, label, now }: { token: AccessTokenRecord | nu
   return <div className="flex min-w-0 flex-wrap items-center gap-2">
     <span aria-label={label} className={code ? `font-mono text-xl font-bold tracking-[0.16em] ${inactive ? "text-muted-foreground" : "text-foreground"}` : "text-xs font-medium text-muted-foreground"}>{text}</span>
     {inactive && <Badge variant="secondary" className="border-amber-300 bg-amber-100 text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">{status} · tidak berlaku</Badge>}
-    {code && !inactive && <Button type="button" variant="ghost" size="icon-sm" aria-label={`Salin ${label.toLowerCase()}`} onClick={copy}><Copy className="size-4" /></Button>}
+    {code && !inactive && <Button type="button" variant="ghost" size="icon" className="size-9" aria-label={`Salin ${label.toLowerCase()}`} onClick={copy}><Copy className="size-4" /></Button>}
     {token && code && !inactive && <LiveTokenButton token={token} label={label} />}
   </div>;
 }
@@ -96,7 +112,7 @@ export function LiveTokenProvider({ children }: { children: ReactNode }) {
 export function LiveTokenButton({ token, label }: { token: AccessTokenRecord; label: string }) {
   const opener = useContext(LiveTokenContext);
   const slotKey = token.scope === "global" ? "global" : `token:${token.id}`;
-  return <Button type="button" variant="ghost" size="icon-sm" aria-label={`Buka layar penuh ${label.toLowerCase()}`} onClick={() => opener?.open(slotKey, token)}><Maximize2 className="size-4" /></Button>;
+  return <Button type="button" variant="ghost" size="icon" className="size-9" aria-label={`Buka layar penuh ${label.toLowerCase()}`} onClick={() => opener?.open(slotKey, token)}><Maximize2 className="size-4" /></Button>;
 }
 
 // Modal di tab yang sama, 88% lebar dan tinggi jendela. Slot global selalu mengikuti token

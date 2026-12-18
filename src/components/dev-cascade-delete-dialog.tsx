@@ -184,8 +184,8 @@ function DevCascadeDeleteContent({
                 Ketik <code className="rounded bg-background px-1.5 py-0.5 font-bold">{inspection.confirmPhrase}</code> untuk mengeksekusi penghapusan permanen.
               </AlertDescription>
             </Alert>
-            <div className="space-y-2">
-              <label htmlFor="dev-cascade-confirm-input" className="text-xs font-semibold">
+            <div className="grid gap-2">
+              <label htmlFor="dev-cascade-confirm-input" className="text-sm font-medium">
                 Frasa konfirmasi
               </label>
               <Input

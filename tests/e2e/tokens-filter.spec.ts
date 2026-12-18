@@ -30,13 +30,13 @@ test("filter tanggal berdasarkan zona terpusat dan irisan jadwal, termasuk tes s
     const startAtEnd = await insert("Tepat mulai hari berikut", selectedStart + 86_400_000, 5);
 
     await loginAsAdmin(page); await page.goto("/data-tes/token");
-    await expect(page.getByRole("link", { name: "Hari ini", exact: true })).toHaveAttribute("aria-current", "page");
+    await expect(page.getByText(/^Hari ini · /)).toBeVisible();
     await expect(page.getByText("Zona WIB")).toBeVisible();
     await expect(testPanel(page, yesterday)).toContainText("Berlangsung (jadwal)");
     await expect(testPanel(page, active)).toContainText("Berlangsung (jadwal)");
     await expect(testPanel(page, past)).toHaveCount(0); await expect(testPanel(page, tomorrow)).toHaveCount(0);
     await confirmIssue(await issueForm(page, "global")); const globalCode = await visibleCode(page);
-    await setDate(page.getByLabel("Pilih tanggal"), selectedDate); await page.getByRole("button", { name: "Tampilkan", exact: true }).click();
+    await setDate(page.getByLabel("Pilih tanggal"), selectedDate);
     await expect(page).toHaveURL(new RegExp(`tanggal=${selectedDate}`));
     for (const id of [crossing, startAtStart, late]) await expect(testPanel(page, id)).toBeVisible();
     for (const id of [early, endAtStart, startAtEnd, past]) await expect(testPanel(page, id)).toHaveCount(0);
@@ -66,7 +66,7 @@ test("filter tanggal berdasarkan zona terpusat dan irisan jadwal, termasuk tes s
     expect(await visibleCode(page, `tes ${startAtStart}`)).toBe(specificCode);
 
     await client.query("UPDATE app_settings SET default_time_zone = 'WIB', revision = revision + 1 WHERE id = 1");
-    await page.getByRole("link", { name: "Hari ini", exact: true }).click(); await expect(testPanel(page, startAtStart)).toHaveCount(0);
+    await page.goto("/data-tes/token"); await expect(testPanel(page, startAtStart)).toHaveCount(0);
     const response = await page.goto("/data-tes/token"); await expect(testPanel(page, startAtStart)).toHaveCount(0);
     const html = await response!.text();
     expect(html).not.toContain(`>${specificCode}</span>`); expect(html).not.toContain(`\\"code\\":\\"${specificCode}\\"`);
@@ -75,9 +75,9 @@ test("filter tanggal berdasarkan zona terpusat dan irisan jadwal, termasuk tes s
     for (const id of [yesterday, active, tomorrow, early, endAtStart, crossing, startAtStart, late, startAtEnd]) await expect(testPanel(page, id)).toBeVisible();
     await expect(testPanel(page, past)).toHaveCount(0);
     await page.goto("/data-tes/token?tanggal=2026-02-30&zona=invalid");
-    await expect(page.getByRole("link", { name: "Hari ini", exact: true })).toHaveAttribute("aria-current", "page"); await expect(page.getByText("Zona WIB")).toBeVisible();
+    await expect(page.getByText(/^Hari ini · /)).toBeVisible(); await expect(page.getByText("Zona WIB")).toBeVisible();
     await page.goto(`/data-tes/token?tanggal=all&tanggal=${selectedDate}&zona=WITA&zona=WIT`);
-    await expect(page.getByRole("link", { name: "Hari ini", exact: true })).toHaveAttribute("aria-current", "page"); await expect(page.getByText("Zona WIB")).toBeVisible();
+    await expect(page.getByText(/^Hari ini · /)).toBeVisible(); await expect(page.getByText("Zona WIB")).toBeVisible();
   } finally { await client.query("UPDATE app_settings SET default_time_zone = 'WIB', revision = revision + 1 WHERE id = 1").catch(() => {}); await cleanupTokens(client, before, periods); await client.end(); }
 });
 
@@ -108,7 +108,7 @@ test("daftar tes dipaginasi di server dan pilihan tanggal bertahan setelah riway
     await expect(testPanel(page, rows[44].id)).toBeVisible();
     await page.goto(`/data-tes/token?tanggal=${chosen}&halaman=999`); await expect(page.getByText("Halaman 3 dari 3")).toBeVisible();
     await page.goto(`/data-tes/token?tanggal=${chosen}&halaman=-1`); await expect(page.getByText("Halaman 1 dari 3")).toBeVisible();
-    await page.getByRole("link", { name: "Hari ini", exact: true }).click();
+    await page.goto("/data-tes/token");
     await expect(page.getByText("Tidak ada tes berlangsung atau mendatang pada tanggal ini.", { exact: false })).toBeVisible();
     await expect(page.getByText("0 tes", { exact: true })).toBeVisible();
   } finally { await cleanupTokens(client, before, periods); await client.end(); }
@@ -128,5 +128,5 @@ test("filter hari ini meminta data baru ketika estimasi jam melewati pergantian 
     Object.defineProperty(performance, "now", { configurable: true, value: () => original() + 86_400_000 });
   });
   expect((await refresh).ok()).toBe(true);
-  await expect(page.getByRole("link", { name: "Hari ini", exact: true })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByText(/^Hari ini · /)).toBeVisible();
 });

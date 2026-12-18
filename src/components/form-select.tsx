@@ -86,7 +86,7 @@ export function FormSelect({
           aria-describedby={ariaDescribedBy}
           aria-required={required || undefined}
           data-value={current}
-          className={cn("h-10 w-full min-w-0 rounded-lg bg-background px-3 text-sm data-[size=default]:h-10", className)}
+          className={cn("h-9 w-full min-w-0 rounded-lg bg-background px-3 text-sm data-[size=default]:h-9", className)}
         >
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>

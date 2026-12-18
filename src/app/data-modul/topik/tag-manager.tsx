@@ -104,8 +104,8 @@ export function TagManager({ usage, canManage }: { usage: TagUsage[]; canManage:
                 </DialogDescription>
               </DialogHeader>
               {target.mode === "rename" && (
-                <div className="space-y-2">
-                  <label htmlFor="tag-new-name" className="text-xs font-semibold">Nama tag baru</label>
+                <div className="grid gap-2">
+                  <label htmlFor="tag-new-name" className="text-sm font-medium">Nama tag baru</label>
                   <Input id="tag-new-name" value={draft} onChange={(event) => setDraft(event.target.value)} maxLength={30} disabled={pending} autoFocus />
                   {mergeTarget && <p className="text-xs text-amber-700 dark:text-amber-300">Tag &quot;{mergeTarget.tag}&quot; sudah ada. Keduanya akan digabung.</p>}
                 </div>
