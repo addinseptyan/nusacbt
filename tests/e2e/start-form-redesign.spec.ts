@@ -42,10 +42,7 @@ test("modal token yang lebih bersih tetap aman untuk keyboard, koreksi, error se
       node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
     });
     await expect(dialog.getByRole("alert")).toContainText("angka"); await expectValue(token, "00123");
-    await token.evaluate((node: HTMLInputElement) => {
-      const data = new DataTransfer(); data.setData("text/plain", "001235");
-      node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
-    });
+    await token.press("5");
     await expectValue(token, "001235"); await expect(dialog).toContainText("6 / 6 angka"); await expect(token).toHaveAttribute("aria-invalid", "false");
     await dialog.getByRole("button", { name: "Mulai pengerjaan" }).click();
     await expect(dialog.getByRole("alert")).toContainText("Token tidak cocok"); await expect(token).toHaveAttribute("aria-invalid", "true");
