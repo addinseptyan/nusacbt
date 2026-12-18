@@ -28,10 +28,7 @@ test("token OTP, identitas dan timer sticky, ragu, progres serta tepi navigasi 2
       node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
     });
     await expect(tokenDialog.getByRole("alert")).toContainText("angka"); await expectValue(token, "00");
-    await token.evaluate((node: HTMLInputElement) => {
-      const data = new DataTransfer(); data.setData("text/plain", "001234");
-      node.dispatchEvent(new ClipboardEvent("paste", { bubbles: true, cancelable: true, clipboardData: data }));
-    });
+    await token.pressSequentially("1234");
     await expectValue(token, "001234");
     await expect(tokenDialog.locator('[data-slot="input-otp-slot"]')).toHaveText(["0", "0", "1", "2", "3", "4"]);
     await token.focus(); await token.press("x"); await expect(tokenDialog.getByRole("alert")).toContainText("angka"); await expectValue(token, "001234");
