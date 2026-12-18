@@ -213,7 +213,12 @@ test("lima token salah mengunci identitas, batas global dan kedaluwarsa kunci di
     await expect(page.getByRole("alert").filter({ hasText: "sementara terkunci" })).toBeVisible();
     expect((await client.query("SELECT 1 FROM exam_attempts WHERE run_id=$1", [f.runId])).rowCount).toBe(0);
     await client.query("UPDATE exam_start_token_global_limit SET failed_attempts=0,window_started_at=clock_timestamp()-interval '2 minutes' WHERE id=1");
-    await page.getByLabel("Token tes").fill("998877"); await page.getByRole("button", { name: "Mulai pengerjaan" }).click();
+    await page.reload();
+    await expect(page.getByRole("alert").filter({ hasText: "sementara terkunci" })).toBeHidden({ timeout: 70_000 });
+    const token = page.getByLabel("Token tes");
+    await token.fill("998877");
+    await expect(token).toHaveValue("998877");
+    await page.getByRole("button", { name: "Mulai pengerjaan" }).click();
     await expect(page).toHaveURL(/\/peserta\/pengerjaan\/[1-9]\d*/);
   } finally { await cleanupAttemptFixture(client, f); await client.end(); }
 });
